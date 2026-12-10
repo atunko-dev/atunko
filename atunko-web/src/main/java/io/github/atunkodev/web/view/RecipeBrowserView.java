@@ -257,11 +257,15 @@ public class RecipeBrowserView extends AppLayout {
                 inCascadeUpdate = false;
             }
             updateCoveredRecipes();
-            Set<TreeNode> all = treeGrid.getSelectedItems();
-            if (!all.isEmpty()) {
-                selectForDetail(all.iterator().next().recipe());
+            // Follow the row the user just checked; with several at once (select all) there is no single row to show.
+            if (e.getAddedSelection().size() == 1) {
+                selectForDetail(e.getAddedSelection().iterator().next().recipe());
             }
         });
+
+        // The detail panel follows the row the user moves to, independently of its checkbox.
+        treeGrid.addItemClickListener(e -> selectForDetail(e.getItem().recipe()));
+        treeGrid.addCellFocusListener(e -> e.getItem().ifPresent(node -> selectForDetail(node.recipe())));
     }
 
     /**
