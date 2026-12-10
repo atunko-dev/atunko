@@ -48,11 +48,17 @@ jobs:
           fi
           cp "${shadow[0]}" atunko-cli/build/libs/atunko.jar
 
+      # The org default, so every repo in the org groups release notes alike.
+      - name: Fetch the org's cliff.toml
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY_OWNER}/.github/main/.github/cliff.toml" \
+            -o cliff-org.toml
+
       - name: Generate changelog
         uses: orhun/git-cliff-action@v4
         id: changelog
         with:
-          config: cliff.toml
+          config: cliff-org.toml
           args: --latest --strip all
 
       - name: Upload JAR and update release body
