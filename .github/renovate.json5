@@ -67,6 +67,15 @@
       matchPackageNames: ["org.openrewrite:rewrite-bom"],
       allowedVersions: "<8.91.0",
     },
+    // Plugin versions that atunko writes into exported configs.
+    {
+      matchPackageNames: ["org.openrewrite.maven:rewrite-maven-plugin"],
+      allowedVersions: "<6.47.0",
+    },
+    {
+      matchDepNames: ["org.openrewrite.rewrite"],
+      allowedVersions: "<7.40.0",
+    },
 
     // =====================================================
     // Version classification labels

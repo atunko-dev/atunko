@@ -15,6 +15,9 @@ vaadin-boot = "13.8"
 karibu-testing = "2.8.0"
 javadiffutils = "4.18"
 playwright = "1.65.1"
+# Plugin versions written into exported configs; newest whose OpenRewrite core is on Maven Central.
+rewrite-maven-plugin = "6.46.1"
+rewrite-gradle-plugin = "7.39.0"
 
 [libraries]
 # OpenRewrite BOM
@@ -37,6 +40,9 @@ openrewrite-gradle = { module = "org.openrewrite:rewrite-gradle" }
 openrewrite-jackson = { module = "org.openrewrite.recipe:rewrite-jackson" }
 openrewrite-java-dependencies = { module = "org.openrewrite.recipe:rewrite-java-dependencies" }
 openrewrite-openapi = { module = "org.openrewrite.recipe:rewrite-openapi" }
+
+# Exported into Maven configs, not a dependency of atunko
+rewrite-maven-plugin = { module = "org.openrewrite.maven:rewrite-maven-plugin", version.ref = "rewrite-maven-plugin" }
 
 # Picocli
 picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
@@ -85,3 +91,6 @@ playwright = { module = "com.microsoft.playwright:playwright", version.ref = "pl
 # Error Prone
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 
+[plugins]
+# Exported into Gradle configs, not applied to atunko
+openrewrite-rewrite = { id = "org.openrewrite.rewrite", version.ref = "rewrite-gradle-plugin" }

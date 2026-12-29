@@ -10,8 +10,10 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.jar.JarEntry;
@@ -45,6 +47,7 @@ public class EnvironmentProvider {
             Environment environment,
             Set<String> bundledRecipeNames,
             Set<String> userRecipeNames,
+            Map<String, String> moduleRecipes,
             List<String> warnings) {}
 
     private final List<Path> userRecipeJars;
@@ -85,6 +88,12 @@ public class EnvironmentProvider {
                 && !s.bundledRecipeNames().contains(recipeName);
     }
 
+    /** The {@code groupId:artifactId:version} providing each recipe loaded from the configured modules. */
+    @Requirements({"atunko:CORE_0009.2", "atunko:CORE_0027.1"})
+    public Map<String, String> moduleRecipes() {
+        return scan().moduleRecipes();
+    }
+
     /** Warnings collected while loading user recipe files — one per skipped file, naming file and cause. */
     @Requirements({"atunko:CORE_0020.3"})
     public List<String> loadWarnings() {
@@ -119,7 +128,8 @@ public class EnvironmentProvider {
         bundled.listRecipeDescriptors().stream().map(RecipeDescriptor::getName).forEach(bundledNames::add);
         Set<String> userNames = new LinkedHashSet<>();
         List<String> warnings = new ArrayList<>();
-        loadModules(bundled, builder, userNames, warnings);
+        Map<String, String> moduleRecipes = new LinkedHashMap<>();
+        loadModules(bundled, builder, userNames, moduleRecipes, warnings);
         for (Path jar : userRecipeJars) {
             ClasspathScanningLoader userLoader =
                     new ClasspathScanningLoader(jar, new Properties(), List.of(bundled), classLoaderFor(jar));
@@ -131,7 +141,12 @@ public class EnvironmentProvider {
         for (Path file : userRecipeFiles) {
             loadRecipeFile(file, bundled, builder, userNames, warnings);
         }
-        return new Scan(builder.build(), Set.copyOf(bundledNames), Set.copyOf(userNames), List.copyOf(warnings));
+        return new Scan(
+                builder.build(),
+                Set.copyOf(bundledNames),
+                Set.copyOf(userNames),
+                Map.copyOf(moduleRecipes),
+                List.copyOf(warnings));
     }
 
     /** Loads the modules of {@code recipe-modules.yml}; they share one class loader as they depend on each other. */
@@ -140,6 +155,7 @@ public class EnvironmentProvider {
             ClasspathScanningLoader bundled,
             Environment.Builder builder,
             Set<String> userNames,
+            Map<String, String> moduleRecipes,
             List<String> warnings) {
         List<String> problems = new ArrayList<>();
         RecipeModulesConfig config = RecipeModulesConfig.read(RecipeModulesConfig.defaultFile(), problems);
@@ -147,13 +163,14 @@ public class EnvironmentProvider {
                 new RecipeModuleResolver(ConfigDirs.cacheDir().resolve("recipe-modules"), null).resolve(config);
         problems.addAll(resolution.warnings());
         ClassLoader parent = EnvironmentProvider.class.getClassLoader();
-        List<Path> jars = resolution.jars().stream()
-                .filter(jar -> !providedBy(parent, jar))
+        List<RecipeModuleResolver.Artifact> artifacts = resolution.artifacts().stream()
+                .filter(artifact -> !providedBy(parent, artifact.jar()))
                 .toList();
         ClassLoader modules =
-                new URLClassLoader(jars.stream().map(EnvironmentProvider::url).toArray(URL[]::new), parent);
+                new URLClassLoader(artifacts.stream().map(a -> url(a.jar())).toArray(URL[]::new), parent);
         List<ResourceLoader> dependencies = new ArrayList<>(List.of(bundled));
-        for (Path jar : jars) {
+        for (RecipeModuleResolver.Artifact artifact : artifacts) {
+            Path jar = artifact.jar();
             try {
                 ClasspathScanningLoader loader =
                         new ClasspathScanningLoader(jar, new Properties(), dependencies, modules);
@@ -162,6 +179,7 @@ public class EnvironmentProvider {
                         .toList();
                 builder.load(loader, List.copyOf(dependencies));
                 userNames.addAll(names);
+                names.forEach(name -> moduleRecipes.putIfAbsent(name, artifact.coordinates()));
                 dependencies.add(loader);
             } catch (RuntimeException | LinkageError e) {
                 problems.add("Could not load recipes from " + jar.getFileName() + ": " + describe(e));

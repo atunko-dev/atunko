@@ -30,8 +30,17 @@ public class RecipeModuleResolver {
 
     private static final Logger LOG = Logger.getLogger(RecipeModuleResolver.class.getName());
 
-    /** The downloaded jars and one warning per module or artifact that could not be had. */
-    public record Resolution(List<Path> jars, List<String> warnings) {}
+    /** A downloaded jar and the {@code groupId:artifactId:version} it was downloaded as. */
+    public record Artifact(String coordinates, Path jar) {}
+
+    /** The downloaded artifacts and one warning per module or artifact that could not be had. */
+    public record Resolution(List<Artifact> artifacts, List<String> warnings) {
+
+        /** The downloaded jar files. */
+        public List<Path> jars() {
+            return artifacts.stream().map(Artifact::jar).toList();
+        }
+    }
 
     private final Path cacheDir;
     private final Path settingsFile;
@@ -51,13 +60,13 @@ public class RecipeModuleResolver {
             return new Resolution(List.of(), List.of());
         }
         Path lock = cacheDir.resolve(RecipeModulesConfig.sha256(config.toString()) + ".classpath");
-        List<Path> remembered = remembered(lock);
+        List<Artifact> remembered = remembered(lock);
         if (!remembered.isEmpty()) {
             return new Resolution(remembered, List.of());
         }
         LOG.info(() -> "Downloading " + config.modules().size() + " recipe module(s)...");
         List<String> warnings = new ArrayList<>();
-        Set<Path> jars = new LinkedHashSet<>();
+        Set<Artifact> jars = new LinkedHashSet<>();
         try {
             jars.addAll(download(config, config.modules(), warnings));
         } catch (RuntimeException e) {
@@ -76,7 +85,7 @@ public class RecipeModuleResolver {
         return new Resolution(List.copyOf(jars), List.copyOf(warnings));
     }
 
-    private List<Path> download(RecipeModulesConfig config, List<String> modules, List<String> warnings) {
+    private List<Artifact> download(RecipeModulesConfig config, List<String> modules, List<String> warnings) {
         List<Throwable> failures = new ArrayList<>();
         ExecutionContext ctx = new InMemoryExecutionContext(failures::add);
         MavenSettings settings = settingsFile == null
@@ -102,14 +111,16 @@ public class RecipeModuleResolver {
         }
         MavenArtifactDownloader downloader = new MavenArtifactDownloader(
                 new LocalMavenArtifactCache(cacheDir.resolve("artifacts")), settings, failures::add, ctx);
-        List<Path> jars = new ArrayList<>();
+        List<Artifact> jars = new ArrayList<>();
         for (ResolvedDependency dependency : dependencies) {
             if (dependency.getType() != null && !"jar".equals(dependency.getType())) {
                 continue;
             }
             Path jar = downloader.downloadArtifact(dependency);
             if (jar != null) {
-                jars.add(jar);
+                jars.add(new Artifact(
+                        dependency.getGroupId() + ":" + dependency.getArtifactId() + ":" + dependency.getVersion(),
+                        jar));
             } else {
                 warnings.add("Could not download " + dependency.getGav() + ": " + describe(failures));
             }
@@ -152,24 +163,32 @@ public class RecipeModuleResolver {
                 : failures.get(failures.size() - 1).getMessage();
     }
 
-    private static List<Path> remembered(Path lock) {
+    private static List<Artifact> remembered(Path lock) {
         try {
             if (!Files.isRegularFile(lock)) {
                 return List.of();
             }
-            List<Path> jars = Files.readAllLines(lock, StandardCharsets.UTF_8).stream()
-                    .map(Path::of)
-                    .toList();
-            return jars.stream().allMatch(Files::isRegularFile) ? jars : List.of();
+            List<Artifact> artifacts = new ArrayList<>();
+            for (String line : Files.readAllLines(lock, StandardCharsets.UTF_8)) {
+                int tab = line.indexOf('\t');
+                if (tab < 0 || !Files.isRegularFile(Path.of(line.substring(tab + 1)))) {
+                    return List.of();
+                }
+                artifacts.add(new Artifact(line.substring(0, tab), Path.of(line.substring(tab + 1))));
+            }
+            return artifacts;
         } catch (IOException e) {
             return List.of();
         }
     }
 
-    private void remember(Path lock, Set<Path> jars) {
+    private void remember(Path lock, Set<Artifact> artifacts) {
         try {
             Files.createDirectories(cacheDir);
-            Files.write(lock, jars.stream().map(Path::toString).toList(), StandardCharsets.UTF_8);
+            List<String> lines = artifacts.stream()
+                    .map(artifact -> artifact.coordinates() + "\t" + artifact.jar())
+                    .toList();
+            Files.write(lock, lines, StandardCharsets.UTF_8);
         } catch (IOException e) {
             LOG.warning(() -> "Could not remember the recipe module download: " + e);
         }

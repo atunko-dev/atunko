@@ -3,7 +3,16 @@ plugins {
     id 'java-test-fixtures'
 }
 
+// Build-time tool that records which recipe module provides each recipe. The shadow JAR merges all modules, so this
+// cannot be found out at runtime.
+sourceSets {
+    exportIndex
+}
+
 dependencies {
+    exportIndexImplementation platform(rootProject.libs.openrewrite.core.bom)
+    exportIndexImplementation libs.openrewrite.core
+
     // OpenRewrite BOM for version alignment
     api platform(rootProject.libs.openrewrite.bom)
     api platform(rootProject.libs.openrewrite.core.bom)
@@ -39,3 +48,31 @@ tasks.named('test') {
     // Gradle Tooling API's native-platform requires native access
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
+
+def exportResources = layout.buildDirectory.dir('generated/resources/export')
+
+def generateExportIndex = tasks.register('generateExportIndex', JavaExec) {
+    def classpath = configurations.runtimeClasspath
+    def modules = classpath.incoming.artifacts.resolvedArtifacts
+    def mavenPluginVersion = libs.versions.rewrite.maven.plugin.get()
+    def gradlePluginVersion = libs.versions.rewrite.gradle.plugin.get()
+
+    mainClass = 'io.github.atunkodev.core.export.ExportIndexGenerator'
+    it.classpath = sourceSets.exportIndex.runtimeClasspath
+    inputs.files(classpath)
+    inputs.property('mavenPluginVersion', mavenPluginVersion)
+    inputs.property('gradlePluginVersion', gradlePluginVersion)
+    outputs.dir(exportResources)
+    argumentProviders.add({
+        def args = [exportResources.get().asFile.absolutePath, mavenPluginVersion, gradlePluginVersion]
+        modules.get().each { artifact ->
+            def id = artifact.id.componentIdentifier
+            if (id instanceof ModuleComponentIdentifier && id.group.startsWith('org.openrewrite')) {
+                args << "${id.group}:${id.module}:${id.version}=${artifact.file.absolutePath}".toString()
+            }
+        }
+        args
+    } as CommandLineArgumentProvider)
+}
+
+sourceSets.main.output.dir(exportResources, builtBy: generateExportIndex)

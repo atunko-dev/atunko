@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
 import io.github.atunkodev.core.config.ConfigDirs;
+import io.github.atunkodev.core.config.ConfigExportService;
+import io.github.atunkodev.core.config.RecipeEntry;
+import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.testing.MavenRepositoryFixture;
 import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
@@ -76,6 +79,18 @@ class RecipeModulesTest {
                         .activateRecipes(MavenRepositoryFixture.OUTER_RECIPE_NAME)
                         .getRecipeList())
                 .isNotEmpty();
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0009.2", "atunko:SVC_CORE_0027.1"})
+    void exportDeclaresTheConfiguredModuleOfARecipe() throws IOException {
+        writeModules(
+                "repositories:\n  - " + repository.toUri() + "\nmodules:\n  - " + MavenRepositoryFixture.MODULE + "\n");
+        RunConfig config = new RunConfig(List.of(new RecipeEntry(MavenRepositoryFixture.OUTER_RECIPE_NAME)));
+
+        assertThat(new ConfigExportService().exportToGradle(config))
+                .contains("rewrite(\"" + MavenRepositoryFixture.MODULE + "\")")
+                .doesNotContain("by hand");
     }
 
     @Test
