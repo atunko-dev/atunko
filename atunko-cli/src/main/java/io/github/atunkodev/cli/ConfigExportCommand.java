@@ -1,12 +1,17 @@
 package io.github.atunkodev.cli;
 
 import io.github.atunkodev.core.config.ConfigExportService;
+import io.github.atunkodev.core.config.ConfigExportService.Export;
 import io.github.atunkodev.core.config.ConfigExportService.ExportMode;
+import io.github.atunkodev.core.config.ConfigExportService.Format;
 import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.core.config.RunConfigService;
 import io.github.reqstool.annotations.Requirements;
 import java.io.PrintWriter;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -48,6 +53,11 @@ public class ConfigExportCommand implements Runnable {
         @Option(names = "--full", description = "Emit a full standalone build file instead of a plugin snippet")
         private boolean full;
 
+        @Option(
+                names = "--rewrite-yml",
+                description = "Write the rewrite.yml that recipe options need to this new file instead of stdout")
+        private Path rewriteYml;
+
         @Spec
         private CommandSpec spec;
 
@@ -64,7 +74,7 @@ public class ConfigExportCommand implements Runnable {
         }
 
         @Override
-        @Requirements({"atunko:CORE_0009"})
+        @Requirements({"atunko:CORE_0009", "atunko:CORE_0009.1"})
         public void run() {
             PrintWriter out = spec.commandLine().getOut();
             PrintWriter err = spec.commandLine().getErr();
@@ -85,14 +95,20 @@ public class ConfigExportCommand implements Runnable {
                 RunConfig config = configService.load(configFile);
 
                 ExportMode mode = full ? ExportMode.FULL : ExportMode.MINIMAL;
-                String output;
-                if (gradle) {
-                    output = exportService.exportToGradle(config, mode);
-                } else {
-                    output = exportService.exportToMaven(config, mode);
-                }
+                Format format = gradle ? Format.GRADLE : Format.MAVEN;
+                Export export = exportService.export(config, format, mode);
 
-                out.print(output);
+                if (rewriteYml == null || export.rewriteYml() == null) {
+                    out.print(export.combined());
+                } else {
+                    Files.writeString(rewriteYml, export.rewriteYml(), StandardOpenOption.CREATE_NEW);
+                    out.print(export.build());
+                }
+                // The writer does not flush on print, and the process exits without closing it.
+                out.flush();
+            } catch (FileAlreadyExistsException e) {
+                err.println("Error exporting config: " + rewriteYml + " already exists");
+                throw new picocli.CommandLine.ExecutionException(spec.commandLine(), "rewrite.yml exists", e);
             } catch (Exception e) {
                 err.println("Error exporting config: " + e.getMessage());
                 throw new picocli.CommandLine.ExecutionException(spec.commandLine(), e.getMessage(), e);

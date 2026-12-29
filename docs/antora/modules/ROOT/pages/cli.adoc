@@ -4,6 +4,9 @@
 atunko provides a CLI interface for headless and scripted usage of OpenRewrite recipes,
 an interactive TUI for browsing and selecting recipes, and a browser-based Web UI.
 
+NOTE: In the examples, `atunko` stands for `java -jar atunko.jar` (see
+xref:index.adoc[Overview] for how to build the JAR).
+
 == Commands
 
 === `tui` — Interactive recipe browser
@@ -192,8 +195,11 @@ The run dialog opens when you press `r` from the browser with selected recipes.
 | `A`
 | Deselect all
 
-| `+` / `-` (or `Ctrl+↑` / `Ctrl+↓`)
-| Reorder recipes (move highlighted recipe up/down)
+| `-` / `Ctrl+↑`
+| Move highlighted recipe up
+
+| `+` / `Ctrl+↓`
+| Move highlighted recipe down
 
 | `→` / `e` / `>`
 | Expand composite recipe
@@ -227,14 +233,14 @@ The run dialog opens when you press `r` from the browser with selected recipes.
 | Back to browser
 |===
 
-After `r` or `d`, the execution results view lists the changed files: `↑`/`↓` (or
-`j`/`k`) navigates, `Enter` opens the per-file diff, `q`/`Esc` goes back.
+After `r` or `d`, the execution results view lists the changed files: `↑`/`↓`
+navigates, `Enter` opens the per-file diff, `q`/`Esc` goes back.
 
 ==== Composite recipes
 
 Recipes that contain sub-recipes are marked with `▶` in the browser.
 Use `→`/`e`/`>` to expand and see their sub-recipes, `←`/`<` to collapse.
-In the run dialog, `f` flattens a composite into its individual sub-recipes and `F`
+In the run dialog, `l` flattens a composite into its individual sub-recipes and `L`
 flattens all composites at once.
 
 ==== Detail view
@@ -247,10 +253,10 @@ and `Esc`/`q` goes back to the browser.
 ==== Recipe options
 
 Many recipes take options (for example a package name to target). Press `o` on a
-recipe — in the browser or the run dialog — to open the options editor: `↑`/`↓` (or
-`j`/`k`) moves between options, `Enter` edits the highlighted value, and `Esc`/`q`
-returns. Separate the values of a list option with commas. Configured options are used
-when the recipe runs, and are included in saved run configurations.
+recipe — in the browser or the run dialog — to open the options editor: `↑`/`↓`
+moves between options, `Enter` edits the highlighted value, `Delete` clears it, and
+`Esc`/`q` returns. Separate the values of a list option with commas. Configured options
+are used when the recipe runs, and are included in saved run configurations.
 
 An option that a recipe does not know, a value of the wrong type or a missing required
 option makes the run fail with a message naming the option.
@@ -317,7 +323,7 @@ List all available OpenRewrite recipes.
 atunko list
 
 # List sorted by tags in table format
-atunko list --sort tags --format table
+atunko list --sort tags --format json
 ----
 
 ==== Options
@@ -330,8 +336,8 @@ atunko list --sort tags --format table
 | Sort order: by recipe name (default) or by tags (`recent` is accepted for parity
 with the TUI, see <<favorites-and-recent>>)
 
-| `--format <text\|table>`
-| Output format: plain text (default) or table
+| `--format <text\|json>`
+| Output format: plain text (default) or JSON
 
 | `--source <all\|bundled\|user>`
 | Filter by recipe source: bundled recipes, user recipes, or both (default: `all`).
@@ -364,7 +370,7 @@ atunko search "spring boot"
 atunko search "unused imports"
 
 # Search in a specific field
-atunko search "spring" --field name --format table
+atunko search "spring" --field name --format json
 ----
 
 ==== Options
@@ -384,8 +390,8 @@ atunko search "spring" --field name --format table
 | Sort order: by recipe name (default) or by tags (`recent` is accepted for parity
 with the TUI, see <<favorites-and-recent>>)
 
-| `--format <text\|table>`
-| Output format: plain text (default) or table
+| `--format <text\|json>`
+| Output format: plain text (default) or JSON
 
 | `--source <all\|bundled\|user>`
 | Filter by recipe source: bundled recipes, user recipes, or both (default: `all`).
@@ -546,7 +552,22 @@ atunko config export -f atunko/runs/cleanup.yml --gradle
 
 # Full standalone Maven pom instead of a snippet
 atunko config export -f atunko/runs/cleanup.yml --maven --full > pom.xml
+
+# Recipes with options: keep rewrite.yml in its own file
+atunko config export -f atunko/runs/cleanup.yml --gradle --full --rewrite-yml rewrite.yml > build.gradle
 ----
+
+==== What the export contains
+
+* The build plugin, at the newest version whose dependencies are on Maven Central (Gradle plugin 7.39.0, Maven plugin
+  6.46.1). The minimal Gradle snippet omits the plugin declaration.
+* The recipe modules that provide the selected recipes. A recipe that no bundled module provides, such as one of your
+  own, is marked with a comment so you can add its module by hand.
+* If any recipe has options, a `rewrite.yml` defining `io.github.atunkodev.ExportedRecipes`, which the build file
+  activates. Without `--rewrite-yml` it is printed after the build configuration, under a comment naming it; save it
+  as `rewrite.yml` next to the build file.
+
+A run configuration that uses `exclude` cannot be exported, because the build plugins cannot exclude sub-recipes.
 
 ==== Options
 
@@ -565,6 +586,9 @@ atunko config export -f atunko/runs/cleanup.yml --maven --full > pom.xml
 
 | `--full`
 | Emit a full standalone build file instead of a plugin snippet
+
+| `--rewrite-yml <path>`
+| Write `rewrite.yml` to this file instead of stdout; an existing file is not overwritten
 
 | `--help`
 | Show help for the config export command
