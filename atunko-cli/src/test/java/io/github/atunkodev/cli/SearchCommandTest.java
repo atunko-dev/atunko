@@ -83,8 +83,8 @@ class SearchCommandTest {
     void searchFiltersByField() {
         CommandLineFixture cli = CommandLineFixture.create();
 
-        // Search only in tags — "java" is a common tag
-        int exitCode = cli.execute("search", "java", "--field", "tags");
+        // Search only in tags — "openapi" is a tag of bundled recipes
+        int exitCode = cli.execute("search", "openapi", "--field", "tags");
 
         assertThat(exitCode).isZero();
         assertThat(cli.stdout()).contains("recipe(s) found.");

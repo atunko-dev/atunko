@@ -2,9 +2,6 @@
 openrewrite-bom = "3.37.0"
 # Overrides of BOM 3.37.0 with the newest releases on Maven Central (see renovate.json5).
 openrewrite-core = "8.90.4"
-openrewrite-migrate-java = "3.42.1"
-openrewrite-spring = "6.37.1"
-openrewrite-static-analysis = "2.41.1"
 picocli = "4.7.7"
 gradle-tooling-api = "9.9.3"
 tamboui = "0.7.0"
@@ -38,11 +35,11 @@ openrewrite-properties = { module = "org.openrewrite:rewrite-properties" }
 openrewrite-maven = { module = "org.openrewrite:rewrite-maven" }
 openrewrite-gradle = { module = "org.openrewrite:rewrite-gradle" }
 
-# OpenRewrite recipe modules
-openrewrite-migrate-java = { module = "org.openrewrite.recipe:rewrite-migrate-java", version.ref = "openrewrite-migrate-java" }
-openrewrite-spring = { module = "org.openrewrite.recipe:rewrite-spring", version.ref = "openrewrite-spring" }
-openrewrite-static-analysis = { module = "org.openrewrite.recipe:rewrite-static-analysis", version.ref = "openrewrite-static-analysis" }
-openrewrite-testing-frameworks = { module = "org.openrewrite.recipe:rewrite-testing-frameworks" }
+# OpenRewrite recipe modules. Apache-licensed only: Moderne Source Available License modules must not be shipped,
+# users load them through recipe-modules.yml.
+openrewrite-jackson = { module = "org.openrewrite.recipe:rewrite-jackson" }
+openrewrite-java-dependencies = { module = "org.openrewrite.recipe:rewrite-java-dependencies" }
+openrewrite-openapi = { module = "org.openrewrite.recipe:rewrite-openapi" }
 
 # Exported into Maven configs, not a dependency of atunko
 rewrite-maven-plugin = { module = "org.openrewrite.maven:rewrite-maven-plugin", version.ref = "rewrite-maven-plugin" }

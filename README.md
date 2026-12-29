@@ -37,6 +37,21 @@ cp atunko-cli/build/libs/atunko-[0-9]*.jar atunko.jar
 java -jar atunko.jar --help
 ```
 
+## Recipe modules
+
+atunko ships only Apache-licensed OpenRewrite modules (about 480 recipes). Spring, Java migration,
+static analysis, testing and other modules are under the Moderne Source Available License, so atunko
+does not redistribute them. List the ones you want in `~/.config/atunko/recipe-modules.yml` and they
+are downloaded from your own Maven repositories:
+
+```yaml
+modules:
+  - org.openrewrite.recipe:rewrite-spring:6.37.1
+  - org.openrewrite.recipe:rewrite-static-analysis:2.41.1
+```
+
+See [Recipe modules not shipped with atunko](docs/antora/modules/ROOT/pages/cli.adoc) for the full list.
+
 ## Usage
 
 ### Interactive TUI

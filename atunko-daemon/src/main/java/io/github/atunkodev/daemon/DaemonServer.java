@@ -2,6 +2,7 @@ package io.github.atunkodev.daemon;
 
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.engine.RecipeExecutionException;
+import io.github.atunkodev.core.recipe.RecipeModulesConfig;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.atunkodev.daemon.protocol.ProtocolCodec;
 import io.github.reqstool.annotations.Requirements;
@@ -45,6 +46,8 @@ public class DaemonServer implements AutoCloseable {
     public static final Duration DEFAULT_IDLE_TIMEOUT = Duration.ofMinutes(30);
 
     private final Path projectRoot;
+    // Taken at startup: a later edit must make clients see this daemon as outdated.
+    private final String recipeModules = RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile());
     private final String token;
     private final String atunkoVersion;
     private final Duration idleTimeout;
@@ -132,7 +135,13 @@ public class DaemonServer implements AutoCloseable {
     /** The registry entry describing this running daemon. */
     public DaemonEntry entry() {
         return new DaemonEntry(
-                projectRoot, port(), ProcessHandle.current().pid(), atunkoVersion, token, System.currentTimeMillis());
+                projectRoot,
+                port(),
+                ProcessHandle.current().pid(),
+                atunkoVersion,
+                token,
+                System.currentTimeMillis(),
+                recipeModules);
     }
 
     /** Publishes this daemon so clients can find it. */
@@ -231,9 +240,15 @@ public class DaemonServer implements AutoCloseable {
                 presented.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
     }
 
-    @Requirements({"atunko:CORE_0023.8"})
+    @Requirements({"atunko:CORE_0023.8", "atunko:CORE_0027.3"})
     private DaemonMessage execute(DaemonMessage.Execute request) {
         try {
+            // Before running: the engine reads the module file when first used, which may be after it was edited,
+            // and a recipe missing from that file must not be reported as the recipe failing.
+            if (!recipeModules.equals(engine().moduleFingerprint())) {
+                engine = null;
+                return new DaemonMessage.Failure("the recipe module configuration changed", true);
+            }
             int parsesBefore = cache.parseCount();
             var sources = cache.get();
             boolean fromCache = cache.parseCount() == parsesBefore;

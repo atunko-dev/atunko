@@ -1,5 +1,6 @@
 package io.github.atunkodev.core.recipe;
 
+import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.InputStream;
@@ -9,14 +10,21 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.logging.Logger;
 import org.openrewrite.config.ClasspathScanningLoader;
 import org.openrewrite.config.Environment;
 import org.openrewrite.config.RecipeDescriptor;
+import org.openrewrite.config.ResourceLoader;
 import org.openrewrite.config.YamlResourceLoader;
 
 /**
@@ -41,6 +49,8 @@ public class EnvironmentProvider {
             Environment environment,
             Set<String> bundledRecipeNames,
             Set<String> userRecipeNames,
+            Map<String, String> moduleRecipes,
+            String moduleFingerprint,
             List<String> warnings) {}
 
     private final List<Path> userRecipeJars;
@@ -81,6 +91,18 @@ public class EnvironmentProvider {
                 && !s.bundledRecipeNames().contains(recipeName);
     }
 
+    /** The {@code groupId:artifactId:version} providing each recipe loaded from the configured modules. */
+    @Requirements({"atunko:CORE_0009.2", "atunko:CORE_0027.1"})
+    public Map<String, String> moduleRecipes() {
+        return scan().moduleRecipes();
+    }
+
+    /** Fingerprint of the module file the environment was built from; empty when there was none. */
+    @Requirements({"atunko:CORE_0027.3"})
+    public String moduleFingerprint() {
+        return scan().moduleFingerprint();
+    }
+
     /** Warnings collected while loading user recipe files — one per skipped file, naming file and cause. */
     @Requirements({"atunko:CORE_0020.3"})
     public List<String> loadWarnings() {
@@ -115,6 +137,12 @@ public class EnvironmentProvider {
         bundled.listRecipeDescriptors().stream().map(RecipeDescriptor::getName).forEach(bundledNames::add);
         Set<String> userNames = new LinkedHashSet<>();
         List<String> warnings = new ArrayList<>();
+        Map<String, String> moduleRecipes = new LinkedHashMap<>();
+        List<String> moduleProblems = new ArrayList<>();
+        RecipeModulesConfig.Snapshot modules =
+                RecipeModulesConfig.snapshot(RecipeModulesConfig.defaultFile(), moduleProblems);
+        loadModules(modules.config(), bundled, builder, userNames, moduleRecipes, moduleProblems);
+        warnings.addAll(moduleProblems);
         for (Path jar : userRecipeJars) {
             ClasspathScanningLoader userLoader =
                     new ClasspathScanningLoader(jar, new Properties(), List.of(bundled), classLoaderFor(jar));
@@ -126,7 +154,99 @@ public class EnvironmentProvider {
         for (Path file : userRecipeFiles) {
             loadRecipeFile(file, bundled, builder, userNames, warnings);
         }
-        return new Scan(builder.build(), Set.copyOf(bundledNames), Set.copyOf(userNames), List.copyOf(warnings));
+        return new Scan(
+                builder.build(),
+                Set.copyOf(bundledNames),
+                Set.copyOf(userNames),
+                Map.copyOf(moduleRecipes),
+                modules.fingerprint(),
+                List.copyOf(warnings));
+    }
+
+    /** Loads the modules of {@code recipe-modules.yml}; they share one class loader as they depend on each other. */
+    @Requirements({"atunko:CORE_0027.1", "atunko:CORE_0027.2"})
+    private static void loadModules(
+            RecipeModulesConfig config,
+            ClasspathScanningLoader bundled,
+            Environment.Builder builder,
+            Set<String> userNames,
+            Map<String, String> moduleRecipes,
+            List<String> problems) {
+        RecipeModuleResolver.Resolution resolution =
+                new RecipeModuleResolver(ConfigDirs.cacheDir().resolve("recipe-modules"), null).resolve(config);
+        problems.addAll(resolution.warnings());
+        ClassLoader parent = EnvironmentProvider.class.getClassLoader();
+        List<RecipeModuleResolver.Artifact> artifacts = resolution.artifacts().stream()
+                .filter(artifact -> !providedBy(parent, artifact.jar()))
+                .toList();
+        ClassLoader modules =
+                new URLClassLoader(artifacts.stream().map(a -> url(a.jar())).toArray(URL[]::new), parent);
+        List<ResourceLoader> dependencies = new ArrayList<>(List.of(bundled));
+        for (RecipeModuleResolver.Artifact artifact : artifacts) {
+            Path jar = artifact.jar();
+            try {
+                ClasspathScanningLoader loader =
+                        new ClasspathScanningLoader(jar, new Properties(), dependencies, modules);
+                List<String> names = loader.listRecipeDescriptors().stream()
+                        .map(RecipeDescriptor::getName)
+                        .toList();
+                builder.load(loader, List.copyOf(dependencies));
+                userNames.addAll(names);
+                names.forEach(name -> moduleRecipes.putIfAbsent(name, artifact.coordinates()));
+                dependencies.add(loader);
+            } catch (RuntimeException | LinkageError e) {
+                problems.add("Could not load recipes from " + jar.getFileName() + ": " + describe(e));
+            }
+        }
+        problems.forEach(LOG::warning);
+    }
+
+    /**
+     * Whether atunko already ships everything this jar holds. A jar with even one class or recipe file of its own is
+     * kept; the classes it shares with atunko still come from atunko's copy.
+     */
+    private static boolean providedBy(ClassLoader parent, Path jar) {
+        try (JarFile file = new JarFile(jar.toFile())) {
+            List<String> content = file.stream()
+                    .filter(entry -> !entry.isDirectory())
+                    .map(JarEntry::getName)
+                    .filter(name -> name.startsWith("META-INF/rewrite/")
+                            || (name.endsWith(".class")
+                                    && !name.endsWith("-info.class")
+                                    && !name.startsWith("META-INF/")))
+                    .toList();
+            return !content.isEmpty() && content.stream().allMatch(name -> parentHas(parent, file, name));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // A class is matched by name. A recipe file is matched by content, as another version may list more recipes.
+    private static boolean parentHas(ClassLoader parent, JarFile jar, String name) {
+        if (!name.startsWith("META-INF/rewrite/")) {
+            return parent.getResource(name) != null;
+        }
+        try (InputStream in = jar.getInputStream(jar.getEntry(name))) {
+            byte[] content = in.readAllBytes();
+            for (URL resource : Collections.list(parent.getResources(name))) {
+                try (InputStream other = resource.openStream()) {
+                    if (Arrays.equals(content, other.readAllBytes())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static URL url(Path jar) {
+        try {
+            return jar.toUri().toURL();
+        } catch (MalformedURLException e) {
+            throw new IllegalArgumentException("Invalid recipe jar path: " + jar, e);
+        }
     }
 
     /**
@@ -163,10 +283,6 @@ public class EnvironmentProvider {
     // The classloader must stay open for the lifetime of the environment: imperative user recipes are instantiated
     // through it whenever they run.
     private static ClassLoader classLoaderFor(Path jar) {
-        try {
-            return new URLClassLoader(new URL[] {jar.toUri().toURL()}, EnvironmentProvider.class.getClassLoader());
-        } catch (MalformedURLException e) {
-            throw new IllegalArgumentException("Invalid recipe jar path: " + jar, e);
-        }
+        return new URLClassLoader(new URL[] {url(jar)}, EnvironmentProvider.class.getClassLoader());
     }
 }

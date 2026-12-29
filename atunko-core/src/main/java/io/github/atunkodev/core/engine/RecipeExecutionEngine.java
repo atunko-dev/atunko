@@ -31,6 +31,12 @@ public class RecipeExecutionEngine {
         this.activator = new RecipeActivator(environmentProvider);
     }
 
+    /** Fingerprint of the recipe module file this engine loaded; empty when there was none. */
+    @Requirements({"atunko:CORE_0027.3"})
+    public String moduleFingerprint() {
+        return activator.moduleFingerprint();
+    }
+
     /**
      * Runs a single recipe without options.
      *
