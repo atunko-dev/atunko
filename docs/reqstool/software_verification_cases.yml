@@ -2187,7 +2187,7 @@ cases:
     verification: automated-test
     description: |
       GIVEN a multi-file project parsed and saved to disk
-      WHEN the saved file is loaded in a fresh codec
+      WHEN the saved file is loaded in a separate process
       THEN every source file is returned and no parser is invoked
     revision: "0.1.0"
 
