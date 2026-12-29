@@ -1,5 +1,6 @@
 package io.github.atunkodev.daemon;
 
+import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.reqstool.annotations.Requirements;
 import java.io.File;
 import java.io.IOException;
@@ -75,6 +76,8 @@ public class DaemonLauncher {
         forwardProperty(command, DaemonRegistry.MAX_DAEMONS_PROPERTY);
         forwardProperty(command, DaemonDirs.REGISTRY_DIR_PROPERTY);
         forwardProperty(command, MAX_HEAP_PROPERTY);
+        forwardProperty(command, ConfigDirs.CONFIG_DIR_PROPERTY);
+        forwardProperty(command, ConfigDirs.CACHE_DIR_PROPERTY);
         command.add(DaemonMain.class.getName());
         command.add(root.toString());
         command.add(atunkoVersion);

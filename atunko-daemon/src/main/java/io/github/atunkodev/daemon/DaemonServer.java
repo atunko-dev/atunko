@@ -3,6 +3,7 @@ package io.github.atunkodev.daemon;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.recipe.RecipeModulesConfig;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.atunkodev.daemon.protocol.ProtocolCodec;
 import io.github.reqstool.annotations.Requirements;
@@ -47,6 +48,8 @@ public class DaemonServer implements AutoCloseable {
     public static final Duration DEFAULT_IDLE_TIMEOUT = Duration.ofMinutes(30);
 
     private final Path projectRoot;
+    // Taken at startup: a later edit must make clients see this daemon as outdated.
+    private final String recipeModules = RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile());
     private final String token;
     private final String atunkoVersion;
     private final Duration idleTimeout;
@@ -134,7 +137,13 @@ public class DaemonServer implements AutoCloseable {
     /** The registry entry describing this running daemon. */
     public DaemonEntry entry() {
         return new DaemonEntry(
-                projectRoot, port(), ProcessHandle.current().pid(), atunkoVersion, token, System.currentTimeMillis());
+                projectRoot,
+                port(),
+                ProcessHandle.current().pid(),
+                atunkoVersion,
+                token,
+                System.currentTimeMillis(),
+                recipeModules);
     }
 
     /** Publishes this daemon so clients can find it. */

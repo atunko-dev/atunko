@@ -34,3 +34,34 @@ dependencies {
     // SLF4J → JUL bridge so Vaadin/Jetty logs go to java.util.logging
     runtimeOnly 'org.slf4j:slf4j-jdk14:2.0.20'
 }
+
+// Fails when a module that may not be redistributed reaches the distributed jar (CORE_0027).
+def licenceCheck = tasks.register('checkRuntimeLicences') {
+    group = 'verification'
+    description = 'Rejects Moderne Source Available License artifacts on the runtime classpath'
+    def poms = provider {
+        def ids = configurations.runtimeClasspath.incoming.resolutionResult.allComponents
+                .collect { it.id }
+                .findAll { it instanceof ModuleComponentIdentifier }
+        dependencies.createArtifactResolutionQuery()
+                .forComponents(ids)
+                .withArtifacts(MavenModule, MavenPomArtifact)
+                .execute()
+                .resolvedComponents
+                .collectEntries { component ->
+                    [component.id.displayName, component.getArtifacts(MavenPomArtifact)*.file]
+                }
+    }
+    doLast {
+        def restricted = poms.get().findAll { id, files ->
+            files.any { it.getText('UTF-8').contains('Moderne Source Available') }
+        }.keySet()
+        if (restricted) {
+            throw new GradleException("Must not be distributed (Moderne Source Available License): ${restricted.sort()}")
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn licenceCheck
+}

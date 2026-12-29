@@ -2,6 +2,7 @@ package io.github.atunkodev.daemon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.reqstool.annotations.SVCs;
@@ -99,6 +100,24 @@ class DaemonClientTest {
         assertThat(registry.find(projectRoot))
                 .as("the mismatched daemon is stopped and deregistered")
                 .isEmpty();
+    }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0027.3"})
+    void replacesDaemonWhenTheRecipeModuleFileChanged() throws Exception {
+        startServer(VERSION);
+        Path modules = ConfigDirs.recipeModulesFile();
+        Files.createDirectories(modules.getParent());
+        Files.writeString(modules, "modules: []\n");
+        try {
+            DaemonClient client = new DaemonClient(registry, refusingLauncher(), VERSION);
+
+            assertThat(client.usableEntry(projectRoot)).isEmpty();
+            assertThat(registry.find(projectRoot)).isEmpty();
+        } finally {
+            Files.delete(modules);
+        }
     }
 
     @Test

@@ -10,8 +10,8 @@ redistribution, so a public atunko release should not contain them.
 
 - **BREAKING** The MSAL modules are no longer bundled: `rewrite-apache`, `-github-actions`, `-hibernate`,
   `-jenkins`, `-joda`, `-logging-frameworks`, `-micrometer`, `-migrate-java`, `-spring`,
-  `-static-analysis`, `-testing-frameworks`. The catalog shrinks by roughly half until the user
-  configures them.
+  `-static-analysis`, `-testing-frameworks`. The catalog shrinks from about 3,250 recipes to 480 until the
+  user configures them.
 - Apache-licensed modules stay bundled. Those that only arrived transitively (`rewrite-jackson`,
   `-java-dependencies`, `-openapi`) become direct dependencies.
 - A `recipe-modules.yml` file in the atunko config dir lists Maven coordinates (and optionally

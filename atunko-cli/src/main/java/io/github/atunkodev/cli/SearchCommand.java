@@ -4,6 +4,7 @@ import io.github.atunkodev.core.RecipeToolchain;
 import io.github.atunkodev.core.recipe.RecipeDiscoveryService;
 import io.github.atunkodev.core.recipe.RecipeField;
 import io.github.atunkodev.core.recipe.RecipeInfo;
+import io.github.atunkodev.core.recipe.RecipeModulesConfig;
 import io.github.atunkodev.core.recipe.RecipeSourceFilter;
 import io.github.atunkodev.core.recipe.SortOrder;
 import io.github.reqstool.annotations.Requirements;
@@ -84,6 +85,8 @@ public class SearchCommand implements Runnable {
                 .sorted(sort.comparator())
                 .toList();
         toolchain.reportWarnings(spec.commandLine().getErr());
+        RecipeModulesConfig.catalogHint().ifPresent(spec.commandLine().getErr()::println);
+        spec.commandLine().getErr().flush();
         format.render(out, recipes);
         out.flush();
     }

@@ -1,5 +1,6 @@
 package io.github.atunkodev.daemon;
 
+import io.github.atunkodev.core.recipe.RecipeModulesConfig;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.atunkodev.daemon.protocol.ProtocolCodec;
 import io.github.reqstool.annotations.Requirements;
@@ -118,11 +119,14 @@ public class DaemonClient {
      * by that version's OpenRewrite, and serving them from a newer client would silently produce results neither
      * version would produce on its own.
      */
-    @Requirements({"atunko:CORE_0023.4"})
+    @Requirements({"atunko:CORE_0023.4", "atunko:CORE_0027.3"})
     public Optional<DaemonEntry> usableEntry(Path projectRoot) {
         Path root = DaemonRegistry.resolve(projectRoot);
         Optional<DaemonEntry> entry = registry.find(root);
-        if (entry.isPresent() && !atunkoVersion.equals(entry.get().atunkoVersion())) {
+        String modules = RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile());
+        if (entry.isPresent()
+                && (!atunkoVersion.equals(entry.get().atunkoVersion())
+                        || !modules.equals(entry.get().recipeModules()))) {
             stop(entry.get());
             return Optional.empty();
         }

@@ -27,16 +27,17 @@ provider through `new RecipeExecutionEngine()`.
    Pinned versions keep runs reproducible. No secrets here: credentials come from `settings.xml`
    `<server>` entries. No file means Apache catalog only, plus a one-line hint in `list` and `search`.
    The docs carry a ready-made file with the versions atunko was tested with.
-2. **Resolve with `rewrite-maven`** (`MavenPomDownloader`, `MavenArtifactDownloader`, `MavenSettings`).
-   Alternative: Maven Resolver, rejected as a second Maven implementation to ship.
+2. **Resolve with `rewrite-maven`**: a generated POM through `MavenParser`, then
+   `MavenArtifactDownloader`. The resulting jar list is remembered per configuration, so later runs are
+   offline. Alternative: Maven Resolver, rejected as a second Maven implementation to ship.
 3. **One class loader for all resolved jars**, parented on atunko's, because the modules depend on each
-   other. Artifacts atunko already ships are skipped, so bundled `rewrite-core` wins.
+   other. Jars whose classes atunko already has are skipped, so bundled `rewrite-core` wins.
 4. **Module recipes are classified `USER`**, consistent with CORE_0019: the user supplied them. No new
    source value. A name that is also bundled stays `BUNDLED`.
 5. **Failure isolation:** a module that cannot be resolved produces a warning naming it and the cause;
    everything else loads.
-6. **Daemon:** the execute request carries a fingerprint of `recipe-modules.yml`; a daemon with another
-   fingerprint is replaced, as for a version mismatch.
+6. **Daemon:** the registry entry records a fingerprint of `recipe-modules.yml` at daemon start; a
+   client with another fingerprint replaces the daemon, as for a version mismatch.
 7. **Guard:** a Gradle check reads the POM licences of the runtime classpath and fails on MSAL.
 
 ## Draft requirements
@@ -50,9 +51,8 @@ provider through `new RecipeExecutionEngine()`.
 
 ## Risks / Trade-offs
 
-- First run downloads many jars → print progress; later runs use the cache.
+- First run downloads many jars → log a message; later runs use the cache.
 - Saved run configs naming MSAL recipes fail until modules are configured → the error names the config file.
 - Newer module versions are published only to Moderne's repository and need their subscription → the
   user's choice; atunko just uses the repositories and credentials given.
 - A newer module may need a newer `rewrite-core` than atunko ships → load failure reported per module.
-- `rewrite-maven` resolution behaviour has not been prototyped → task 2.1 does that first.

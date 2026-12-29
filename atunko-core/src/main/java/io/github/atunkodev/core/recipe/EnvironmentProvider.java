@@ -1,5 +1,6 @@
 package io.github.atunkodev.core.recipe;
 
+import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,10 +14,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.logging.Logger;
 import org.openrewrite.config.ClasspathScanningLoader;
 import org.openrewrite.config.Environment;
 import org.openrewrite.config.RecipeDescriptor;
+import org.openrewrite.config.ResourceLoader;
 import org.openrewrite.config.YamlResourceLoader;
 
 /**
@@ -115,6 +119,7 @@ public class EnvironmentProvider {
         bundled.listRecipeDescriptors().stream().map(RecipeDescriptor::getName).forEach(bundledNames::add);
         Set<String> userNames = new LinkedHashSet<>();
         List<String> warnings = new ArrayList<>();
+        loadModules(bundled, builder, userNames, warnings);
         for (Path jar : userRecipeJars) {
             ClasspathScanningLoader userLoader =
                     new ClasspathScanningLoader(jar, new Properties(), List.of(bundled), classLoaderFor(jar));
@@ -127,6 +132,66 @@ public class EnvironmentProvider {
             loadRecipeFile(file, bundled, builder, userNames, warnings);
         }
         return new Scan(builder.build(), Set.copyOf(bundledNames), Set.copyOf(userNames), List.copyOf(warnings));
+    }
+
+    /** Loads the modules of {@code recipe-modules.yml}; they share one class loader as they depend on each other. */
+    @Requirements({"atunko:CORE_0027.1", "atunko:CORE_0027.2"})
+    private static void loadModules(
+            ClasspathScanningLoader bundled,
+            Environment.Builder builder,
+            Set<String> userNames,
+            List<String> warnings) {
+        List<String> problems = new ArrayList<>();
+        RecipeModulesConfig config = RecipeModulesConfig.read(RecipeModulesConfig.defaultFile(), problems);
+        RecipeModuleResolver.Resolution resolution =
+                new RecipeModuleResolver(ConfigDirs.cacheDir().resolve("recipe-modules"), null).resolve(config);
+        problems.addAll(resolution.warnings());
+        ClassLoader parent = EnvironmentProvider.class.getClassLoader();
+        List<Path> jars = resolution.jars().stream()
+                .filter(jar -> !providedBy(parent, jar))
+                .toList();
+        ClassLoader modules =
+                new URLClassLoader(jars.stream().map(EnvironmentProvider::url).toArray(URL[]::new), parent);
+        List<ResourceLoader> dependencies = new ArrayList<>(List.of(bundled));
+        for (Path jar : jars) {
+            try {
+                ClasspathScanningLoader loader =
+                        new ClasspathScanningLoader(jar, new Properties(), dependencies, modules);
+                List<String> names = loader.listRecipeDescriptors().stream()
+                        .map(RecipeDescriptor::getName)
+                        .toList();
+                builder.load(loader, List.copyOf(dependencies));
+                userNames.addAll(names);
+                dependencies.add(loader);
+            } catch (RuntimeException | LinkageError e) {
+                problems.add("Could not load recipes from " + jar.getFileName() + ": " + describe(e));
+            }
+        }
+        problems.forEach(LOG::warning);
+        warnings.addAll(problems);
+    }
+
+    /** Whether atunko already ships this jar's classes, in which case its own copy wins. */
+    private static boolean providedBy(ClassLoader parent, Path jar) {
+        try (JarFile file = new JarFile(jar.toFile())) {
+            return file.stream()
+                    .map(JarEntry::getName)
+                    .filter(name ->
+                            name.endsWith(".class") && !name.endsWith("-info.class") && !name.startsWith("META-INF/"))
+                    .findFirst()
+                    .map(name -> parent.getResource(name) != null)
+                    .orElse(false);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static URL url(Path jar) {
+        try {
+            return jar.toUri().toURL();
+        } catch (MalformedURLException e) {
+            throw new IllegalArgumentException("Invalid recipe jar path: " + jar, e);
+        }
     }
 
     /**
@@ -163,10 +228,6 @@ public class EnvironmentProvider {
     // The classloader must stay open for the lifetime of the environment: imperative user recipes are instantiated
     // through it whenever they run.
     private static ClassLoader classLoaderFor(Path jar) {
-        try {
-            return new URLClassLoader(new URL[] {jar.toUri().toURL()}, EnvironmentProvider.class.getClassLoader());
-        } catch (MalformedURLException e) {
-            throw new IllegalArgumentException("Invalid recipe jar path: " + jar, e);
-        }
+        return new URLClassLoader(new URL[] {url(jar)}, EnvironmentProvider.class.getClassLoader());
     }
 }

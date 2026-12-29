@@ -1,10 +1,12 @@
 package io.github.atunkodev.core.engine;
 
 import io.github.atunkodev.core.recipe.EnvironmentProvider;
+import io.github.atunkodev.core.recipe.RecipeModulesConfig;
 import io.github.reqstool.annotations.Requirements;
 import java.util.List;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.Recipe;
+import org.openrewrite.RecipeException;
 import org.openrewrite.RecipeRun;
 import org.openrewrite.Result;
 import org.openrewrite.SourceFile;
@@ -25,7 +27,7 @@ public class RecipeExecutionEngine {
 
     @Requirements({"atunko:CORE_0003"})
     public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
-        Recipe recipe = environmentProvider.get().activateRecipes(recipeName);
+        Recipe recipe = activate(recipeName);
         RecipeRun run = recipe.run(new InMemoryLargeSourceSet(sources), new InMemoryExecutionContext());
 
         List<FileChange> changes = run.getChangeset().getAllResults().stream()
@@ -34,6 +36,15 @@ public class RecipeExecutionEngine {
                 .toList();
 
         return new ExecutionResult(changes);
+    }
+
+    @Requirements({"atunko:CORE_0027.2"})
+    private Recipe activate(String recipeName) {
+        try {
+            return environmentProvider.get().activateRecipes(recipeName);
+        } catch (RecipeException e) {
+            throw new RecipeException(e.getMessage() + ". " + RecipeModulesConfig.missingRecipeHint(), e);
+        }
     }
 
     private FileChange toFileChange(Result result) {

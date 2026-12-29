@@ -67,18 +67,6 @@
       matchPackageNames: ["org.openrewrite:rewrite-bom"],
       allowedVersions: "<8.91.0",
     },
-    {
-      matchPackageNames: ["org.openrewrite.recipe:rewrite-migrate-java"],
-      allowedVersions: "<3.43.0",
-    },
-    {
-      matchPackageNames: ["org.openrewrite.recipe:rewrite-spring"],
-      allowedVersions: "<6.38.0",
-    },
-    {
-      matchPackageNames: ["org.openrewrite.recipe:rewrite-static-analysis"],
-      allowedVersions: "<2.42.0",
-    },
 
     // =====================================================
     // Version classification labels

@@ -110,6 +110,8 @@ subprojects {
         // Tests must never read the developer's real ~/.config/atunko (favorites, recent, user recipes)
         systemProperty 'atunko.config.dir',
                 layout.buildDirectory.dir('test-atunko-config').get().asFile.absolutePath
+        systemProperty 'atunko.cache.dir',
+                layout.buildDirectory.dir('test-atunko-cache').get().asFile.absolutePath
         testLogging {
             events 'passed', 'skipped', 'failed'
             showStandardStreams = true
