@@ -1042,6 +1042,31 @@ requirements:
     categories: [compatibility]
     revision: 0.1.0
 
+  - id: CLI_0006.1
+    title: Released JAR Behaves Like the Separate Libraries
+    significance: shall
+    description: >-
+      The released shadow JAR shall contain everything that the bundled libraries register or
+      provide through resource files that exist in several of them (service registrations,
+      declarative recipes and OpenRewrite type tables), so that it offers the same recipes
+      with the same results as running atunko with the libraries side by side
+    references:
+      requirement_ids: ["CLI_0006"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CLI_0006.2
+    title: Released JAR Contains the Built Web Frontend
+    significance: shall
+    description: >-
+      The released shadow JAR shall contain the Web UI's frontend built for production, so that
+      the Web UI starts without Node.js, without downloads and without writing files to the
+      user's directory
+    references:
+      requirement_ids: ["CLI_0006"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   # Web UI workspace requirements
   - id: WEB_0002
     title: Web UI — Workspace Scan and Multi-Select

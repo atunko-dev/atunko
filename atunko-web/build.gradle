@@ -3,6 +3,11 @@ plugins {
     id 'com.vaadin'
 }
 
+vaadin {
+    // The released JAR must contain the built frontend; without it the UI builds one in the user's directory
+    productionMode = true
+}
+
 dependencies {
     api project(':atunko-core')
 

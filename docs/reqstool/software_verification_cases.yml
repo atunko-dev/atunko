@@ -1227,6 +1227,28 @@ cases:
       and confirm the alias resolves and the CLI help is printed with exit code 0."
     revision: "0.1.0"
 
+  - id: SVC_CLI_0006.2
+    requirement_ids: ["CLI_0006.1"]
+    title: Shadow JAR keeps resources that several libraries provide
+    verification: automated-test
+    description: |
+      GIVEN the shadow JAR and the libraries it is built from
+      WHEN their service registrations, declarative recipe files and type tables are compared
+      THEN every registered service, every declarative recipe and every artifact in the type
+      tables of the libraries is also present in the shadow JAR, and no resource occurs twice
+    revision: "0.1.0"
+
+  - id: SVC_CLI_0006.3
+    requirement_ids: ["CLI_0006.2"]
+    title: Web UI in the shadow JAR serves its built frontend
+    verification: automated-test
+    description: |
+      GIVEN the shadow JAR and an empty home directory
+      WHEN the Web UI is started from the JAR in a project directory
+      THEN its start page is served with the built frontend, and neither the project directory
+      nor the home directory has received frontend files
+    revision: "0.1.0"
+
   - id: SVC_CORE_0007.1
     requirement_ids: ["CORE_0007.1"]
     title: Save run configuration includes workspace block
