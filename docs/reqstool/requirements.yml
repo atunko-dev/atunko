@@ -797,6 +797,39 @@ requirements:
     categories: [compatibility]
     revision: 0.1.0
 
+  - id: CORE_0009.1
+    title: Export Configuration — Recipe Options
+    significance: shall
+    description: >-
+      The export shall carry each recipe's options in a declarative recipe file that the exported build
+      configuration activates, and shall fail for exclusions that the build plugins cannot express
+    references:
+      requirement_ids: ["CORE_0009"]
+    categories: [compatibility]
+    revision: 0.1.0
+
+  - id: CORE_0009.2
+    title: Export Configuration — Recipe Modules
+    significance: shall
+    description: >-
+      The exported build configuration shall declare the recipe modules that provide the exported recipes,
+      and shall mark recipes whose module is unknown
+    references:
+      requirement_ids: ["CORE_0009"]
+    categories: [compatibility]
+    revision: 0.1.0
+
+  - id: CORE_0009.3
+    title: Export Configuration — Plugin Versions
+    significance: shall
+    description: >-
+      The exported build configuration shall use maintained plugin versions whose dependencies are
+      available from Maven Central
+    references:
+      requirement_ids: ["CORE_0009"]
+    categories: [compatibility]
+    revision: 0.1.0
+
   - id: CORE_0007.1
     title: Save Run Configuration — Workspace Block
     significance: shall
