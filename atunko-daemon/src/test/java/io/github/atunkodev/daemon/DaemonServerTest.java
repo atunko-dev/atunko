@@ -2,6 +2,7 @@ package io.github.atunkodev.daemon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.atunkodev.daemon.protocol.ProtocolCodec;
@@ -113,7 +114,7 @@ class DaemonServerTest {
     }
 
     private DaemonMessage.Execute executeRecipe() {
-        return new DaemonMessage.Execute(List.of(RECIPE), Map.of(), false);
+        return new DaemonMessage.Execute(List.of(new RecipeEntry(RECIPE)), false);
     }
 
     @Test
@@ -141,8 +142,7 @@ class DaemonServerTest {
         exchange(server.token(), executeRecipe());
 
         Files.writeString(projectRoot.resolve("src/A.java"), """
-                        import java.util.Map;
-            import java.util.concurrent.atomic.AtomicInteger;
+                                    import java.util.concurrent.atomic.AtomicInteger;
                         class A { int x; }
             """);
 
@@ -290,5 +290,67 @@ class DaemonServerTest {
             assertThat(socket.isConnected()).isTrue();
             assertThat(socket.getInetAddress().isLoopbackAddress()).isTrue();
         }
+    }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0023.8"})
+    void appliesRecipesInOrderWithTheirOptions() throws Exception {
+        Files.writeString(projectRoot.resolve("src/A.java"), """
+            import java.util.ArrayList;
+            import java.util.Map;
+            class A { ArrayList<String> l; }
+            """);
+        start(Duration.ofMinutes(5));
+
+        DaemonMessage reply = exchange(
+                server.token(),
+                new DaemonMessage.Execute(
+                        List.of(
+                                new RecipeEntry(RECIPE),
+                                new RecipeEntry(
+                                        "org.openrewrite.java.ChangeType",
+                                        Map.of(
+                                                "oldFullyQualifiedTypeName", "java.util.ArrayList",
+                                                "newFullyQualifiedTypeName", "java.util.LinkedList",
+                                                "ignoreDefinition", true),
+                                        null),
+                                new RecipeEntry(
+                                        "org.openrewrite.RenameFile",
+                                        Map.of("fileMatcher", "**/A.java", "fileName", "B.java"),
+                                        null)),
+                        false));
+
+        assertThat(reply)
+                .isInstanceOfSatisfying(
+                        DaemonMessage.ExecuteResult.class,
+                        result -> assertThat(result.changedFiles())
+                                .singleElement()
+                                .satisfies(file -> {
+                                    assertThat(file.toFileChange().path()).isEqualTo(Path.of("src/B.java"));
+                                    assertThat(file.toFileChange().previousPath())
+                                            .isEqualTo(Path.of("src/A.java"));
+                                    assertThat(file.after())
+                                            .contains("LinkedList<String>")
+                                            .doesNotContain("java.util.Map");
+                                    assertThat(file.recipeNames()).hasSize(3);
+                                }));
+    }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0023.8"})
+    void reportsAMisconfiguredRecipeAsARecipeFailure() throws Exception {
+        start(Duration.ofMinutes(5));
+
+        DaemonMessage reply = exchange(
+                server.token(),
+                new DaemonMessage.Execute(List.of(new RecipeEntry("org.openrewrite.java.ChangeType")), false));
+
+        assertThat(reply)
+                .isInstanceOfSatisfying(
+                        DaemonMessage.RecipeFailed.class,
+                        failed -> assertThat(failed.message())
+                                .contains("org.openrewrite.java.ChangeType", "oldFullyQualifiedTypeName"));
     }
 }

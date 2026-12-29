@@ -1,5 +1,30 @@
 package io.github.atunkodev.core.engine;
 
 import java.nio.file.Path;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
 
-public record FileChange(Path path, String before, String after) {}
+/**
+ * The net effect of a run on one file. Paths are relative to the project directory.
+ *
+ * @param path where the file is after the run, or was before it when the run deletes the file
+ * @param before content before the run, {@code null} for a new file
+ * @param after content after the run, {@code null} for a deleted file
+ * @param previousPath the path the file is moved away from, {@code null} when it stays where it is
+ * @param recipeNames recipes that touched the file, in run order
+ */
+public record FileChange(
+        Path path,
+        @Nullable String before,
+        @Nullable String after,
+        @Nullable Path previousPath,
+        List<String> recipeNames) {
+
+    public FileChange {
+        recipeNames = List.copyOf(recipeNames);
+    }
+
+    public FileChange(Path path, @Nullable String before, @Nullable String after) {
+        this(path, before, after, null, List.of());
+    }
+}

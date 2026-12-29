@@ -3,6 +3,7 @@ package io.github.atunkodev.tui.view;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.tamboui.toolkit.element.Element;
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
@@ -39,7 +40,7 @@ class ExecutionResultsViewTest {
 
         WorkspaceExecutionEngine stubEngine = new WorkspaceExecutionEngine(null, null) {
             @Override
-            public WorkspaceExecutionResult execute(List<String> recipeNames, Workspace workspace) {
+            public WorkspaceExecutionResult execute(List<RecipeEntry> recipes, Workspace workspace) {
                 return fakeResult;
             }
         };
@@ -72,7 +73,7 @@ class ExecutionResultsViewTest {
 
         WorkspaceExecutionEngine stubEngine = new WorkspaceExecutionEngine(null, null) {
             @Override
-            public WorkspaceExecutionResult execute(List<String> recipeNames, Workspace workspace) {
+            public WorkspaceExecutionResult execute(List<RecipeEntry> recipes, Workspace workspace) {
                 return fakeResult;
             }
         };

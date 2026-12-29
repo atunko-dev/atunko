@@ -185,4 +185,14 @@ class RecipeOptionsViewTest {
         assertThat(controller.isShowOptions()).isTrue();
         assertThat(controller.focusedRecipeForOptions()).isEqualTo("org.example.DoesNotExist");
     }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.25"})
+    void listOptionsAreSplitAtCommasOutsideParentheses() {
+        Object parsed = RecipeOptionsView.parseValue("List", "a.B foo(int, String), a.C bar()");
+
+        assertThat(parsed).isEqualTo(java.util.List.of("a.B foo(int, String)", "a.C bar()"));
+        assertThat(RecipeOptionsView.formatValue(parsed)).isEqualTo("a.B foo(int, String), a.C bar()");
+        assertThat(RecipeOptionsView.parseValue("String", "a, b")).isEqualTo("a, b");
+    }
 }

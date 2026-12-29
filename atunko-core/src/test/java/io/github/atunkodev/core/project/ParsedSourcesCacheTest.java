@@ -27,7 +27,7 @@ class ParsedSourcesCacheTest {
         private final AtomicInteger parses = new AtomicInteger();
 
         @Override
-        public ParsedSources parseWithCapabilities(ProjectInfo projectInfo) {
+        public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo projectInfo) {
             parses.incrementAndGet();
             return new ParsedSources(List.of(), Set.of(SourceCapability.JAVA));
         }

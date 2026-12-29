@@ -249,8 +249,19 @@ and `Esc`/`q` goes back to the browser.
 Many recipes take options (for example a package name to target). Press `o` on a
 recipe — in the browser or the run dialog — to open the options editor: `↑`/`↓` (or
 `j`/`k`) moves between options, `Enter` edits the highlighted value, and `Esc`/`q`
-returns. Configured options are used when the recipe runs, and are included in saved
-run configurations.
+returns. Separate the values of a list option with commas. Configured options are used
+when the recipe runs, and are included in saved run configurations.
+
+An option that a recipe does not know, a value of the wrong type or a missing required
+option makes the run fail with a message naming the option.
+
+[#several-recipes]
+==== Running several recipes
+
+Recipes run in the order shown in the run dialog, each on the output of the one before
+it. The results show one entry per changed file, covering all recipes together. If a
+recipe cannot be run, for example because a required option is missing, nothing is
+written.
 
 [#run-configurations]
 ==== Run configurations
@@ -261,7 +272,7 @@ portable YAML file, so a curated recipe set can be re-used and shared.
 * `S` in the browser prompts for a name and saves the current selection to
   `<project-dir>/atunko/runs/<name>.yml`.
 * `L` lists the saved configurations in that directory; `Enter` loads one, replacing
-  the current selection; `Esc`/`q` cancels.
+  the current selection and all configured options; `Esc`/`q` cancels.
 * `x` in the run dialog opens the export overlay, which renders the current run as an
   OpenRewrite build-plugin configuration: `g` for Gradle, `m` for Maven, `Tab` toggles
   between a minimal plugin snippet and a full standalone build file, `Esc` closes.
@@ -408,6 +419,10 @@ atunko run -r org.openrewrite.java.spring.boot3.UpgradeSpringBoot_3_0 --project-
 # Run against every project found under a workspace root
 atunko run -r org.openrewrite.java.RemoveUnusedImports --workspace /path/to/workspace
 ----
+
+Files a recipe renames are moved and listed as `Moved: <old path> -> <new path>`. A
+recipe that cannot be run, for example because it needs options, fails with a message
+and changes nothing.
 
 In workspace mode the recipe is executed against each discovered project, and a
 per-project summary table (project, change count, status) is printed at the end. If

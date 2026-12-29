@@ -3,6 +3,7 @@ package io.github.atunkodev.tui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.tamboui.tui.event.KeyCode;
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
@@ -62,7 +63,7 @@ class AtunkoTuiLazyScanPilotTest {
     /** Keeps the test about the deferred scan rather than about what a real recipe does to the fixture. */
     private static final class NoopEngine extends RecipeExecutionEngine {
         @Override
-        public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
+        public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
             return new ExecutionResult(List.of());
         }
     }

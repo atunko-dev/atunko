@@ -1,5 +1,6 @@
 package io.github.atunkodev.core.engine;
 
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.project.ParsedSourcesCache;
 import io.github.atunkodev.core.project.ProjectEntry;
 import io.github.atunkodev.core.project.Workspace;
@@ -21,28 +22,25 @@ public class WorkspaceExecutionEngine {
 
     @Requirements({"atunko:CORE_0011", "atunko:CORE_0011.1"})
     public WorkspaceExecutionResult execute(String recipeName, Workspace workspace) {
-        return execute(List.of(recipeName), workspace);
+        return execute(List.of(new RecipeEntry(recipeName)), workspace);
     }
 
     @Requirements({"atunko:CORE_0011", "atunko:CORE_0011.1", "atunko:WEB_0002.1"})
-    public WorkspaceExecutionResult execute(List<String> recipeNames, Workspace workspace) {
+    public WorkspaceExecutionResult execute(List<RecipeEntry> recipes, Workspace workspace) {
         List<ProjectExecutionResult> results = new ArrayList<>();
         for (ProjectEntry entry : workspace.projects()) {
-            results.add(executeOne(recipeNames, entry));
+            results.add(executeProject(recipes, entry));
         }
         return new WorkspaceExecutionResult(results);
     }
 
-    @Requirements({"atunko:CORE_0011.1"})
-    private ProjectExecutionResult executeOne(List<String> recipeNames, ProjectEntry entry) {
+    /** Runs the recipes on one project. Any failure, a failed recipe included, is captured as the project's failure. */
+    @Requirements({"atunko:CORE_0011.1", "atunko:CORE_0024"})
+    public ProjectExecutionResult executeProject(List<RecipeEntry> recipes, ProjectEntry entry) {
         try {
             List<SourceFile> sources = sourceCache.get(entry).sources();
-            List<FileChange> allChanges = new ArrayList<>();
-            for (String recipeName : recipeNames) {
-                ExecutionResult r = engine.execute(recipeName, sources);
-                allChanges.addAll(r.changes());
-            }
-            return new ProjectExecutionResult(entry, new ExecutionResult(allChanges), null);
+            return new ProjectExecutionResult(
+                    entry, engine.execute(recipes, sources).orThrow(), null);
         } catch (Exception e) {
             return new ProjectExecutionResult(entry, null, e);
         }

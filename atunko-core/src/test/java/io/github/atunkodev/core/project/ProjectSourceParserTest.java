@@ -20,7 +20,7 @@ class ProjectSourceParserTest {
         ProjectInfo info = new ProjectInfo(
                 List.of(), List.of(FIXTURE_DIR.resolve("src/main/java")), List.of(), List.of(), List.of());
 
-        List<SourceFile> sources = parser.parse(info);
+        List<SourceFile> sources = parser.parse(FIXTURE_DIR, info);
 
         assertThat(sources).isNotEmpty();
         assertThat(sources).anyMatch(s -> s.getSourcePath().toString().endsWith(".java"));
@@ -32,7 +32,7 @@ class ProjectSourceParserTest {
         ProjectInfo info = new ProjectInfo(
                 List.of(), List.of(), List.of(FIXTURE_DIR.resolve("src/main/resources")), List.of(), List.of());
 
-        List<SourceFile> sources = parser.parse(info);
+        List<SourceFile> sources = parser.parse(FIXTURE_DIR, info);
 
         assertThat(sources).anyMatch(s -> s.getSourcePath().toString().endsWith(".yml"));
     }
@@ -43,7 +43,7 @@ class ProjectSourceParserTest {
         ProjectInfo info = new ProjectInfo(
                 List.of(), List.of(), List.of(FIXTURE_DIR.resolve("src/main/resources")), List.of(), List.of());
 
-        List<SourceFile> sources = parser.parse(info);
+        List<SourceFile> sources = parser.parse(FIXTURE_DIR, info);
 
         assertThat(sources).anyMatch(s -> s.getSourcePath().toString().endsWith(".properties"));
     }
@@ -54,7 +54,7 @@ class ProjectSourceParserTest {
         ProjectInfo info = new ProjectInfo(
                 List.of(), List.of(), List.of(FIXTURE_DIR.resolve("src/main/resources")), List.of(), List.of());
 
-        List<SourceFile> sources = parser.parse(info);
+        List<SourceFile> sources = parser.parse(FIXTURE_DIR, info);
 
         assertThat(sources).anyMatch(s -> s.getSourcePath().toString().endsWith(".xml"));
     }
@@ -65,7 +65,7 @@ class ProjectSourceParserTest {
         ProjectInfo info = new ProjectInfo(
                 List.of(), List.of(), List.of(FIXTURE_DIR.resolve("src/main/resources")), List.of(), List.of());
 
-        List<SourceFile> sources = parser.parse(info);
+        List<SourceFile> sources = parser.parse(FIXTURE_DIR, info);
 
         assertThat(sources).anyMatch(s -> s.getSourcePath().toString().endsWith(".json"));
     }
@@ -80,7 +80,7 @@ class ProjectSourceParserTest {
                 List.of(),
                 List.of());
 
-        List<SourceFile> sources = parser.parse(info);
+        List<SourceFile> sources = parser.parse(FIXTURE_DIR, info);
 
         assertThat(sources).hasSizeGreaterThanOrEqualTo(5);
         assertThat(sources).anyMatch(s -> s.getSourcePath().toString().endsWith(".java"));
@@ -95,7 +95,7 @@ class ProjectSourceParserTest {
     void parseEmptyDirectoriesReturnsEmptyList() {
         ProjectInfo info = new ProjectInfo(List.of(), List.of(), List.of(), List.of(), List.of());
 
-        List<SourceFile> sources = parser.parse(info);
+        List<SourceFile> sources = parser.parse(FIXTURE_DIR, info);
 
         assertThat(sources).isEmpty();
     }
@@ -110,11 +110,11 @@ class ProjectSourceParserTest {
                 List.of(),
                 List.of());
 
-        ParsedSources parsed = parser.parseWithCapabilities(info);
+        ParsedSources parsed = parser.parseWithCapabilities(FIXTURE_DIR, info);
 
         assertThat(parsed.sources())
                 .extracting(SourceFile::getSourcePath)
-                .containsExactlyElementsOf(parser.parse(info).stream()
+                .containsExactlyElementsOf(parser.parse(FIXTURE_DIR, info).stream()
                         .map(SourceFile::getSourcePath)
                         .toList());
         assertThat(parsed.capabilities())
@@ -132,7 +132,7 @@ class ProjectSourceParserTest {
         ProjectInfo info = new ProjectInfo(
                 List.of(), List.of(FIXTURE_DIR.resolve("src/main/java")), List.of(), List.of(), List.of());
 
-        ParsedSources parsed = parser.parseWithCapabilities(info);
+        ParsedSources parsed = parser.parseWithCapabilities(FIXTURE_DIR, info);
 
         assertThat(parsed.capabilities()).containsExactly(SourceCapability.JAVA);
         assertThat(parsed.has(SourceCapability.JAVA)).isTrue();
@@ -147,7 +147,7 @@ class ProjectSourceParserTest {
         Path mavenFixture = Path.of("src/test/resources/fixtures/maven-multi-module");
         ProjectInfo info = new ProjectInfo(List.of(), List.of(mavenFixture), List.of(), List.of(), List.of());
 
-        ParsedSources parsed = parser.parseWithCapabilities(info);
+        ParsedSources parsed = parser.parseWithCapabilities(FIXTURE_DIR, info);
 
         assertThat(parsed.capabilities()).doesNotContain(SourceCapability.GRADLE);
     }
@@ -157,7 +157,7 @@ class ProjectSourceParserTest {
     void parseWithCapabilitiesOfEmptyProjectHasNoCapabilities() {
         ProjectInfo info = new ProjectInfo(List.of(), List.of(), List.of(), List.of(), List.of());
 
-        ParsedSources parsed = parser.parseWithCapabilities(info);
+        ParsedSources parsed = parser.parseWithCapabilities(FIXTURE_DIR, info);
 
         assertThat(parsed.sources()).isEmpty();
         assertThat(parsed.capabilities()).isEmpty();

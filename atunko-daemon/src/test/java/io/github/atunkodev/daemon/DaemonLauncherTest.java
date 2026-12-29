@@ -2,6 +2,7 @@ package io.github.atunkodev.daemon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.atunkodev.testing.DaemonDiagnostics;
 import io.github.atunkodev.testing.DaemonProcesses;
@@ -9,7 +10,6 @@ import io.github.reqstool.annotations.SVCs;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,7 +65,7 @@ class DaemonLauncherTest {
     @SVCs({"atunko:SVC_CORE_0023"})
     void startsARealDaemonProcessThatServesTwoRequestsWithOneParse() throws Exception {
         DaemonClient.Attempt first =
-                client.execute(projectRoot, new DaemonMessage.Execute(List.of(recipe()), Map.of(), false));
+                client.execute(projectRoot, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe())), false));
 
         assertThat(first.fallbackReason())
                 .withFailMessage(() -> diagnostics(first.fallbackReason()))
@@ -79,7 +79,7 @@ class DaemonLauncherTest {
                 .isNotEqualTo(ProcessHandle.current().pid());
 
         DaemonClient.Attempt second =
-                client.execute(projectRoot, new DaemonMessage.Execute(List.of(recipe()), Map.of(), false));
+                client.execute(projectRoot, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe())), false));
 
         assertThat(second.fallbackReason())
                 .withFailMessage(() -> diagnostics(second.fallbackReason()))
@@ -94,7 +94,7 @@ class DaemonLauncherTest {
     @Timeout(300)
     void stopTerminatesTheSpawnedProcess() throws Exception {
         DaemonClient.Attempt attempt =
-                client.execute(projectRoot, new DaemonMessage.Execute(List.of(recipe()), Map.of(), false));
+                client.execute(projectRoot, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe())), false));
 
         // Checked before the lookup below: a fallback takes the registry entry with it, and the resulting empty
         // Optional reports nothing about why the daemon was unusable.

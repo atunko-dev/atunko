@@ -2180,3 +2180,113 @@ cases:
       WHEN the quit key is pressed
       THEN the render loop ends and the application exits
     revision: "0.1.0"
+
+  - id: SVC_CORE_0024
+    requirement_ids: ["CORE_0024"]
+    title: "Several recipes run as one execution"
+    verification: automated-test
+    description: |
+      GIVEN a parsed project and two recipes that both change the same file
+      WHEN the recipes are executed as a list
+      THEN the result holds a single change for that file, naming both recipes
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0024.1
+    requirement_ids: ["CORE_0024.1"]
+    title: "Changes are written to the parsed file"
+    verification: automated-test
+    description: |
+      GIVEN a project whose only source directory is src/main/java, one with a
+      source directory outside the project directory, and one opened through a
+      symlink
+      WHEN the project is parsed, a recipe is executed and its changes are applied
+      THEN the original file is changed and no other file appears
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0024.2
+    requirement_ids: ["CORE_0024.2"]
+    title: "Recipes build on each other"
+    verification: automated-test
+    description: |
+      GIVEN a recipe whose effect depends on an earlier one, and a recipe that
+      undoes an earlier one
+      WHEN the recipes are executed in order
+      THEN the dependent change is present, the undone one yields no change, and the
+      sources passed in are unmodified
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0024.3
+    requirement_ids: ["CORE_0024.3"]
+    title: "Moved, created and deleted files are applied"
+    verification: automated-test
+    description: |
+      GIVEN recipes that rename, rename and edit, swap, create and delete files
+      WHEN the resulting changes are applied
+      THEN each file exists only at its final path with its final content
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0024.4
+    requirement_ids: ["CORE_0024.4"]
+    title: "Configured options take effect"
+    verification: automated-test
+    description: |
+      GIVEN recipes with text, Boolean and list options
+      WHEN they are executed with those options
+      THEN the changes reflect the option values
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0024.5
+    requirement_ids: ["CORE_0024.5"]
+    title: "Unusable options are rejected"
+    verification: automated-test
+    description: |
+      GIVEN a recipe entry with an unknown option, a value of the wrong type or a
+      missing required option
+      WHEN it is executed
+      THEN the recipe is reported as failed with a message naming the option
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0024.6
+    requirement_ids: ["CORE_0024.6"]
+    title: "A failing recipe does not stop the others"
+    verification: automated-test
+    description: |
+      GIVEN a recipe that cannot be run between two that can
+      WHEN the recipes are executed
+      THEN both good recipes contribute changes and the failure names the recipe and
+      the reason
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0023.8
+    requirement_ids: ["CORE_0023.8"]
+    title: "Daemon honours recipe order and options"
+    verification: automated-test
+    description: |
+      GIVEN a running daemon
+      WHEN a request with two recipes for one file, one of them with options, and a
+      request with a misconfigured recipe are executed
+      THEN the first yields one change per file with the options applied, and the
+      second is reported as a recipe failure without an in-process fallback
+    revision: "0.1.0"
+
+  - id: SVC_TUI_0001.31
+    requirement_ids: ["TUI_0001.31"]
+    title: "Loaded options are used and saved"
+    verification: automated-test
+    description: |
+      GIVEN a saved run configuration with recipe options
+      WHEN it is loaded into a session that has other options configured, and the
+      recipes are run
+      THEN the stored options replace the earlier ones and reach the engine
+    revision: "0.1.0"
+
+  - id: SVC_WEB_0001.35
+    requirement_ids: ["WEB_0001.18"]
+    title: "Loaded options are used for runs"
+    verification: automated-test
+    description: |
+      GIVEN a run configuration with recipe options
+      WHEN it is loaded and the recipes are run
+      THEN the engine receives the stored options, and loading another configuration
+      discards them
+    revision: "0.1.0"

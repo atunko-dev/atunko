@@ -65,12 +65,11 @@ not modify them.
    options are present, create it again with `RecipeLoader.load(recipe.getClass(), options)`
    using that class's own class loader, which keeps user-supplied jars working. The trial
    showed that text such as `"true"` is converted for a Boolean option, that a badly typed
-   value throws, and that an unknown option name is silently accepted. The engine therefore
-   checks the names against the recipe's declared options itself, and checks that every
-   required option has a value. It does that before calling `validateAll()`, because several
-   bundled recipes throw a `NullPointerException` from `validate()` when a required option is
-   unset. Declarative YAML recipes declare no options, so any option on them is reported as
-   unknown.
+   value throws, and that an unknown option name is silently accepted. The recipe activator
+   therefore checks the names against the recipe's declared options itself. Declarative YAML
+   recipes declare no options, so any option on them is reported as unknown. In the TUI, the
+   text entered for a list option is split at commas outside parentheses, because method
+   patterns contain commas.
 
 6. **The engine reports failures; callers decide.** `ExecutionResult` gains a list of
    failures (recipe name and message). A failed recipe contributes nothing and the next one
@@ -79,17 +78,20 @@ not modify them.
    workspace runs, daemon and CLI treat any failure as a failed run and write nothing. The
    single-recipe `execute(name, sources)` delegates to the new method and throws on failure.
 
-7. **Validation failures become visible.** Today a recipe with a missing required option runs
-   and reports no changes. It now fails with, for example,
-   `ChangeType: newFullyQualifiedTypeName is required`. Users who selected such a recipe will
-   see an error where they saw "no changes" before; that is intended. A composite with an
-   invalid sub-recipe fails too, naming the sub-recipe. None of the 667 declarative recipes
-   bundled today has one, so this only affects user-written recipe files.
+7. **Validation failures become visible, when the configuration causes them.** Today a recipe
+   with a missing required option runs and reports no changes. It now fails with, for example,
+   `missing required option newFullyQualifiedTypeName`. OpenRewrite's own validation cannot be
+   used as is. Several bundled recipes throw from it when an option is unset, eight accept an
+   unset option they declare as required, and seven that declare nothing as required still fail
+   it. So a failed or throwing validation only rejects the recipe when a required option has no
+   value, when the user set options, or when a sub-recipe in a recipe file is misconfigured. All
+   667 bundled declarative recipes pass validation, so the last case only concerns
+   user-written files.
 
 8. **Daemon request carries `List<RecipeEntry>`** in place of the separate name list and the
    text-only options map, so list and Boolean values survive. `ChangedFile` gains
-   `previousPath` and `recipeNames`. An invalid recipe is a non-retryable failure: running it
-   again in the CLI process would fail the same way.
+   `previousPath` and `recipeNames`. A misconfigured recipe gets its own reply type, so the client
+   does not mistake it for a daemon problem and repeat the run in-process.
 
 9. **Web UI keeps loaded options.** `RecipeBrowserView` holds the options of the loaded run
    configuration by recipe name and uses them when running, saving and exporting. Loading
@@ -105,6 +107,8 @@ not modify them.
   recipes were involved.
 - [Memory: original and current trees are both held during a run] → Unchanged files are
   shared, so only modified files are held twice.
+- [A run configuration listing one recipe twice with different options] → The core engine runs
+  both. The TUI and Web UI identify recipes by name, so they keep only the last one's options.
 - [Saved run configurations with invalid options now fail] → The message names the recipe and
   the option.
 

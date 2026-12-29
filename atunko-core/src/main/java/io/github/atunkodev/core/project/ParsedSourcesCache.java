@@ -58,7 +58,7 @@ public class ParsedSourcesCache {
     @Requirements({"atunko:CORE_0018", "atunko:CORE_0018.1", "atunko:CORE_0018.3"})
     public ParsedSources get(Path projectDir, ProjectInfo info) {
         if (!enabled) {
-            return parser.parseWithCapabilities(info);
+            return parser.parseWithCapabilities(projectDir, info);
         }
         Path key = projectDir.toAbsolutePath().normalize();
         InputFingerprint current = fingerprint(info);
@@ -75,7 +75,7 @@ public class ParsedSourcesCache {
                     return cached;
                 }
             }
-            result[0] = parser.parseWithCapabilities(info);
+            result[0] = parser.parseWithCapabilities(projectDir, info);
             return new Entry(info, current, new SoftReference<>(result[0]));
         });
         return result[0];
