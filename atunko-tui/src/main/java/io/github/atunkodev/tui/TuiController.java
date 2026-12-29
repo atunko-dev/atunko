@@ -1142,7 +1142,7 @@ public class TuiController {
         // failure must land on the error screen like a scan failure does, not escape into the event loop.
         try {
             ParsedSources parsed = sourceCache.get(
-                    projectDir, projectInfo != null ? projectInfo : new ProjectInfo(List.of(), List.of(projectDir)));
+                    projectDir, projectInfo != null ? projectInfo : ProjectInfo.ofDirectory(projectDir, null));
             setSourceCapabilities(parsed.capabilities());
             List<SourceFile> sources = parsed.sources();
 

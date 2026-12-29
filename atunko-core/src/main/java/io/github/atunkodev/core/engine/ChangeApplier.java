@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.List;
 
 public class ChangeApplier {
@@ -13,7 +14,7 @@ public class ChangeApplier {
      * Writes the changes below the project directory. Everything that goes away is removed before anything is written,
      * so files that swap names do not delete each other.
      */
-    @Requirements({"atunko:CORE_0024.1", "atunko:CORE_0024.3"})
+    @Requirements({"atunko:CORE_0024.1", "atunko:CORE_0024.3", "atunko:CORE_0024.7"})
     public void apply(Path projectDir, List<FileChange> changes) {
         Path absoluteDir = projectDir.toAbsolutePath().normalize();
         try {
@@ -28,7 +29,11 @@ public class ChangeApplier {
                 if (change.after() != null) {
                     Path target = absoluteDir.resolve(change.path());
                     Files.createDirectories(target.getParent());
-                    Files.writeString(target, change.after());
+                    if (change.rawContent() != null) {
+                        Files.write(target, Base64.getDecoder().decode(change.rawContent()));
+                    } else {
+                        Files.writeString(target, change.after());
+                    }
                 }
             }
         } catch (IOException e) {

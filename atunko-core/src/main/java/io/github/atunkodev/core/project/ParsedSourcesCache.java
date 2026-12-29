@@ -10,12 +10,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * recipe-execution cost, so long-lived sessions (TUI, Web UI) parse each project once and re-parse only when its
  * inputs actually changed.
  *
- * <p>Staleness is detected by fingerprinting the parser's inputs: every file under {@link ProjectInfo#parseRoots()}
+ * <p>Staleness is detected by fingerprinting the parser's inputs: every file under {@link ProjectInfo#files()}
  * and every build file as (size, mtime, content CRC), plus every classpath entry as (size, mtime) — a rebuilt
  * dependency jar changes recipe output just like an edited source. Any difference (modified, added or removed file)
  * discards the entry and re-parses the whole project; the fingerprint walk costs a fraction of a parse that costs
  * seconds to minutes. Per-file re-parse is deliberately not attempted: Java sources resolve types across files, so
  * splicing a single re-parsed file into a cached list is not sound.
+ *
+ * <p>A project whose build files changed since it was scanned is scanned again first.
  *
  * <p>Entries hold their sources via {@link SoftReference}, so under memory pressure the GC reclaims cached LSTs and
  * the next {@link #get} re-parses instead of the JVM running out of heap. Concurrent callers for the same project
@@ -32,6 +34,11 @@ public class ParsedSourcesCache {
 
     private record Entry(ProjectInfo info, InputFingerprint fingerprint, SoftReference<ParsedSources> parsed) {}
 
+    /** What a caller passed in, and what became of it once the build had changed. */
+    private record Scan(ProjectInfo requested, ProjectInfo current) {}
+
+    private final ConcurrentHashMap<Path, Scan> scans = new ConcurrentHashMap<>();
+    private final ProjectScanner scanner;
     private final ProjectSourceParser parser;
     private final boolean enabled;
     private final ConcurrentHashMap<Path, Entry> entries = new ConcurrentHashMap<>();
@@ -41,8 +48,13 @@ public class ParsedSourcesCache {
     }
 
     public ParsedSourcesCache(ProjectSourceParser parser, boolean enabled) {
+        this(parser, enabled, dir -> ProjectScannerFactory.detect(dir).scan(dir));
+    }
+
+    ParsedSourcesCache(ProjectSourceParser parser, boolean enabled, ProjectScanner scanner) {
         this.parser = parser;
         this.enabled = enabled;
+        this.scanner = scanner;
     }
 
     @Requirements({"atunko:CORE_0018.2"})
@@ -56,11 +68,12 @@ public class ParsedSourcesCache {
      * a re-scan that changes classpath or source dirs invalidates it like a file change does.
      */
     @Requirements({"atunko:CORE_0018", "atunko:CORE_0018.1", "atunko:CORE_0018.3"})
-    public ParsedSources get(Path projectDir, ProjectInfo info) {
+    public ParsedSources get(Path projectDir, ProjectInfo scanned) {
+        Path key = projectDir.toAbsolutePath().normalize();
+        ProjectInfo info = upToDate(key, scanned);
         if (!enabled) {
             return parser.parseWithCapabilities(projectDir, info);
         }
-        Path key = projectDir.toAbsolutePath().normalize();
         InputFingerprint current = fingerprint(info);
         // compute() serializes callers per key: two sessions hitting the same cold project share one parse
         // instead of racing check-then-put into two. The holder keeps a strong reference so the soft one
@@ -81,10 +94,20 @@ public class ParsedSourcesCache {
         return result[0];
     }
 
+    /** Callers keep the description of a project for a whole session, while a recipe may well change its build. */
+    @Requirements({"atunko:CORE_0025.4"})
+    private ProjectInfo upToDate(Path projectDir, ProjectInfo scanned) {
+        return scans.compute(projectDir, (dir, last) -> {
+                    Scan scan = last != null && last.requested().equals(scanned) ? last : new Scan(scanned, scanned);
+                    return scan.current().scanInputs().changed() ? new Scan(scanned, scanner.scan(dir)) : scan;
+                })
+                .current();
+    }
+
     private static InputFingerprint fingerprint(ProjectInfo info) {
         InputFingerprint.Builder builder = InputFingerprint.builder();
-        for (Path dir : info.parseRoots()) {
-            builder.tree(dir, p -> true, true);
+        for (Path file : info.files()) {
+            builder.file(file, true);
         }
         for (Path buildFile : info.buildFiles()) {
             builder.file(buildFile, true);

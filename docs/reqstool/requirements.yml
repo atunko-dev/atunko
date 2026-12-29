@@ -2068,3 +2068,14 @@ requirements:
       requirement_ids: ["CORE_0023", "CORE_0025"]
     categories: [functional-suitability]
     revision: 0.1.0
+
+  - id: CORE_0024.7
+    title: "Core — File Encoding Kept"
+    significance: shall
+    description: >-
+      A changed text file shall be written in the encoding it was read in, including a
+      byte order mark, and a binary file byte for byte
+    references:
+      requirement_ids: ["CORE_0024"]
+    categories: [functional-suitability]
+    revision: 0.1.0

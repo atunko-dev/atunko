@@ -468,9 +468,7 @@ public class RecipeBrowserView extends AppLayout {
                 ProjectInfo projectInfo = SessionHolder.getProjectInfo();
                 Path projectDir = SessionHolder.getProjectDir();
                 ParsedSources parsed = AppServices.getSourceCache()
-                        .get(
-                                projectDir,
-                                projectInfo != null ? projectInfo : new ProjectInfo(List.of(), List.of(projectDir)));
+                        .get(projectDir, projectInfo != null ? projectInfo : ProjectInfo.ofDirectory(projectDir, null));
                 AppServices.setSourceCapabilities(parsed.capabilities());
                 List<SourceFile> sources = parsed.sources();
 

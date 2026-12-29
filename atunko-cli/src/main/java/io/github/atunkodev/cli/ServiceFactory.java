@@ -4,7 +4,6 @@ import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.git.GitCheckpointService;
-import io.github.atunkodev.core.project.JavaSourceParser;
 import io.github.atunkodev.core.project.ProjectSourceParser;
 import io.github.atunkodev.core.recipe.EnvironmentProvider;
 import io.github.atunkodev.core.recipe.RecipeDiscoveryService;
@@ -33,7 +32,7 @@ public class ServiceFactory implements CommandLine.IFactory {
         if (cls == RunCommand.class) {
             return cls.cast(new RunCommand(
                     new RecipeExecutionEngine(environmentProvider),
-                    new JavaSourceParser(),
+                    new ProjectSourceParser(),
                     new ChangeApplier(),
                     new GitCheckpointService()));
         }
