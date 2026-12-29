@@ -1,0 +1,36 @@
+# Docs site, published to GitHub Pages by .github/workflows/docs.yml.
+# Look and layout follow https://github.com/reqstool/reqstool-docs.
+antora:
+  extensions:
+    - require: '@antora/lunr-extension'
+
+runtime:
+  cache_dir: ./.cache/antora
+  log:
+    failure_level: warn
+
+site:
+  title: atunko
+  url: https://atunko-dev.github.io/atunko
+  start_page: atunko::index.adoc
+
+content:
+  sources:
+    - url: ./../..
+      branches: HEAD
+      start_path: docs/antora
+
+asciidoc:
+  attributes:
+    idprefix: ""
+    idseparator: "-"
+    page-pagination: ""
+
+ui:
+  bundle:
+    url: ./ui/ui-bundle.zip
+    snapshot: false
+  supplemental_files: ./supplemental-ui
+
+output:
+  dir: ./build/site
