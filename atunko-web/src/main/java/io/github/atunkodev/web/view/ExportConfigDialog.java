@@ -17,6 +17,7 @@ import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.reqstool.annotations.Requirements;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Requirements({"atunko:WEB_0001.17"})
@@ -29,12 +30,23 @@ public class ExportConfigDialog extends Dialog {
 
     private final ConfigExportService exportService = new ConfigExportService();
     private final Set<RecipeInfo> selectedRecipes;
+    private final Map<String, Map<String, Object>> options;
     final RadioButtonGroup<ExportFormat> formatSelector;
     final RadioButtonGroup<ExportMode> modeSelector;
     final TextArea snippetArea;
     final Button copyButton;
 
     public ExportConfigDialog(Set<RecipeInfo> selectedRecipes) {
+        this(selectedRecipes, Map.of());
+    }
+
+    /**
+     * Exports the selected recipes with their options.
+     *
+     * @param options configured options by recipe name
+     */
+    public ExportConfigDialog(Set<RecipeInfo> selectedRecipes, Map<String, Map<String, Object>> options) {
+        this.options = Map.copyOf(options);
         this.selectedRecipes = Set.copyOf(selectedRecipes);
 
         setHeaderTitle("Export Configuration");
@@ -89,8 +101,9 @@ public class ExportConfigDialog extends Dialog {
     }
 
     private void updateSnippet() {
-        List<RecipeEntry> entries =
-                selectedRecipes.stream().map(r -> new RecipeEntry(r.name())).toList();
+        List<RecipeEntry> entries = selectedRecipes.stream()
+                .map(r -> new RecipeEntry(r.name(), options.get(r.name()), null))
+                .toList();
         RunConfig config = new RunConfig(entries);
         ExportMode mode = modeSelector.getValue();
         snippetArea.setValue(

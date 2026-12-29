@@ -1,11 +1,19 @@
 package io.github.atunkodev.core.engine;
 
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.recipe.EnvironmentProvider;
+import io.github.atunkodev.core.recipe.RecipeActivator;
 import io.github.reqstool.annotations.Requirements;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.InMemoryExecutionContext;
-import org.openrewrite.Recipe;
-import org.openrewrite.RecipeRun;
 import org.openrewrite.Result;
 import org.openrewrite.SourceFile;
 // No public factory for LargeSourceSet exists in OpenRewrite 8.x — InMemoryLargeSourceSet is the only option
@@ -13,35 +21,125 @@ import org.openrewrite.internal.InMemoryLargeSourceSet;
 
 public class RecipeExecutionEngine {
 
-    private final EnvironmentProvider environmentProvider;
+    private final RecipeActivator activator;
 
     public RecipeExecutionEngine() {
         this(new EnvironmentProvider());
     }
 
     public RecipeExecutionEngine(EnvironmentProvider environmentProvider) {
-        this.environmentProvider = environmentProvider;
+        this.activator = new RecipeActivator(environmentProvider);
     }
 
+    /**
+     * Runs a single recipe without options.
+     *
+     * @throws RecipeExecutionException when the recipe could not be run
+     */
     @Requirements({"atunko:CORE_0003"})
     public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
-        Recipe recipe = environmentProvider.get().activateRecipes(recipeName);
-        RecipeRun run = recipe.run(new InMemoryLargeSourceSet(sources), new InMemoryExecutionContext());
-
-        List<FileChange> changes = run.getChangeset().getAllResults().stream()
-                .filter(result -> result.getBefore() != null || result.getAfter() != null)
-                .map(this::toFileChange)
-                .toList();
-
-        return new ExecutionResult(changes);
+        return execute(List.of(new RecipeEntry(recipeName)), sources).orThrow();
     }
 
-    private FileChange toFileChange(Result result) {
-        SourceFile before = result.getBefore();
-        SourceFile after = result.getAfter();
-        return new FileChange(
-                after != null ? after.getSourcePath() : before.getSourcePath(),
-                before != null ? before.printAll() : null,
-                after != null ? after.printAll() : null);
+    /**
+     * Runs the recipes in order, each on the output of the one before it, and returns one net change per file. A
+     * recipe that cannot be run is reported in {@link ExecutionResult#failures()} and skipped.
+     *
+     * @param sources the parsed project; shared with other runs and never modified
+     */
+    @Requirements({"atunko:CORE_0024", "atunko:CORE_0024.2", "atunko:CORE_0024.6"})
+    public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
+        SourceState state = new SourceState(sources);
+        List<RecipeFailure> failures = new ArrayList<>();
+        for (RecipeEntry entry : recipes) {
+            try {
+                List<Result> results = activator
+                        .activate(entry)
+                        .run(new InMemoryLargeSourceSet(state.sources()), new InMemoryExecutionContext())
+                        .getChangeset()
+                        .getAllResults();
+                state.accept(entry.name(), results);
+            } catch (RuntimeException e) {
+                failures.add(new RecipeFailure(entry.name(), describe(e)));
+            }
+        }
+        return new ExecutionResult(state.netChanges(), failures);
+    }
+
+    private static String describe(Throwable e) {
+        return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+    }
+
+    /** The project as it stands between two recipes, and what each file looked like before the run. */
+    private static final class SourceState {
+
+        /** A file that was changed; {@code original} is {@code null} when the run created it. */
+        private record Touched(@Nullable SourceFile original, Set<String> recipeNames) {}
+
+        private final Map<UUID, SourceFile> current = new LinkedHashMap<>();
+        private final Map<UUID, Touched> touched = new LinkedHashMap<>();
+        private final List<Touched> deleted = new ArrayList<>();
+
+        SourceState(List<SourceFile> sources) {
+            sources.forEach(s -> current.put(s.getId(), s));
+        }
+
+        List<SourceFile> sources() {
+            return List.copyOf(current.values());
+        }
+
+        void accept(String recipeName, List<Result> results) {
+            for (Result result : results) {
+                SourceFile before = result.getBefore();
+                SourceFile after = result.getAfter();
+                Touched file = before == null ? null : touched.remove(before.getId());
+                if (file == null) {
+                    file = new Touched(before, new LinkedHashSet<>());
+                }
+                file.recipeNames().add(recipeName);
+
+                if (before != null && (after == null || !after.getId().equals(before.getId()))) {
+                    current.remove(before.getId());
+                }
+                if (after != null) {
+                    current.put(after.getId(), after);
+                    touched.put(after.getId(), file);
+                } else if (file.original() != null) {
+                    deleted.add(file);
+                }
+            }
+        }
+
+        List<FileChange> netChanges() {
+            List<FileChange> changes = new ArrayList<>();
+            touched.forEach((id, file) -> {
+                FileChange change = toFileChange(file, current.get(id));
+                if (change.previousPath() != null || !change.after().equals(change.before())) {
+                    changes.add(change);
+                }
+            });
+            for (Touched file : deleted) {
+                changes.add(new FileChange(
+                        file.original().getSourcePath(),
+                        file.original().printAll(),
+                        null,
+                        null,
+                        List.copyOf(file.recipeNames())));
+            }
+            return changes;
+        }
+
+        @Requirements({"atunko:CORE_0024.3"})
+        private static FileChange toFileChange(Touched file, SourceFile after) {
+            SourceFile original = file.original();
+            Path path = after.getSourcePath();
+            boolean moved = original != null && !original.getSourcePath().equals(path);
+            return new FileChange(
+                    path,
+                    original != null ? original.printAll() : null,
+                    after.printAll(),
+                    moved ? original.getSourcePath() : null,
+                    List.copyOf(file.recipeNames()));
+        }
     }
 }

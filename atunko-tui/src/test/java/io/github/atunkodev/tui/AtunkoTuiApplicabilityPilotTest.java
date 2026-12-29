@@ -68,8 +68,8 @@ class AtunkoTuiApplicabilityPilotTest {
                 <version>1.0.0</version>
             </project>
             """);
-        ParsedSources parsed =
-                new ProjectSourceParser().parseWithCapabilities(new ProjectInfo(List.of(), List.of(projectDir)));
+        ParsedSources parsed = new ProjectSourceParser()
+                .parseWithCapabilities(projectDir, new ProjectInfo(List.of(), List.of(projectDir)));
         assertThat(parsed.capabilities()).contains(SourceCapability.MAVEN);
 
         try (PilotTestSupport tui = PilotTestSupport.launch(PilotTestSupport.APPLICABILITY_RECIPES)) {

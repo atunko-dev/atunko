@@ -1,10 +1,12 @@
 package io.github.atunkodev.cli;
 
 import io.github.atunkodev.core.RecipeToolchain;
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.git.GitCheckpointService;
@@ -20,7 +22,6 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import org.openrewrite.SourceFile;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -188,7 +189,10 @@ public class RunCommand implements Runnable {
             maybeCreateGitCheckpoint(projectDir);
             changeApplier.apply(projectDir, changes);
             for (FileChange change : changes) {
-                out.println("Changed: " + change.path());
+                out.println(
+                        change.previousPath() == null
+                                ? "Changed: " + change.path()
+                                : "Moved: " + change.previousPath() + " -> " + change.path());
             }
             out.println("\n" + changes.size() + " file(s) changed.");
         }
@@ -207,8 +211,11 @@ public class RunCommand implements Runnable {
             return null;
         }
         DaemonClient.Attempt attempt =
-                daemonClient.execute(projectDir, new DaemonMessage.Execute(List.of(recipe), Map.of(), false));
+                daemonClient.execute(projectDir, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe)), false));
 
+        if (attempt.recipeFailure() != null) {
+            throw new RecipeExecutionException(attempt.recipeFailure());
+        }
         if (attempt.result().isEmpty()) {
             spec.commandLine()
                     .getErr()
@@ -222,7 +229,7 @@ public class RunCommand implements Runnable {
                             + " (stop it with `atunko daemon stop`, or use --no-daemon)");
         }
         return attempt.result().get().changedFiles().stream()
-                .map(changed -> new FileChange(Path.of(changed.path()), changed.before(), changed.after()))
+                .map(DaemonMessage.ChangedFile::toFileChange)
                 .toList();
     }
 

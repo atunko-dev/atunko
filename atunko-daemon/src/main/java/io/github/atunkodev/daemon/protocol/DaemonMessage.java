@@ -2,8 +2,11 @@ package io.github.atunkodev.daemon.protocol;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import io.github.atunkodev.core.config.RecipeEntry;
+import io.github.atunkodev.core.engine.FileChange;
+import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A single frame of the daemon wire protocol. Frames are newline-delimited JSON, tagged with a {@code type} field so
@@ -21,6 +24,7 @@ import java.util.Map;
     @JsonSubTypes.Type(value = DaemonMessage.Stop.class, name = "stop"),
     @JsonSubTypes.Type(value = DaemonMessage.Ok.class, name = "ok"),
     @JsonSubTypes.Type(value = DaemonMessage.Failure.class, name = "failure"),
+    @JsonSubTypes.Type(value = DaemonMessage.RecipeFailed.class, name = "recipeFailed"),
     @JsonSubTypes.Type(value = DaemonMessage.ExecuteResult.class, name = "executeResult"),
     @JsonSubTypes.Type(value = DaemonMessage.StatusResult.class, name = "statusResult"),
 })
@@ -33,9 +37,8 @@ public sealed interface DaemonMessage {
      */
     record Hello(String token, String atunkoVersion) implements DaemonMessage {}
 
-    /** Request to run recipes against the daemon's project. */
-    record Execute(List<String> recipeNames, Map<String, Map<String, String>> recipeOptions, boolean dryRun)
-            implements DaemonMessage {}
+    /** Request to run recipes, in order and with their options, against the daemon's project. */
+    record Execute(List<RecipeEntry> recipes, boolean dryRun) implements DaemonMessage {}
 
     /** Request for the daemon's own liveness and idle information. */
     record Status() implements DaemonMessage {}
@@ -49,6 +52,9 @@ public sealed interface DaemonMessage {
     /** Failure response. {@code retryable} tells the client whether falling back in-process is worth reporting. */
     record Failure(String message, boolean retryable) implements DaemonMessage {}
 
+    /** The recipes themselves cannot be run, for example because an option is missing; in-process would fail too. */
+    record RecipeFailed(String message) implements DaemonMessage {}
+
     /**
      * Outcome of an {@link Execute}. Carries the resulting file contents rather than LSTs, since the point of the
      * daemon is that the trees never leave its heap.
@@ -60,7 +66,27 @@ public sealed interface DaemonMessage {
      * One file the recipe run would change. Both sides of the change cross the wire because the client applies it
      * through the same {@code ChangeApplier} the in-process path uses, which needs before as well as after.
      */
-    record ChangedFile(String path, String before, String after, String recipeName) {}
+    record ChangedFile(
+            String path,
+            @Nullable String before,
+            @Nullable String after,
+            @Nullable String previousPath,
+            List<String> recipeNames) {
+
+        public static ChangedFile of(FileChange change) {
+            return new ChangedFile(
+                    change.path().toString(),
+                    change.before(),
+                    change.after(),
+                    change.previousPath() == null ? null : change.previousPath().toString(),
+                    change.recipeNames());
+        }
+
+        public FileChange toFileChange() {
+            return new FileChange(
+                    Path.of(path), before, after, previousPath == null ? null : Path.of(previousPath), recipeNames);
+        }
+    }
 
     /** Response to {@link Status}. */
     record StatusResult(String projectRoot, String atunkoVersion, long idleMillis, long pid) implements DaemonMessage {}

@@ -183,7 +183,9 @@ public class DiffDialog extends Dialog {
         List<String> before = splitLines(change.before());
         List<String> after = splitLines(change.after());
 
-        String fromName = change.before() == null ? "/dev/null" : "a/" + change.path();
+        String fromName = change.before() == null
+                ? "/dev/null"
+                : "a/" + (change.previousPath() != null ? change.previousPath() : change.path());
         String toName = change.after() == null ? "/dev/null" : "b/" + change.path();
 
         Patch<String> patch = DiffUtils.diff(before, after);

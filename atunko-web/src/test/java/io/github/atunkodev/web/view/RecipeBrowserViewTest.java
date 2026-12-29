@@ -42,6 +42,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -479,13 +480,14 @@ class RecipeBrowserViewTest {
         };
         RecipeExecutionEngine noOpEngine = new RecipeExecutionEngine(null) {
             @Override
-            public ExecutionResult execute(String recipeName, List<org.openrewrite.SourceFile> sources) {
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<org.openrewrite.SourceFile> sources) {
                 return new ExecutionResult(List.of());
             }
         };
         ProjectSourceParser noOpParser = new ProjectSourceParser() {
             @Override
-            public ParsedSources parseWithCapabilities(io.github.atunkodev.core.project.ProjectInfo info) {
+            public ParsedSources parseWithCapabilities(
+                    Path projectDir, io.github.atunkodev.core.project.ProjectInfo info) {
                 return ParsedSources.empty();
             }
         };
@@ -1034,13 +1036,13 @@ class RecipeBrowserViewTest {
         AppServices.init(
                 new RecipeExecutionEngine() {
                     @Override
-                    public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
+                    public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
                         return new ExecutionResult(List.of());
                     }
                 },
                 new ProjectSourceParser() {
                     @Override
-                    public ParsedSources parseWithCapabilities(ProjectInfo info) {
+                    public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo info) {
                         parserStarted.countDown();
                         try {
                             releaseParsing.await(3, TimeUnit.SECONDS);
@@ -1094,5 +1096,20 @@ class RecipeBrowserViewTest {
         RunConfig loaded = new RunConfigService().load(savedFile);
         assertThat(loaded.workspace()).isNotNull();
         assertThat(loaded.workspace().root()).isEqualTo(root.toString());
+    }
+
+    // --- Recipe options of a loaded run configuration ---
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.35"})
+    void loadedOptionsAreUsedUntilAnotherConfigurationIsLoaded() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA));
+        RecipeEntry withOptions = new RecipeEntry("org.test.Alpha", Map.of("text", "value"), null);
+
+        view.applyRunConfig(new RunConfig(List.of(withOptions, new RecipeEntry("org.test.Beta"))));
+        assertThat(view.toEntries(List.of(ALPHA, BETA))).containsExactly(withOptions, new RecipeEntry("org.test.Beta"));
+
+        view.applyRunConfig(new RunConfig(List.of(new RecipeEntry("org.test.Alpha"))));
+        assertThat(view.toEntries(List.of(ALPHA))).containsExactly(new RecipeEntry("org.test.Alpha"));
     }
 }

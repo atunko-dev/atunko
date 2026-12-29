@@ -10,6 +10,7 @@ import com.github.mvysny.kaributesting.v10.MockVaadin;
 import com.github.mvysny.kaributesting.v10.Routes;
 import com.vaadin.flow.component.button.Button;
 import io.github.atunkodev.core.AppServices;
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.project.ParsedSources;
@@ -69,13 +70,13 @@ class RecipeBrowserViewLazyScanTest {
         AppServices.init(
                 new RecipeExecutionEngine() {
                     @Override
-                    public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
+                    public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
                         return new ExecutionResult(List.of());
                     }
                 },
                 new ProjectSourceParser() {
                     @Override
-                    public ParsedSources parseWithCapabilities(ProjectInfo info) {
+                    public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo info) {
                         return ParsedSources.empty();
                     }
                 },

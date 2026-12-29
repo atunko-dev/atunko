@@ -6,6 +6,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import io.github.atunkodev.core.AppServices;
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
@@ -96,7 +97,7 @@ abstract class PlaywrightTestBase {
     private static RecipeExecutionEngine stubEngine() {
         return new RecipeExecutionEngine() {
             @Override
-            public ExecutionResult execute(String recipeName, List<org.openrewrite.SourceFile> sources) {
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<org.openrewrite.SourceFile> sources) {
                 return new ExecutionResult(List.of(new FileChange(
                         Path.of("src/main/java/Hello.java"),
                         "public class Hello {\n    // old\n}\n",
@@ -108,7 +109,7 @@ abstract class PlaywrightTestBase {
     private static ProjectSourceParser stubParser() {
         return new ProjectSourceParser() {
             @Override
-            public ParsedSources parseWithCapabilities(ProjectInfo projectInfo) {
+            public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo projectInfo) {
                 return ParsedSources.empty();
             }
         };
