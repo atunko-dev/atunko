@@ -8,6 +8,7 @@ import static com.github.mvysny.kaributesting.v10.NotificationsKt.clearNotificat
 import static com.github.mvysny.kaributesting.v10.NotificationsKt.expectNotifications;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.mvysny.kaributesting.v10.GridKt;
 import com.github.mvysny.kaributesting.v10.MockVaadin;
 import com.github.mvysny.kaributesting.v10.Routes;
 import com.vaadin.flow.component.button.Button;
@@ -825,6 +826,31 @@ class RecipeBrowserViewTest {
         List<String> spanTexts = _find(Span.class).stream().map(Span::getText).toList();
         assertThat(spanTexts).anyMatch(t -> t.contains("Child One"));
         assertThat(spanTexts).anyMatch(t -> t.contains("Child Two"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.6"})
+    void gridRowClickWithoutCheckboxUpdatesDetailPanel() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA));
+        TreeGrid<TreeNode> grid = view.getTreeGrid();
+        TreeNode secondRow = GridKt._get(grid, 1);
+
+        GridKt._clickItem(grid, 1);
+
+        assertThat(view.getDetailPanelRecipe()).isEqualTo(secondRow.recipe());
+        assertThat(grid.getSelectedItems()).isEmpty();
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.6"})
+    void gridDetailPanelFollowsLastCheckedRowNotAnArbitraryOne() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA, GAMMA));
+        TreeGrid<TreeNode> grid = view.getTreeGrid();
+        List<TreeNode> nodes = grid.getTreeData().getRootItems();
+        for (TreeNode node : nodes) {
+            grid.select(node);
+            assertThat(view.getDetailPanelRecipe()).isEqualTo(node.recipe());
+        }
     }
 
     // --- Dialog cancel buttons ---
