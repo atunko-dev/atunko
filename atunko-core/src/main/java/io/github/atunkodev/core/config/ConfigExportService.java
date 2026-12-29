@@ -1,10 +1,13 @@
 package io.github.atunkodev.core.config;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import io.github.atunkodev.core.recipe.EnvironmentProvider;
+import io.github.atunkodev.core.recipe.RecipeModulesConfig;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -13,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -28,6 +32,22 @@ public class ConfigExportService {
     private static final String EXPORT_GROUP_ID = "io.github.atunkodev";
     private static final String EXPORT_ARTIFACT_ID = "atunko-rewrite";
     private static final String EXPORT_VERSION = "0.1.0-SNAPSHOT";
+
+    /** Recipes of the user's configured modules, which the build-time index cannot know. */
+    private final Supplier<Map<String, String>> moduleRecipes;
+
+    public ConfigExportService() {
+        this(ConfigExportService::configuredModuleRecipes);
+    }
+
+    ConfigExportService(Supplier<Map<String, String>> moduleRecipes) {
+        this.moduleRecipes = moduleRecipes;
+    }
+
+    // Scanning is slow, so it only happens when there is a module file and a recipe the index does not have.
+    private static Map<String, String> configuredModuleRecipes() {
+        return Files.exists(RecipeModulesConfig.defaultFile()) ? new EnvironmentProvider().moduleRecipes() : Map.of();
+    }
 
     /** Controls whether to emit a minimal plugin snippet or a full standalone build file. */
     public enum ExportMode {
@@ -132,11 +152,16 @@ public class ConfigExportService {
 
         Set<String> modules = new LinkedHashSet<>();
         List<String> unknown = new ArrayList<>();
-        collectModules(config, modules, unknown);
+        // A module of the user's own may only exist in the user's repositories, so a full build file must name them.
+        // The ids are kept, because Maven finds the credentials in settings.xml by repository id.
+        List<RecipeModulesConfig.Repository> repositories = collectModules(config, modules, unknown)
+                ? RecipeModulesConfig.read(RecipeModulesConfig.defaultFile(), new ArrayList<>())
+                        .repositories()
+                : List.of();
 
         String build = format == Format.GRADLE
-                ? gradle(mode, active, modules, unknown)
-                : maven(mode, active, modules, unknown, hasOptions);
+                ? gradle(mode, active, modules, unknown, repositories)
+                : maven(mode, active, modules, unknown, hasOptions, repositories);
         return new Export(format, build, hasOptions ? rewriteYml(config) : null);
     }
 
@@ -144,24 +169,42 @@ public class ConfigExportService {
         return entry.options() != null && !entry.options().isEmpty();
     }
 
+    /** Fills in the modules to declare and returns whether any of them is one of the user's configured modules. */
     @Requirements({"atunko:CORE_0009.2"})
-    private static void collectModules(RunConfig config, Set<String> modules, List<String> unknown) {
+    private boolean collectModules(RunConfig config, Set<String> modules, List<String> unknown) {
+        Map<String, String> configured = null;
+        boolean usesConfigured = false;
         for (RecipeEntry entry : config.recipes()) {
             String module = RECIPE_MODULES.getProperty(entry.name());
+            if (module == null) {
+                configured = configured == null ? moduleRecipes.get() : configured;
+                module = configured.get(entry.name());
+                usesConfigured |= module != null;
+            }
             if (module == null) {
                 unknown.add(entry.name());
             } else if (!module.isEmpty()) {
                 modules.add(module);
             }
         }
+        return usesConfigured;
     }
 
-    private static String gradle(ExportMode mode, List<String> active, Set<String> modules, List<String> unknown) {
+    private static String gradle(
+            ExportMode mode,
+            List<String> active,
+            Set<String> modules,
+            List<String> unknown,
+            List<RecipeModulesConfig.Repository> repositories) {
         StringBuilder out = new StringBuilder();
         if (mode == ExportMode.FULL) {
             out.append("plugins {\n    id 'java'\n    id 'org.openrewrite.rewrite' version '")
                     .append(pluginVersion("gradle"))
-                    .append("'\n}\n\nrepositories {\n    mavenCentral()\n}\n\n");
+                    .append("'\n}\n\nrepositories {\n    mavenCentral()\n");
+            repositories.forEach(repository -> out.append("    maven { url = '")
+                    .append(repository.url().replace("\\", "\\\\").replace("'", "\\'"))
+                    .append("' }\n"));
+            out.append("}\n\n");
         }
         if (!modules.isEmpty() || !unknown.isEmpty()) {
             out.append("dependencies {\n");
@@ -183,7 +226,12 @@ public class ConfigExportService {
     }
 
     private static String maven(
-            ExportMode mode, List<String> active, Set<String> modules, List<String> unknown, boolean hasOptions) {
+            ExportMode mode,
+            List<String> active,
+            Set<String> modules,
+            List<String> unknown,
+            boolean hasOptions,
+            List<RecipeModulesConfig.Repository> repositories) {
         StringBuilder plugin = new StringBuilder("<plugin>\n"
                 + "  <groupId>org.openrewrite.maven</groupId>\n"
                 + "  <artifactId>rewrite-maven-plugin</artifactId>\n"
@@ -238,12 +286,32 @@ public class ConfigExportService {
                 + EXPORT_VERSION
                 + "</version>\n"
                 + "\n"
+                + pluginRepositories(repositories)
                 + "    <build>\n"
                 + "        <plugins>\n"
                 + indentedPlugin
                 + "\n        </plugins>\n"
                 + "    </build>\n"
                 + "</project>\n";
+    }
+
+    private static String pluginRepositories(List<RecipeModulesConfig.Repository> repositories) {
+        if (repositories.isEmpty()) {
+            return "";
+        }
+        StringBuilder xml = new StringBuilder("    <pluginRepositories>\n");
+        for (RecipeModulesConfig.Repository repository : repositories) {
+            xml.append("        <pluginRepository>\n            <id>")
+                    .append(escapeXml(repository.id()))
+                    .append("</id>\n            <url>")
+                    .append(escapeXml(repository.url()))
+                    .append("</url>\n        </pluginRepository>\n");
+        }
+        return xml.append("    </pluginRepositories>\n\n").toString();
+    }
+
+    private static String escapeXml(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static String rewriteYml(RunConfig config) {

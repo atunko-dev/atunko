@@ -23,7 +23,7 @@ class MultiRecipeExecutionTest {
 
     private static final RecipeEntry UNUSED_IMPORTS = new RecipeEntry("org.openrewrite.java.RemoveUnusedImports");
     private static final RecipeEntry SIMPLIFY_BOOLEANS =
-            new RecipeEntry("org.openrewrite.staticanalysis.SimplifyBooleanExpression");
+            new RecipeEntry("io.github.atunkodev.core.testrecipes.SimplifyBooleans");
 
     private static final String SOURCE = """
         package com.ex;

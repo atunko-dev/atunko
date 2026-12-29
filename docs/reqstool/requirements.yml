@@ -1906,6 +1906,44 @@ requirements:
     categories: [interaction-capability]
     revision: 0.1.0
 
+  - id: CORE_0027
+    title: Core — No Restricted Modules Bundled
+    significance: shall
+    description: >-
+      Distributed atunko artifacts shall contain no recipe module under the Moderne Source Available License
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0027.1
+    title: Core — Load Configured Recipe Modules
+    significance: shall
+    description: >-
+      Modules listed in recipe-modules.yml shall be resolved, with their dependencies, from the user's Maven repositories and settings, and their recipes shall be discoverable and runnable
+    references:
+      requirement_ids: ["CORE_0027"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0027.2
+    title: Core — Recipe Module Failure Isolation
+    significance: shall
+    description: >-
+      An unresolvable module or a malformed module file shall produce a warning and leave the rest of the catalog usable
+    references:
+      requirement_ids: ["CORE_0027"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0027.3
+    title: Core — Daemon Follows Module Configuration
+    significance: shall
+    description: >-
+      A daemon run shall use the current recipe module configuration
+    references:
+      requirement_ids: ["CORE_0027"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   - id: CORE_0024
     title: "Core — Multi-Recipe Execution"
     significance: shall

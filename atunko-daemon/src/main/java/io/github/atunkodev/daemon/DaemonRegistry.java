@@ -182,7 +182,13 @@ public class DaemonRegistry {
     public void touch(Path projectRoot) {
         find(projectRoot)
                 .map(e -> new DaemonEntry(
-                        e.projectRoot(), e.port(), e.pid(), e.atunkoVersion(), e.token(), System.currentTimeMillis()))
+                        e.projectRoot(),
+                        e.port(),
+                        e.pid(),
+                        e.atunkoVersion(),
+                        e.token(),
+                        System.currentTimeMillis(),
+                        e.recipeModules()))
                 .ifPresent(this::write);
     }
 

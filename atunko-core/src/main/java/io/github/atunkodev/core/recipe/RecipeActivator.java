@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.openrewrite.Recipe;
+import org.openrewrite.RecipeException;
 import org.openrewrite.Validated;
 import org.openrewrite.config.DeclarativeRecipe;
 import org.openrewrite.config.OptionDescriptor;
@@ -21,6 +22,11 @@ public class RecipeActivator {
         this.environmentProvider = environmentProvider;
     }
 
+    /** Fingerprint of the module file the recipes come from. */
+    public String moduleFingerprint() {
+        return environmentProvider.moduleFingerprint();
+    }
+
     /**
      * Creates the recipe the entry names and applies the entry's options to it.
      *
@@ -29,7 +35,7 @@ public class RecipeActivator {
      */
     @Requirements({"atunko:CORE_0024.4", "atunko:CORE_0024.5"})
     public Recipe activate(RecipeEntry entry) {
-        Recipe recipe = environmentProvider.get().activateRecipes(entry.name());
+        Recipe recipe = find(entry.name());
         List<OptionDescriptor> declared = recipe.getDescriptor().getOptions();
         Map<String, Object> options = entry.options() == null ? Map.of() : entry.options();
         rejectUnknown(options.keySet(), declared);
@@ -38,6 +44,15 @@ public class RecipeActivator {
         }
         validate(recipe, options, declared);
         return recipe;
+    }
+
+    @Requirements({"atunko:CORE_0027.2"})
+    private Recipe find(String recipeName) {
+        try {
+            return environmentProvider.get().activateRecipes(recipeName);
+        } catch (RecipeException e) {
+            throw new RecipeException(e.getMessage() + ". " + RecipeModulesConfig.missingRecipeHint(), e);
+        }
     }
 
     private static void rejectUnknown(Set<String> given, List<OptionDescriptor> declared) {

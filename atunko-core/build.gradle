@@ -31,10 +31,9 @@ dependencies {
     implementation libs.openrewrite.gradle.tooling.model
 
     // OpenRewrite recipe modules
-    implementation libs.openrewrite.migrate.java
-    implementation libs.openrewrite.spring
-    implementation libs.openrewrite.static.analysis
-    implementation libs.openrewrite.testing.frameworks
+    implementation libs.openrewrite.jackson
+    implementation libs.openrewrite.java.dependencies
+    implementation libs.openrewrite.openapi
 
     // Jackson YAML for run configuration (explicit — also available transitively via OpenRewrite)
     implementation 'com.fasterxml.jackson.core:jackson-databind'
