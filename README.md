@@ -108,7 +108,7 @@ Key bindings:
 | `-` or `Ctrl+↑` | Move recipe up |
 | `+` or `Ctrl+↓` | Move recipe down |
 | `→`/`e`/`>` | Expand composite recipe |
-| `←`/`c`/`<` | Collapse composite recipe |
+| `←`/`<` | Collapse composite recipe |
 | `l` | Flatten composite (replace with sub-recipes) |
 | `L` | Flatten all composites |
 | `o` | Edit options of the highlighted recipe |

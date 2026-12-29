@@ -204,7 +204,7 @@ The run dialog opens when you press `r` from the browser with selected recipes.
 | `→` / `e` / `>`
 | Expand composite recipe
 
-| `←` / `c` / `<`
+| `←` / `<`
 | Collapse composite recipe
 
 | `l`
