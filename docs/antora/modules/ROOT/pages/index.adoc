@@ -24,40 +24,23 @@ with or endorsed by Moderne.
 
 == Quick Start
 
-=== Run with JBang (zero install)
-
-With https://www.jbang.dev[JBang] installed, no download or build is needed — JBang
-fetches the JAR and provisions a matching JDK:
+No release has been published yet, so build from source (requires Java 25+):
 
 [source,bash]
 ----
+git clone https://github.com/atunko-dev/atunko.git
+cd atunko
+./gradlew :atunko-cli:shadowJar
+cp atunko-cli/build/libs/atunko-[0-9]*.jar atunko.jar
+
 # Launch the interactive recipe browser
-jbang atunko@atunko-dev/atunko tui
+java -jar atunko.jar tui
 
 # Search for recipes
-jbang atunko@atunko-dev/atunko search "spring"
+java -jar atunko.jar search "spring"
 
-# Run a recipe against the current project
-jbang atunko@atunko-dev/atunko run -r org.openrewrite.java.RemoveUnusedImports --project-dir .
-----
-
-NOTE: JBang caches downloaded JARs, and the snapshot release is rolling — pass
-`--fresh` to pick up the newest build: `jbang --fresh atunko@atunko-dev/atunko tui`
-
-=== Build from source
-
-[source,bash]
-----
-# Requires Java 25+
-./gradlew build
-
-# Launch interactive TUI (default command)
-./gradlew :atunko-cli:run
-
-# CLI commands
-./gradlew :atunko-cli:run --args="list"
-./gradlew :atunko-cli:run --args="search 'spring boot'"
-./gradlew :atunko-cli:run --args="run -r org.openrewrite.java.RemoveUnusedImports --project-dir ."
+# Run a recipe against a project
+java -jar atunko.jar run -r org.openrewrite.java.RemoveUnusedImports --project-dir /path/to/project
 ----
 
 See xref:cli.adoc[CLI Usage] for full command reference.
