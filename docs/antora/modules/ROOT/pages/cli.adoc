@@ -4,6 +4,9 @@
 atunko provides a CLI interface for headless and scripted usage of OpenRewrite recipes,
 an interactive TUI for browsing and selecting recipes, and a browser-based Web UI.
 
+NOTE: In the examples, `atunko` stands for `java -jar atunko.jar` (see
+xref:index.adoc[Overview] for how to build the JAR).
+
 == Commands
 
 === `tui` — Interactive recipe browser
@@ -192,8 +195,11 @@ The run dialog opens when you press `r` from the browser with selected recipes.
 | `A`
 | Deselect all
 
-| `+` / `-` (or `Ctrl+↑` / `Ctrl+↓`)
-| Reorder recipes (move highlighted recipe up/down)
+| `-` / `Ctrl+↑`
+| Move highlighted recipe up
+
+| `+` / `Ctrl+↓`
+| Move highlighted recipe down
 
 | `→` / `e` / `>`
 | Expand composite recipe
@@ -227,14 +233,14 @@ The run dialog opens when you press `r` from the browser with selected recipes.
 | Back to browser
 |===
 
-After `r` or `d`, the execution results view lists the changed files: `↑`/`↓` (or
-`j`/`k`) navigates, `Enter` opens the per-file diff, `q`/`Esc` goes back.
+After `r` or `d`, the execution results view lists the changed files: `↑`/`↓`
+navigates, `Enter` opens the per-file diff, `q`/`Esc` goes back.
 
 ==== Composite recipes
 
 Recipes that contain sub-recipes are marked with `▶` in the browser.
 Use `→`/`e`/`>` to expand and see their sub-recipes, `←`/`<` to collapse.
-In the run dialog, `f` flattens a composite into its individual sub-recipes and `F`
+In the run dialog, `l` flattens a composite into its individual sub-recipes and `L`
 flattens all composites at once.
 
 ==== Detail view
@@ -247,9 +253,9 @@ and `Esc`/`q` goes back to the browser.
 ==== Recipe options
 
 Many recipes take options (for example a package name to target). Press `o` on a
-recipe — in the browser or the run dialog — to open the options editor: `↑`/`↓` (or
-`j`/`k`) moves between options, `Enter` edits the highlighted value, and `Esc`/`q`
-returns. Configured options are used when the recipe runs, and are included in saved
+recipe — in the browser or the run dialog — to open the options editor: `↑`/`↓`
+moves between options, `Enter` edits the highlighted value, `Delete` clears it, and
+`Esc`/`q` returns. Configured options are used when the recipe runs, and are included in saved
 run configurations.
 
 [#run-configurations]
@@ -306,7 +312,7 @@ List all available OpenRewrite recipes.
 atunko list
 
 # List sorted by tags in table format
-atunko list --sort tags --format table
+atunko list --sort tags --format json
 ----
 
 ==== Options
@@ -319,8 +325,8 @@ atunko list --sort tags --format table
 | Sort order: by recipe name (default) or by tags (`recent` is accepted for parity
 with the TUI, see <<favorites-and-recent>>)
 
-| `--format <text\|table>`
-| Output format: plain text (default) or table
+| `--format <text\|json>`
+| Output format: plain text (default) or JSON
 
 | `--source <all\|bundled\|user>`
 | Filter by recipe source: bundled recipes, user recipes, or both (default: `all`).
@@ -353,7 +359,7 @@ atunko search "spring boot"
 atunko search "unused imports"
 
 # Search in a specific field
-atunko search "spring" --field name --format table
+atunko search "spring" --field name --format json
 ----
 
 ==== Options
@@ -373,8 +379,8 @@ atunko search "spring" --field name --format table
 | Sort order: by recipe name (default) or by tags (`recent` is accepted for parity
 with the TUI, see <<favorites-and-recent>>)
 
-| `--format <text\|table>`
-| Output format: plain text (default) or table
+| `--format <text\|json>`
+| Output format: plain text (default) or JSON
 
 | `--source <all\|bundled\|user>`
 | Filter by recipe source: bundled recipes, user recipes, or both (default: `all`).
