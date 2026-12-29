@@ -18,13 +18,13 @@ project directory.
 
 **Non-Goals**
 
-- Kotlin and Groovy sources; other repository files; custom Gradle source sets beyond main/test.
+- Kotlin and Groovy sources; other repository files.
 - Re-parsing single files.
 
 ## Decisions
 
-1. **`ProjectInfo` becomes a list of modules.** A `ProjectModule` has a name, a directory, its
-   source sets and optional build metadata. A `SourceSet` has a name, Java directories, resource
+1. **`ProjectInfo` becomes a list of modules.** A `ProjectModule` has a directory, its
+   source sets, including custom ones such as `integrationTest`, and its markers. A `SourceSet` has a name, Java directories, resource
    directories and a classpath. The existing constructors stay and describe a single unnamed
    module, which keeps callers without a build tool simple. `sourceDirs()`, `classpath()` and the
    other accessors are derived.
@@ -32,7 +32,8 @@ project directory.
 2. **Java is still parsed in one call for the whole project**, on the union of all classpaths.
    Sources of one module can then use types of another without either being compiled. Parsing per
    module, as the plugins do, needs compiled siblings. The cost is that two modules using
-   different versions of a library see only one of them.
+   different versions of a library see only one of them. Classes with the same name in two modules
+   can't be told apart in one call, so the duplicates are parsed in further rounds.
 
 3. **Maven classpaths come from OpenRewrite's resolver.** `MavenParser` already resolves all poms
    with their siblings. The jars are taken from the local repository, or downloaded, by
@@ -48,12 +49,15 @@ project directory.
    The script OpenRewrite ships takes the latest snapshot version from three repositories
    including the local one. Atunko uses its own script, pinned to the OpenRewrite version it
    bundles and to Maven Central, with the system property `atunko.gradle.model-repository` for a
-   mirror. If the model cannot be read, build files are parsed without it and the `GRADLE`
-   capability is not reported, just as an unresolvable pom is treated.
+   mirror. If the model cannot be read, build files are parsed without it the `GRADLE`
+   capability is not reported, and a warning names the cause. rewrite-gradle 8.90.4 has no recipe
+   that upgrades a version catalog; catalogs are parsed so that text and TOML recipes work.
 
 5. **Markers.** `JavaProject` and `JavaVersion` on all files of a module, `JavaSourceSet` on files
    of a source set, `GradleProject` and `GradleSettings` on the build files. A marker whose data
-   is unknown is left out.
+   is unknown is left out. The code style of Java, Gradle and XML files is detected, since the
+   plugins do so and new imports would otherwise be laid out differently. Poms and Gradle files
+   among a module's resources are data, not part of the build.
 
 6. **Scans go stale with their inputs.** A scan records a fingerprint of the build files it
    depends on. `ParsedSourcesCache`, which every long-lived front end goes through, scans again

@@ -39,7 +39,7 @@ import org.openrewrite.yaml.YamlParser;
 
 public class ProjectSourceParser {
 
-    /** Build files with this exact name are parsed by {@link org.openrewrite.maven.MavenParser} rather than {@link XmlParser}. */
+    /** Build files with this exact name are parsed by {@code MavenParser}, not {@link XmlParser}. */
     private static final String POM_FILE_NAME = "pom.xml";
 
     private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);

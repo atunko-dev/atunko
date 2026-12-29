@@ -163,9 +163,8 @@ java -jar atunko.jar run -r org.openrewrite.java.RemoveUnusedImports --project-d
 Options:
 
 - `-r`, `--recipe` — Fully qualified recipe name (required)
-- `--project-dir` — Path to the project directory (this or `--workspace` is required). Uses the Gradle Tooling
-  API to resolve source dirs, resource dirs, test dirs, and compile classpath for each
-  module. Supports `build.gradle`, `build.gradle.kts`, and multi-module projects.
+- `--project-dir` — Path to the project directory (this or `--workspace` is required). Parses the
+  sources, tests, resources and build files of every module, for Maven and Gradle (Groovy and Kotlin DSL).
 - `--workspace` — Run against every project found under a workspace root
 - `--git-checkpoint` — Create a git checkpoint before applying changes
 
