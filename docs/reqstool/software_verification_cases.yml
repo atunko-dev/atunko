@@ -1606,9 +1606,9 @@ cases:
       GIVEN a project directory that has not been parsed yet
       WHEN the pre-parse capability hint is computed
       THEN MAVEN is hinted exactly when the project root has a pom.xml
-      AND GRADLE is never hinted, not even for a Gradle build
-      AND a null or pom-less directory hints nothing
-    revision: "0.1.0"
+      AND GRADLE is hinted exactly when it has a Gradle build or settings file
+      AND a null directory or one without a build file hints nothing
+    revision: "0.2.0"
 
   - id: SVC_CORE_0017
     requirement_ids: ["CORE_0017"]
@@ -2289,4 +2289,80 @@ cases:
       WHEN it is loaded and the recipes are run
       THEN the engine receives the stored options, and loading another configuration
       discards them
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0025
+    requirement_ids: ["CORE_0025"]
+    title: "The same files are parsed whichever way a project is opened"
+    verification: automated-test
+    description: |
+      GIVEN a project with several modules, tests, resources and build files
+      WHEN it is scanned and parsed
+      THEN each of these files is parsed exactly once
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0025.1
+    requirement_ids: ["CORE_0025.1"]
+    title: "Multi-module Maven project is scanned without a build"
+    verification: automated-test
+    description: |
+      GIVEN a Maven project with two modules, one depending on the other, never built
+      WHEN it is scanned and parsed
+      THEN the sources, tests and resources of both modules are included
+      AND types from the other module and from libraries are resolved
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0025.2
+    requirement_ids: ["CORE_0025.2"]
+    title: "Gradle dependency recipes change build files"
+    verification: automated-test
+    description: |
+      GIVEN a Gradle project with dependencies in a build script and in a version catalog
+      WHEN a dependency upgrade recipe is run and its changes are applied
+      THEN both files are changed on disk
+      AND without a build model the files are still parsed but GRADLE is not reported
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0025.3
+    requirement_ids: ["CORE_0025.3"]
+    title: "A recipe distinguishes modules and source sets"
+    verification: automated-test
+    description: |
+      GIVEN a project with two modules, of which one uses a given type
+      WHEN a recipe adds a dependency only where that type is used
+      THEN only that module's build file is changed
+      AND files of main and test source sets are marked as such
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0025.4
+    requirement_ids: ["CORE_0025.4"]
+    title: "A changed build file causes a new scan"
+    verification: automated-test
+    description: |
+      GIVEN a project that was scanned and parsed
+      WHEN a build file changes and the project is parsed again
+      THEN the project is scanned again first
+      AND a change to a source file alone causes no new scan
+    revision: "0.1.0"
+
+  - id: SVC_CLI_0003.1
+    requirement_ids: ["CLI_0003.1"]
+    title: "Run changes build files and falls back visibly"
+    verification: automated-test
+    description: |
+      GIVEN a Maven project, a directory without a build file, and a project with a broken build
+      WHEN `atunko run` is executed on each
+      THEN a recipe for pom.xml changes the first
+      AND the other two are processed, with a warning only for the broken build
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0023.9
+    requirement_ids: ["CORE_0023.9"]
+    title: "Runs with and without a daemon give the same changes"
+    verification: automated-test
+    description: |
+      GIVEN a project with sources, resources and a build file
+      WHEN a recipe is run with and without a daemon
+      THEN the changes are identical
+      AND a warning about an unreadable build reaches the user in both cases
     revision: "0.1.0"
