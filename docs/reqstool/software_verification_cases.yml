@@ -2180,3 +2180,33 @@ cases:
       WHEN the quit key is pressed
       THEN the render loop ends and the application exits
     revision: "0.1.0"
+
+  - id: SVC_CORE_0026
+    requirement_ids: ["CORE_0026"]
+    title: Saved LSTs load without parsing
+    verification: automated-test
+    description: |
+      GIVEN a multi-file project parsed and saved to disk
+      WHEN the saved file is loaded in a fresh codec
+      THEN every source file is returned and no parser is invoked
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0026.1
+    requirement_ids: ["CORE_0026.1"]
+    title: Loaded LSTs behave like parsed ones
+    verification: automated-test
+    description: |
+      GIVEN LSTs of Java, Maven, XML, YAML, JSON and Properties sources loaded from disk
+      WHEN they are printed and a type-based recipe is run
+      THEN the text, the types and the recipe results equal those of the freshly parsed LSTs
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0026.2
+    requirement_ids: ["CORE_0026.2"]
+    title: Measurement reports size and speed
+    verification: automated-test
+    description: |
+      GIVEN a project directory
+      WHEN the measurement is run
+      THEN it reports file count, parse time, write time, load time and bytes on disk
+    revision: "0.1.0"
