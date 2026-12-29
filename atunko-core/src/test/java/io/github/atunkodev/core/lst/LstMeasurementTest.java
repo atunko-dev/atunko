@@ -20,8 +20,8 @@ class LstMeasurementTest {
         Files.writeString(sources.resolve("A.java"), "package demo;\n\npublic class A {\n    B b;\n}\n");
         Files.writeString(sources.resolve("B.java"), "package demo;\n\npublic class B {\n    A a;\n}\n");
 
-        LstMeasurement.Report report =
-                LstMeasurement.measure(new ProjectInfo(List.of(), List.of(project.resolve("src/main/java"))), out);
+        LstMeasurement.Report report = LstMeasurement.measure(
+                project, new ProjectInfo(List.of(), List.of(project.resolve("src/main/java"))), out);
 
         assertThat(report.sources()).isEqualTo(2);
         assertThat(report.parseMillis()).isPositive();

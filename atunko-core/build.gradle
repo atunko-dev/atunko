@@ -89,5 +89,6 @@ tasks.register('measureLst', JavaExec) {
     def compile = providers.gradleProperty('lstClasspath')
             .orElse(provider { sourceSets.main.compileClasspath.asPath })
     def output = layout.buildDirectory.dir('lst-measurement')
-    argumentProviders.add({ [compile.get(), sources.get(), output.get().asFile.path] } as CommandLineArgumentProvider)
+    def projectRoot = rootProject.projectDir.path
+    argumentProviders.add({ [compile.get(), sources.get(), output.get().asFile.path, projectRoot] } as CommandLineArgumentProvider)
 }

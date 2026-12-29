@@ -7,7 +7,6 @@ import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
-import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
@@ -33,6 +32,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -1109,7 +1109,7 @@ public class TuiController {
 
         if (isWorkspaceMode()) {
             Workspace workspace = new Workspace(projectDir, workspaceProjects);
-            WorkspaceExecutionResult wsResult = workspaceEngine.execute(recipesToRun, workspace);
+            WorkspaceExecutionResult wsResult = workspaceEngine.execute(toEntries(recipesToRun), workspace);
             recordRecentRecipes(recipesToRun);
             if (!dryRun && changeApplier != null) {
                 wsResult.results().stream()
@@ -1146,12 +1146,7 @@ public class TuiController {
             setSourceCapabilities(parsed.capabilities());
             List<SourceFile> sources = parsed.sources();
 
-            List<FileChange> allChanges = new ArrayList<>();
-            for (String recipeName : recipesToRun) {
-                ExecutionResult result = engine.execute(recipeName, sources);
-                allChanges.addAll(result.changes());
-            }
-            combined = new ExecutionResult(allChanges);
+            combined = engine.execute(toEntries(recipesToRun), sources).orThrow();
             if (!dryRun && changeApplier != null) {
                 changeApplier.apply(projectDir, combined.changes());
             }
@@ -1185,19 +1180,30 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.10"})
     public void saveRunConfig(Path file) throws IOException {
-        List<RecipeEntry> entries = selectedRecipes.stream()
+        runConfigService.save(new RunConfig(toEntries(selectedRecipes)), file);
+    }
+
+    /** The recipes together with the options configured for them. */
+    @Requirements({"atunko:TUI_0001.26"})
+    private List<RecipeEntry> toEntries(Collection<String> recipeNames) {
+        return recipeNames.stream()
                 .map(name -> {
                     Map<String, Object> opts = recipeOptions.get(name);
                     return new RecipeEntry(name, (opts != null && !opts.isEmpty()) ? opts : null, null);
                 })
                 .toList();
-        runConfigService.save(new RunConfig(entries), file);
     }
 
-    @Requirements({"atunko:TUI_0001.19"})
+    @Requirements({"atunko:TUI_0001.19", "atunko:TUI_0001.31"})
     public void loadRunConfig(RunConfig config) {
         selectedRecipes.clear();
-        config.recipes().stream().map(RecipeEntry::name).forEach(selectedRecipes::add);
+        recipeOptions.clear();
+        for (RecipeEntry entry : config.recipes()) {
+            selectedRecipes.add(entry.name());
+            if (entry.options() != null && !entry.options().isEmpty()) {
+                recipeOptions.put(entry.name(), new LinkedHashMap<>(entry.options()));
+            }
+        }
         browserState.resetHighlight();
     }
 
@@ -1417,14 +1423,8 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.21", "atunko:TUI_0001.26"})
     public RunConfig buildRunConfig() {
-        List<RecipeEntry> entries = runOrder.stream()
-                .filter(selectedRecipes::contains)
-                .map(name -> {
-                    Map<String, Object> opts = recipeOptions.get(name);
-                    return new RecipeEntry(name, (opts != null && !opts.isEmpty()) ? opts : null, null);
-                })
-                .toList();
-        return new RunConfig(entries);
+        return new RunConfig(
+                toEntries(runOrder.stream().filter(selectedRecipes::contains).toList()));
     }
 
     private boolean saveConfigMode = false;

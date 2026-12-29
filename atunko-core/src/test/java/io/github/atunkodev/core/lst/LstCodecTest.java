@@ -84,7 +84,7 @@ class LstCodecTest {
                 List.of(),
                 List.of(),
                 List.of(project.resolve("pom.xml")));
-        parsed = new ProjectSourceParser().parse(info);
+        parsed = new ProjectSourceParser().parse(project, info);
     }
 
     @ParameterizedTest

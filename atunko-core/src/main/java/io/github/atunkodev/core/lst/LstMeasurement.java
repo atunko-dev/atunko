@@ -60,9 +60,9 @@ public final class LstMeasurement {
     private LstMeasurement() {}
 
     /** Parses the project once, then saves it in every way and loads each result in a new JVM. */
-    public static Report measure(ProjectInfo project, Path workDir) {
+    public static Report measure(Path projectDir, ProjectInfo project, Path workDir) {
         long start = System.nanoTime();
-        List<SourceFile> sources = new ProjectSourceParser().parse(project);
+        List<SourceFile> sources = new ProjectSourceParser().parse(projectDir, project);
         long parseMillis = millisSince(start);
 
         List<Row> rows = new ArrayList<>();
@@ -116,10 +116,13 @@ public final class LstMeasurement {
                 .toList();
     }
 
-    /** Arguments: compile class path, source directories (both path separated) and a directory for the output. */
+    /**
+     * Arguments: compile class path, source directories (both path separated), a directory for the output and the
+     * project directory that source paths are relative to.
+     */
     public static void main(String[] args) {
         List<Path> classpath = paths(args[0]).stream().filter(Files::exists).toList();
         ProjectInfo project = new ProjectInfo(classpath, paths(args[1]));
-        System.out.println(measure(project, Path.of(args[2])).format());
+        System.out.println(measure(Path.of(args[3]), project, Path.of(args[2])).format());
     }
 }

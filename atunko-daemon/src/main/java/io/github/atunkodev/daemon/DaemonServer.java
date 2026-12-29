@@ -1,8 +1,7 @@
 package io.github.atunkodev.daemon;
 
-import io.github.atunkodev.core.engine.ExecutionResult;
-import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.atunkodev.daemon.protocol.ProtocolCodec;
 import io.github.reqstool.annotations.Requirements;
@@ -19,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -233,21 +231,21 @@ public class DaemonServer implements AutoCloseable {
                 presented.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
     }
 
+    @Requirements({"atunko:CORE_0023.8"})
     private DaemonMessage execute(DaemonMessage.Execute request) {
         try {
             int parsesBefore = cache.parseCount();
             var sources = cache.get();
             boolean fromCache = cache.parseCount() == parsesBefore;
 
-            List<DaemonMessage.ChangedFile> changed = new ArrayList<>();
-            for (String recipeName : request.recipeNames()) {
-                ExecutionResult result = engine().execute(recipeName, sources);
-                for (FileChange change : result.changes()) {
-                    changed.add(new DaemonMessage.ChangedFile(
-                            change.path().toString(), change.before(), change.after(), recipeName));
-                }
-            }
+            List<DaemonMessage.ChangedFile> changed =
+                    engine().execute(request.recipes(), sources).orThrow().changes().stream()
+                            .map(DaemonMessage.ChangedFile::of)
+                            .toList();
             return new DaemonMessage.ExecuteResult(changed, List.of(), fromCache);
+        } catch (RecipeExecutionException e) {
+            // The recipe itself is at fault, so running it in-process would only fail again.
+            return new DaemonMessage.RecipeFailed(e.getMessage());
         } catch (RuntimeException e) {
             // Reported as retryable: the client can still get a correct answer by running in-process.
             return new DaemonMessage.Failure(String.valueOf(e.getMessage()), true);

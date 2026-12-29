@@ -2,15 +2,21 @@ package io.github.atunkodev.tui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.core.config.RunConfigService;
+import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
+import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
+import io.github.atunkodev.core.project.ParsedSourcesCache;
 import io.github.atunkodev.core.project.ProjectEntry;
 import io.github.atunkodev.core.project.ProjectInfo;
+import io.github.atunkodev.core.project.ProjectSourceParser;
+import io.github.atunkodev.core.project.SessionHolder;
 import io.github.atunkodev.core.project.Workspace;
 import io.github.atunkodev.core.recipe.FavoritesFilter;
 import io.github.atunkodev.core.recipe.FavoritesService;
@@ -21,8 +27,10 @@ import io.github.atunkodev.core.recipe.RecipeSourceFilter;
 import io.github.atunkodev.core.recipe.SortOrder;
 import io.github.atunkodev.tui.TuiController.DisplayRow;
 import io.github.reqstool.annotations.SVCs;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -1817,7 +1825,7 @@ class TuiControllerTest {
 
         WorkspaceExecutionEngine stubEngine = new WorkspaceExecutionEngine(null, null) {
             @Override
-            public WorkspaceExecutionResult execute(List<String> recipeNames, Workspace workspace) {
+            public WorkspaceExecutionResult execute(List<RecipeEntry> recipes, Workspace workspace) {
                 return fakeResult;
             }
         };
@@ -1840,7 +1848,7 @@ class TuiControllerTest {
         ProjectEntry entry = new ProjectEntry(projectA, new ProjectInfo(List.of(), List.of()));
         WorkspaceExecutionEngine stubEngine = new WorkspaceExecutionEngine(null, null) {
             @Override
-            public WorkspaceExecutionResult execute(List<String> recipeNames, Workspace workspace) {
+            public WorkspaceExecutionResult execute(List<RecipeEntry> recipes, Workspace workspace) {
                 return new WorkspaceExecutionResult(
                         List.of(new ProjectExecutionResult(entry, new ExecutionResult(List.of()), null)));
             }
@@ -2188,5 +2196,98 @@ class TuiControllerTest {
 
         assertThat(controller.mouseRowToIndex(0, 0, 5)).isEqualTo(0);
         assertThat(controller.mouseRowToIndex(4, 0, 5)).isEqualTo(4);
+    }
+
+    // --- Options and several recipes in one run ---
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.31"})
+    void loadedOptionsReplaceEarlierOnesAndAreSavedAgain(@TempDir Path tempDir) throws Exception {
+        RunConfigService service = new RunConfigService();
+        TuiController controller = new TuiController(RECIPES, service);
+        controller.setRecipeOption("org.test.Alpha", "stale", "x");
+        controller.setRecipeOption("org.test.Beta", "stale", "x");
+        RunConfig config = new RunConfig(List.of(
+                new RecipeEntry("org.test.Alpha", Map.of("text", "value", "flag", true), null),
+                new RecipeEntry("org.test.Beta")));
+        Path stored = tempDir.resolve("stored.yml");
+        service.save(config, stored);
+
+        controller.loadRunConfig(service.load(stored));
+
+        assertThat(controller.getRecipeOptions("org.test.Alpha"))
+                .containsExactlyInAnyOrderEntriesOf(Map.of("text", "value", "flag", true));
+        assertThat(controller.getRecipeOptions("org.test.Beta")).isEmpty();
+
+        Path savedAgain = tempDir.resolve("again.yml");
+        controller.saveRunConfig(savedAgain);
+        assertThat(service.load(savedAgain).recipes())
+                .containsExactlyInAnyOrderElementsOf(service.load(stored).recipes());
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.31", "atunko:SVC_CORE_0024", "atunko:SVC_CORE_0024.1", "atunko:SVC_CORE_0024.4"})
+    void runsSeveralRecipesWithLoadedOptionsOnTheRightFile(@TempDir Path projectDir) throws Exception {
+        Path source = projectDir.resolve("src/main/java/A.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(source, """
+            import java.util.ArrayList;
+            import java.util.Map;
+
+            class A {
+                ArrayList<String> l;
+            }
+            """);
+        TuiController controller = realRunController(projectDir);
+        controller.loadRunConfig(new RunConfig(List.of(
+                new RecipeEntry(
+                        CHANGE_TYPE,
+                        Map.of(
+                                "oldFullyQualifiedTypeName", "java.util.ArrayList",
+                                "newFullyQualifiedTypeName", "java.util.LinkedList"),
+                        null),
+                new RecipeEntry(UNUSED_IMPORTS))));
+        controller.openConfirmRun();
+
+        controller.runSelectedRecipes(false);
+
+        assertThat(controller.executionError()).isEmpty();
+        assertThat(source).content().contains("LinkedList<String>").doesNotContain("java.util.Map");
+        try (var files = Files.walk(projectDir)) {
+            assertThat(files.filter(Files::isRegularFile)).containsExactly(source);
+        }
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.5"})
+    void aMisconfiguredRecipeShowsAnErrorAndWritesNothing(@TempDir Path projectDir) throws Exception {
+        Path source = projectDir.resolve("src/main/java/A.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(source, "import java.util.Map;\n\nclass A {}\n");
+        TuiController controller = realRunController(projectDir);
+        controller.loadRunConfig(new RunConfig(List.of(new RecipeEntry(CHANGE_TYPE), new RecipeEntry(UNUSED_IMPORTS))));
+        controller.openConfirmRun();
+
+        controller.runSelectedRecipes(false);
+
+        assertThat(controller.executionError()).get().asString().contains("oldFullyQualifiedTypeName");
+        assertThat(source).content().contains("java.util.Map");
+    }
+
+    private static final String CHANGE_TYPE = "org.openrewrite.java.ChangeType";
+    private static final String UNUSED_IMPORTS = "org.openrewrite.java.RemoveUnusedImports";
+
+    /** A controller with the real engine, parser and applier. */
+    private static TuiController realRunController(Path projectDir) {
+        SessionHolder.init(projectDir, new ProjectInfo(List.of(), List.of(projectDir.resolve("src/main/java"))));
+        return new TuiController(
+                List.of(
+                        new RecipeInfo(CHANGE_TYPE, "Change type", "", Set.of()),
+                        new RecipeInfo(UNUSED_IMPORTS, "Remove unused imports", "", Set.of())),
+                new RunConfigService(),
+                new RecipeExecutionEngine(),
+                new ParsedSourcesCache(new ProjectSourceParser()),
+                new ChangeApplier(),
+                projectDir);
     }
 }

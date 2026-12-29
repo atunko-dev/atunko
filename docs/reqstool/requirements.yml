@@ -1906,6 +1906,123 @@ requirements:
     categories: [interaction-capability]
     revision: 0.1.0
 
+  - id: CORE_0024
+    title: "Core — Multi-Recipe Execution"
+    significance: shall
+    description: >-
+      The core engine shall run an ordered list of recipes with their options
+      against a parsed project and return the outcome as one result, and every front
+      end shall run recipes through this operation
+    references:
+      requirement_ids: ["CORE_0003"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.1
+    title: "Core — Project-Relative Source Paths"
+    significance: shall
+    description: >-
+      Source paths of parsed files and of the resulting changes shall be relative to
+      the project directory, whatever the layout of its source directories, so that
+      applying a change writes to the file that was parsed
+    references:
+      requirement_ids: ["CORE_0024"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.2
+    title: "Core — Recipe Chaining and Net Changes"
+    significance: shall
+    description: >-
+      Each recipe shall act on the output of the recipes before it, and the result
+      shall contain one change per file that differs between the start and the end
+      of the run, without modifying the sources passed in
+    references:
+      requirement_ids: ["CORE_0024"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.3
+    title: "Core — Moved, Created and Deleted Files"
+    significance: shall
+    description: >-
+      A change shall record the path a file was moved away from, and applying
+      changes shall remove moved and deleted files from their old path and write
+      moved and created files to their new one
+    references:
+      requirement_ids: ["CORE_0024"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.4
+    title: "Core — Recipe Options Applied on Execution"
+    significance: shall
+    description: >-
+      Options configured for a recipe shall be applied to it when it runs, including
+      for recipes from user-supplied recipe jars
+    references:
+      requirement_ids: ["CORE_0024", "CORE_0014"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.5
+    title: "Core — Recipe Option Validation"
+    significance: shall
+    description: >-
+      A recipe with an unknown option, an option value of the wrong type or a
+      missing required option shall be rejected with a message naming the option,
+      instead of running without effect
+    references:
+      requirement_ids: ["CORE_0024.4"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.6
+    title: "Core — Per-Recipe Failure Reporting"
+    significance: shall
+    description: >-
+      A recipe that cannot be run shall be reported with its name and the reason and
+      shall contribute no changes, and the remaining recipes shall still be run
+    references:
+      requirement_ids: ["CORE_0024"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0023.8
+    title: "Core — Daemon Runs the Core Multi-Recipe Execution"
+    significance: shall
+    description: >-
+      The daemon shall execute a request through the core multi-recipe execution,
+      including recipe options and moved files, and shall report a recipe that
+      cannot be run in a way that keeps the client from repeating it in-process
+    references:
+      requirement_ids: ["CORE_0023", "CORE_0024"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: TUI_0001.31
+    title: "TUI — Options Restored From Run Configuration"
+    significance: shall
+    description: >-
+      Loading a run configuration shall replace the configured recipe options with
+      those stored in the file, so that they are applied to the next run and kept
+      when saving
+    references:
+      requirement_ids: ["TUI_0001.19", "TUI_0001.26"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: WEB_0001.18
+    title: "Web UI — Options Kept From Run Configuration"
+    significance: shall
+    description: >-
+      The Web UI shall keep the recipe options of a loaded run configuration and use
+      them when running recipes and when saving or exporting the configuration
+    references:
+      requirement_ids: ["WEB_0001.12", "WEB_0001.9"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   # LST on-disk serialization spike (#11)
   - id: CORE_0026
     title: LST Disk Round-Trip
