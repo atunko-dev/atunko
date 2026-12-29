@@ -20,6 +20,8 @@ import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.marker.JavaSourceSet;
 import org.openrewrite.java.marker.JavaVersion;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.xml.tree.Xml;
 
 class CompleteMavenProjectTest {
 
@@ -46,6 +48,7 @@ class CompleteMavenProjectTest {
                         "lib/pom.xml",
                         "lib/src/main/java/com/example/lib/Files.java",
                         "lib/src/main/resources/lib.properties",
+                        "lib/src/main/resources/template/pom.xml",
                         "lib/src/test/java/com/example/lib/FilesTest.java",
                         "lib/src/it/java/com/example/lib/FilesIT.java",
                         "app/pom.xml",
@@ -60,6 +63,15 @@ class CompleteMavenProjectTest {
         assertThat(typesIn("lib/src/test/java/com/example/lib/FilesTest.java")).contains("org.junit.Test");
         assertThat(typesIn("app/java/com/example/app/App.java"))
                 .contains("com.example.lib.Files", "com.example.lib.Generated");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0016.1"})
+    void pomAmongTheResourcesIsNotPartOfTheBuild() {
+        SourceFile template = source(parsed, "lib/src/main/resources/template/pom.xml");
+
+        assertThat(template).isInstanceOf(Xml.Document.class);
+        assertThat(template.getMarkers().findFirst(MavenResolutionResult.class)).isEmpty();
     }
 
     @Test
@@ -149,7 +161,7 @@ class CompleteMavenProjectTest {
     @SVCs({"atunko:SVC_CORE_0025.1"})
     void scanningWritesNothingIntoTheProject() throws Exception {
         try (var files = Files.walk(dir)) {
-            assertThat(files.filter(Files::isRegularFile)).hasSize(9);
+            assertThat(files.filter(Files::isRegularFile)).hasSize(10);
         }
     }
 

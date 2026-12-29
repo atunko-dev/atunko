@@ -3,8 +3,13 @@ package io.github.atunkodev.core.project;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.atunkodev.core.config.RecipeEntry;
+import io.github.atunkodev.core.engine.FileChange;
+import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.reqstool.annotations.SVCs;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -60,5 +65,68 @@ class ProjectLoaderTest {
     void missingDirectoryIsRejected() {
         assertThatThrownBy(() -> ProjectLoader.load(dir.resolve("missing")))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0025.3"})
+    void newImportFollowsTheImportLayoutOfTheProject() {
+        new TestProject(dir)
+                .file("org/acme/Old.java", "package org.acme;\n\npublic class Old {}\n")
+                .file("Sample.java", """
+                    import java.util.List;
+                    import org.acme.Old;
+
+                    class Sample {
+                        List<Old> list;
+                    }
+                    """);
+        RecipeEntry changeType = new RecipeEntry(
+                "org.openrewrite.java.ChangeType",
+                Map.of("oldFullyQualifiedTypeName", "org.acme.Old", "newFullyQualifiedTypeName", "com.acme.New"),
+                null);
+
+        var sources = new ProjectSourceParser().parse(dir, ProjectLoader.load(dir));
+        var changes = new RecipeExecutionEngine()
+                .execute(List.of(changeType), sources)
+                .orThrow()
+                .changes();
+
+        assertThat(changes)
+                .filteredOn(c -> c.path().equals(Path.of("Sample.java")))
+                .singleElement()
+                .extracting(FileChange::after)
+                .asString()
+                .startsWith("import com.acme.New;\nimport java.util.List;\n");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0025"})
+    void classesOfTheSameNameInDifferentModulesAreAllUnderstood() {
+        String application = """
+            package app;
+
+            import java.util.List;
+            import java.util.Map;
+
+            class Application {
+                List<Shared> list;
+            }
+            """;
+        new TestProject(dir)
+                .file("a/src/main/java/app/Application.java", application)
+                .file("b/src/main/java/app/Application.java", application)
+                .file("c/src/main/java/app/Shared.java", "package app;\n\nclass Shared {}\n");
+
+        var sources = new ProjectSourceParser().parse(dir, ProjectLoader.load(dir));
+        var changes = new RecipeExecutionEngine()
+                .execute("org.openrewrite.java.RemoveUnusedImports", sources)
+                .changes();
+
+        assertThat(sources).hasSize(3);
+        assertThat(changes)
+                .hasSize(2)
+                .allSatisfy(c -> assertThat(c.after())
+                        .contains("import java.util.List;")
+                        .doesNotContain("import java.util.Map;"));
     }
 }

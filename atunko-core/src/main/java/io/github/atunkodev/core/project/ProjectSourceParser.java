@@ -1,16 +1,23 @@
 package io.github.atunkodev.core.project;
 
 import io.github.reqstool.annotations.Requirements;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.InMemoryExecutionContext;
@@ -32,8 +39,10 @@ import org.openrewrite.yaml.YamlParser;
 
 public class ProjectSourceParser {
 
-    /** Files with this exact name are parsed by {@link org.openrewrite.maven.MavenParser} rather than {@link XmlParser}. */
+    /** Build files with this exact name are parsed by {@link org.openrewrite.maven.MavenParser} rather than {@link XmlParser}. */
     private static final String POM_FILE_NAME = "pom.xml";
+
+    private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
 
     private static final Set<String> JAVA_EXTENSIONS = Set.of("java");
     private static final Set<String> XML_EXTENSIONS = Set.of("xml", "xsd", "xsl", "xslt", "wsdl", "tld");
@@ -140,8 +149,8 @@ public class ProjectSourceParser {
             List<Path> binaries) {
 
         /**
-         * Poms are recognised anywhere, Gradle scripts only as declared build files: a {@code .gradle} file among the
-         * resources is data of the project, not part of its build.
+         * A pom or Gradle script counts as a build file only when it is declared as one: the same file among the
+         * resources, such as a template or test fixture, is data of the project and not part of its build.
          */
         @Requirements({"atunko:CORE_0016.1", "atunko:CORE_0025.2"})
         static FilesByParser of(ProjectInfo projectInfo) {
@@ -159,7 +168,7 @@ public class ProjectSourceParser {
             for (Path file : all) {
                 String name = file.getFileName().toString();
                 boolean build = projectInfo.wholeDirectory() || declared.contains(file);
-                if (POM_FILE_NAME.equals(name)) {
+                if (build && POM_FILE_NAME.equals(name)) {
                     result.poms.add(file);
                 } else if (build && (name.endsWith(".gradle") || name.endsWith(".gradle.kts"))) {
                     result.gradle.add(file);
@@ -184,7 +193,48 @@ public class ProjectSourceParser {
         }
     }
 
+    /**
+     * Parses all Java files together, so that types resolve across modules that were never compiled. The compiler
+     * accepts a class only once, though, while modules may well have classes of the same name. Each further one is
+     * parsed in another round, again together with everything else.
+     */
+    @Requirements({"atunko:CORE_0025"})
     private static List<SourceFile> parseJavaFiles(
+            List<Path> files, List<Path> classpath, Path root, ExecutionContext ctx) {
+        Map<String, List<Path>> byClass = new LinkedHashMap<>();
+        for (Path file : files) {
+            byClass.computeIfAbsent(className(file), k -> new ArrayList<>()).add(file);
+        }
+        int rounds = byClass.values().stream().mapToInt(List::size).max().orElse(0);
+        List<SourceFile> parsed = new ArrayList<>();
+        for (int i = 0; i < rounds; i++) {
+            int round = i;
+            Set<Path> wanted = new HashSet<>();
+            List<Path> together = new ArrayList<>();
+            for (List<Path> sameClass : byClass.values()) {
+                together.add(sameClass.get(Math.min(round, sameClass.size() - 1)));
+                if (round < sameClass.size()) {
+                    wanted.add(root.relativize(sameClass.get(round)));
+                }
+            }
+            parseTogether(together, classpath, root, ctx).stream()
+                    .filter(s -> wanted.contains(s.getSourcePath()))
+                    .forEach(parsed::add);
+        }
+        return parsed;
+    }
+
+    private static String className(Path file) {
+        try {
+            // Package names are found in any encoding, and this decoding never fails.
+            Matcher declaration = PACKAGE.matcher(Files.readString(file, StandardCharsets.ISO_8859_1));
+            return (declaration.find() ? declaration.group(1) : "") + "." + file.getFileName();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static List<SourceFile> parseTogether(
             List<Path> files, List<Path> classpath, Path root, ExecutionContext ctx) {
         JavaParser.Builder<?, ?> builder = JavaParser.fromJavaVersion();
         if (!classpath.isEmpty()) {

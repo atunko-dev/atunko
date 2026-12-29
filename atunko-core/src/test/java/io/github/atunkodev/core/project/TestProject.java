@@ -96,6 +96,7 @@ final class TestProject {
                     }
                     """)
                 .file("lib/src/main/resources/lib.properties", "key=value\n")
+                .file("lib/src/main/resources/template/pom.xml", "<project><artifactId>data</artifactId></project>\n")
                 .file("lib/src/test/java/com/example/lib/FilesTest.java", """
                     package com.example.lib;
 

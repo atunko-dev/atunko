@@ -2062,7 +2062,8 @@ requirements:
     significance: shall
     description: >-
       Every parsed file shall carry OpenRewrite's markers for its module, its source set
-      and its Java version, as far as they are known
+      and its Java version, as far as they are known, and for the code style detected in
+      the project
     references:
       requirement_ids: ["CORE_0025"]
     categories: [functional-suitability]

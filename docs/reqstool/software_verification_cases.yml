@@ -1618,7 +1618,8 @@ cases:
       AND a module pom's resolution result resolves to the fixture's own parent and inherits its properties
       AND poms declared as ProjectInfo build files are parsed even when they sit outside the source directories
       AND MavenProjectScanner reports the poms of the build as build files
-    revision: "0.1.0"
+      AND a pom.xml among the resources of a module is parsed as plain XML
+    revision: "0.2.0"
 
   - id: SVC_CORE_0016.2
     requirement_ids: ["CORE_0016.2"]
@@ -2365,6 +2366,7 @@ cases:
       WHEN a recipe adds a dependency only where that type is used
       THEN only that module's build file is changed
       AND files of main and test source sets are marked as such
+      AND code written by a recipe follows the import layout of the project
     revision: "0.1.0"
 
   - id: SVC_CORE_0025.4

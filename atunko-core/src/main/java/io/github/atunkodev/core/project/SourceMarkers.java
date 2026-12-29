@@ -13,8 +13,11 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.SourceFile;
 import org.openrewrite.Tree;
 import org.openrewrite.java.marker.JavaSourceSet;
+import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.marker.Marker;
 import org.openrewrite.marker.Markers;
+import org.openrewrite.xml.tree.Xml;
 
 /** Tells recipes where in the project a file belongs, in the form OpenRewrite's own build plugins do. */
 @Requirements({"atunko:CORE_0025.3"})
@@ -85,7 +88,39 @@ final class SourceMarkers {
             }
             marked.add(source.withMarkers(markers));
         }
-        return marked;
+        return withStyles(marked);
+    }
+
+    /** Lets recipes format what they write the way the rest of the project is formatted, instead of by a default. */
+    private static List<SourceFile> withStyles(List<SourceFile> sources) {
+        var java = org.openrewrite.java.style.Autodetect.detector();
+        var gradle = org.openrewrite.gradle.style.Autodetect.detector();
+        var xml = org.openrewrite.xml.style.Autodetect.detector();
+        for (SourceFile source : sources) {
+            switch (source) {
+                case J.CompilationUnit unit -> java.sample(unit);
+                case JavaSourceFile script -> gradle.sample(script);
+                case Xml.Document document -> xml.sample(document);
+                default -> {}
+            }
+        }
+        Marker javaStyle = java.build();
+        Marker gradleStyle = gradle.build();
+        Marker xmlStyle = xml.build();
+        List<SourceFile> styled = new ArrayList<>(sources.size());
+        for (SourceFile source : sources) {
+            Marker style = switch (source) {
+                case J.CompilationUnit unit -> javaStyle;
+                case JavaSourceFile script -> gradleStyle;
+                case Xml.Document document -> xmlStyle;
+                default -> null;
+            };
+            styled.add(
+                    style == null
+                            ? source
+                            : source.withMarkers(source.getMarkers().add(style)));
+        }
+        return styled;
     }
 
     private static <T> Comparator<T> deepestFirst(java.util.function.Function<T, Path> dir) {
