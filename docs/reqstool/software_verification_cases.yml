@@ -1071,6 +1071,39 @@ cases:
       THEN the appropriate plugin configuration snippet is output
     revision: "0.1.0"
 
+  - id: SVC_CORE_0009.1
+    requirement_ids: ["CORE_0009.1"]
+    title: Exported recipe options
+    verification: automated-test
+    description: |
+      GIVEN a run configuration with recipe options
+      WHEN it is exported
+      THEN a rewrite.yml lists the recipes in order with their options
+      AND the build configuration activates it
+      AND a configuration with exclusions fails with an error naming the recipe
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0009.2
+    requirement_ids: ["CORE_0009.2"]
+    title: Exported recipe modules
+    verification: automated-test
+    description: |
+      GIVEN a run configuration with recipes from bundled recipe modules
+      WHEN it is exported
+      THEN the Gradle and Maven configurations declare those modules with their versions
+      AND recipes of unknown origin are marked for manual addition
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0009.3
+    requirement_ids: ["CORE_0009.3"]
+    title: Exported plugin versions
+    verification: automated-test
+    description: |
+      GIVEN a run configuration
+      WHEN it is exported
+      THEN the Gradle and Maven configurations name the plugin versions from the version catalog
+    revision: "0.1.0"
+
   - id: SVC_WEB_0001.28
     requirement_ids: ["WEB_0001.17"]
     title: Web UI — Export button present and styled in status bar
