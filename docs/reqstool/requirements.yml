@@ -1872,3 +1872,32 @@ requirements:
       requirement_ids: ["TUI_0009"]
     categories: [interaction-capability]
     revision: 0.1.0
+
+  # LST on-disk serialization spike (#11)
+  - id: CORE_0026
+    title: LST Disk Round-Trip
+    significance: shall
+    description: >-
+      The core engine shall write parsed LSTs to disk and read them back in a new process without parsing the sources
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0026.1
+    title: LST Disk Round-Trip Fidelity
+    significance: shall
+    description: >-
+      LSTs read back from disk shall print identically to the originals, keep their type attribution and give the same recipe results
+    references:
+      requirement_ids: ["CORE_0026"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0026.2
+    title: LST Disk Round-Trip Measurement
+    significance: shall
+    description: >-
+      The core engine shall report parse time, write time, load time and size on disk for a given project
+    references:
+      requirement_ids: ["CORE_0026"]
+    categories: [performance-efficiency]
+    revision: 0.1.0
