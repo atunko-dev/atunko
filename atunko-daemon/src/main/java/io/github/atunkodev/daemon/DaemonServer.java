@@ -252,7 +252,7 @@ public class DaemonServer implements AutoCloseable {
                             .map(DaemonMessage.ChangedFile::of)
                             .toList();
             // The engine reads the module file when first used, which may be after it was edited.
-            if (!recipeModules.equals(RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile()))) {
+            if (!recipeModules.equals(engine().moduleFingerprint())) {
                 engine = null;
                 return new DaemonMessage.Failure("the recipe module configuration changed", true);
             }

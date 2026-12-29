@@ -153,10 +153,10 @@ public class ConfigExportService {
         Set<String> modules = new LinkedHashSet<>();
         List<String> unknown = new ArrayList<>();
         // A module of the user's own may only exist in the user's repositories, so a full build file must name them.
-        List<String> repositories = collectModules(config, modules, unknown)
-                ? RecipeModulesConfig.read(RecipeModulesConfig.defaultFile(), new ArrayList<>()).repositories().stream()
-                        .map(RecipeModulesConfig.Repository::url)
-                        .toList()
+        // The ids are kept, because Maven finds the credentials in settings.xml by repository id.
+        List<RecipeModulesConfig.Repository> repositories = collectModules(config, modules, unknown)
+                ? RecipeModulesConfig.read(RecipeModulesConfig.defaultFile(), new ArrayList<>())
+                        .repositories()
                 : List.of();
 
         String build = format == Format.GRADLE
@@ -195,14 +195,14 @@ public class ConfigExportService {
             List<String> active,
             Set<String> modules,
             List<String> unknown,
-            List<String> repositories) {
+            List<RecipeModulesConfig.Repository> repositories) {
         StringBuilder out = new StringBuilder();
         if (mode == ExportMode.FULL) {
             out.append("plugins {\n    id 'java'\n    id 'org.openrewrite.rewrite' version '")
                     .append(pluginVersion("gradle"))
                     .append("'\n}\n\nrepositories {\n    mavenCentral()\n");
-            repositories.forEach(url -> out.append("    maven { url = '")
-                    .append(url.replace("\\", "\\\\").replace("'", "\\'"))
+            repositories.forEach(repository -> out.append("    maven { url = '")
+                    .append(repository.url().replace("\\", "\\\\").replace("'", "\\'"))
                     .append("' }\n"));
             out.append("}\n\n");
         }
@@ -231,7 +231,7 @@ public class ConfigExportService {
             Set<String> modules,
             List<String> unknown,
             boolean hasOptions,
-            List<String> repositories) {
+            List<RecipeModulesConfig.Repository> repositories) {
         StringBuilder plugin = new StringBuilder("<plugin>\n"
                 + "  <groupId>org.openrewrite.maven</groupId>\n"
                 + "  <artifactId>rewrite-maven-plugin</artifactId>\n"
@@ -295,20 +295,23 @@ public class ConfigExportService {
                 + "</project>\n";
     }
 
-    private static String pluginRepositories(List<String> urls) {
-        if (urls.isEmpty()) {
+    private static String pluginRepositories(List<RecipeModulesConfig.Repository> repositories) {
+        if (repositories.isEmpty()) {
             return "";
         }
         StringBuilder xml = new StringBuilder("    <pluginRepositories>\n");
-        for (int i = 0; i < urls.size(); i++) {
-            String url = urls.get(i).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-            xml.append("        <pluginRepository>\n            <id>recipe-modules-")
-                    .append(i)
+        for (RecipeModulesConfig.Repository repository : repositories) {
+            xml.append("        <pluginRepository>\n            <id>")
+                    .append(escapeXml(repository.id()))
                     .append("</id>\n            <url>")
-                    .append(url)
+                    .append(escapeXml(repository.url()))
                     .append("</url>\n        </pluginRepository>\n");
         }
         return xml.append("    </pluginRepositories>\n\n").toString();
+    }
+
+    private static String escapeXml(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static String rewriteYml(RunConfig config) {

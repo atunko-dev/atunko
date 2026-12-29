@@ -38,17 +38,37 @@ public record RecipeModulesConfig(List<Repository> repositories, List<String> mo
         return new RecipeModulesConfig(List.of(), List.of());
     }
 
+    /** A configuration and the fingerprint of the very content it was read from. */
+    public record Snapshot(RecipeModulesConfig config, String fingerprint) {}
+
     /**
      * Reads the file, returning an empty configuration when it does not exist. Malformed entries are skipped, each
      * adding one line to {@code warnings}.
      */
     @Requirements({"atunko:CORE_0027.1", "atunko:CORE_0027.2"})
     public static RecipeModulesConfig read(Path file, List<String> warnings) {
+        return snapshot(file, warnings).config();
+    }
+
+    /** Like {@link #read}, also fingerprinting the content that was read. */
+    @Requirements({"atunko:CORE_0027.3"})
+    public static Snapshot snapshot(Path file, List<String> warnings) {
         if (!Files.isRegularFile(file)) {
-            return empty();
+            return new Snapshot(empty(), "");
         }
+        String content;
         try {
-            JsonNode root = new ObjectMapper(new YAMLFactory()).readTree(file.toFile());
+            content = Files.readString(file, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            warnings.add("Skipping unreadable recipe module file " + file + ": " + e.getMessage());
+            return new Snapshot(empty(), "");
+        }
+        return new Snapshot(parse(file, content, warnings), sha256(content));
+    }
+
+    private static RecipeModulesConfig parse(Path file, String content, List<String> warnings) {
+        try {
+            JsonNode root = new ObjectMapper(new YAMLFactory()).readTree(content);
             if (!(root.isObject() || root.isNull() || root.isMissingNode())) {
                 warnings.add("Skipping malformed recipe module file " + file + ": expected 'modules' and a list");
                 return empty();

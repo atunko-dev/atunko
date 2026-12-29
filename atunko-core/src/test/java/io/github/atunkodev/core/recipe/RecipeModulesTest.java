@@ -85,8 +85,8 @@ class RecipeModulesTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0009.2", "atunko:SVC_CORE_0027.1"})
     void exportDeclaresTheConfiguredModuleOfARecipe() throws IOException {
-        writeModules(
-                "repositories:\n  - " + repository.toUri() + "\nmodules:\n  - " + MavenRepositoryFixture.MODULE + "\n");
+        writeModules("repositories:\n  - {id: team, url: \"" + repository.toUri() + "\"}\nmodules:\n  - "
+                + MavenRepositoryFixture.MODULE + "\n");
         RunConfig config = new RunConfig(List.of(new RecipeEntry(MavenRepositoryFixture.OUTER_RECIPE_NAME)));
 
         assertThat(new ConfigExportService().exportToGradle(config))
@@ -95,7 +95,7 @@ class RecipeModulesTest {
         assertThat(new ConfigExportService().exportToGradle(config, ExportMode.FULL))
                 .contains("maven { url = '" + repository.toUri() + "' }");
         assertThat(new ConfigExportService().exportToMaven(config, ExportMode.FULL))
-                .contains("<pluginRepositories>", "<url>" + repository.toUri() + "</url>");
+                .contains("<pluginRepositories>", "<id>team</id>", "<url>" + repository.toUri() + "</url>");
     }
 
     @Test

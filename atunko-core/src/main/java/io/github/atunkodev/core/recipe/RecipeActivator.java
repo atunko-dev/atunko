@@ -22,6 +22,11 @@ public class RecipeActivator {
         this.environmentProvider = environmentProvider;
     }
 
+    /** Fingerprint of the module file the recipes come from. */
+    public String moduleFingerprint() {
+        return environmentProvider.moduleFingerprint();
+    }
+
     /**
      * Creates the recipe the entry names and applies the entry's options to it.
      *

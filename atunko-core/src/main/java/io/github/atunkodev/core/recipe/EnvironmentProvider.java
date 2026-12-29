@@ -10,6 +10,8 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -48,6 +50,7 @@ public class EnvironmentProvider {
             Set<String> bundledRecipeNames,
             Set<String> userRecipeNames,
             Map<String, String> moduleRecipes,
+            String moduleFingerprint,
             List<String> warnings) {}
 
     private final List<Path> userRecipeJars;
@@ -94,6 +97,12 @@ public class EnvironmentProvider {
         return scan().moduleRecipes();
     }
 
+    /** Fingerprint of the module file the environment was built from; empty when there was none. */
+    @Requirements({"atunko:CORE_0027.3"})
+    public String moduleFingerprint() {
+        return scan().moduleFingerprint();
+    }
+
     /** Warnings collected while loading user recipe files — one per skipped file, naming file and cause. */
     @Requirements({"atunko:CORE_0020.3"})
     public List<String> loadWarnings() {
@@ -129,7 +138,11 @@ public class EnvironmentProvider {
         Set<String> userNames = new LinkedHashSet<>();
         List<String> warnings = new ArrayList<>();
         Map<String, String> moduleRecipes = new LinkedHashMap<>();
-        loadModules(bundled, builder, userNames, moduleRecipes, warnings);
+        List<String> moduleProblems = new ArrayList<>();
+        RecipeModulesConfig.Snapshot modules =
+                RecipeModulesConfig.snapshot(RecipeModulesConfig.defaultFile(), moduleProblems);
+        loadModules(modules.config(), bundled, builder, userNames, moduleRecipes, moduleProblems);
+        warnings.addAll(moduleProblems);
         for (Path jar : userRecipeJars) {
             ClasspathScanningLoader userLoader =
                     new ClasspathScanningLoader(jar, new Properties(), List.of(bundled), classLoaderFor(jar));
@@ -146,19 +159,19 @@ public class EnvironmentProvider {
                 Set.copyOf(bundledNames),
                 Set.copyOf(userNames),
                 Map.copyOf(moduleRecipes),
+                modules.fingerprint(),
                 List.copyOf(warnings));
     }
 
     /** Loads the modules of {@code recipe-modules.yml}; they share one class loader as they depend on each other. */
     @Requirements({"atunko:CORE_0027.1", "atunko:CORE_0027.2"})
     private static void loadModules(
+            RecipeModulesConfig config,
             ClasspathScanningLoader bundled,
             Environment.Builder builder,
             Set<String> userNames,
             Map<String, String> moduleRecipes,
-            List<String> warnings) {
-        List<String> problems = new ArrayList<>();
-        RecipeModulesConfig config = RecipeModulesConfig.read(RecipeModulesConfig.defaultFile(), problems);
+            List<String> problems) {
         RecipeModuleResolver.Resolution resolution =
                 new RecipeModuleResolver(ConfigDirs.cacheDir().resolve("recipe-modules"), null).resolve(config);
         problems.addAll(resolution.warnings());
@@ -186,7 +199,6 @@ public class EnvironmentProvider {
             }
         }
         problems.forEach(LOG::warning);
-        warnings.addAll(problems);
     }
 
     /**
@@ -203,7 +215,27 @@ public class EnvironmentProvider {
                                     && !name.endsWith("-info.class")
                                     && !name.startsWith("META-INF/")))
                     .toList();
-            return !content.isEmpty() && content.stream().allMatch(name -> parent.getResource(name) != null);
+            return !content.isEmpty() && content.stream().allMatch(name -> parentHas(parent, file, name));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // A class is matched by name. A recipe file is matched by content, as another version may list more recipes.
+    private static boolean parentHas(ClassLoader parent, JarFile jar, String name) {
+        if (!name.startsWith("META-INF/rewrite/")) {
+            return parent.getResource(name) != null;
+        }
+        try (InputStream in = jar.getInputStream(jar.getEntry(name))) {
+            byte[] content = in.readAllBytes();
+            for (URL resource : Collections.list(parent.getResources(name))) {
+                try (InputStream other = resource.openStream()) {
+                    if (Arrays.equals(content, other.readAllBytes())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         } catch (IOException e) {
             return false;
         }
