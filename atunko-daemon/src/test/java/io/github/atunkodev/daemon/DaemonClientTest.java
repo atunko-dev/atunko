@@ -18,6 +18,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DaemonClientTest {
 
@@ -125,10 +127,11 @@ class DaemonClientTest {
         }
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {RECIPE, "org.example.NotInTheLoadedModules"})
     @Timeout(120)
     @SVCs({"atunko:SVC_CORE_0027.3"})
-    void refusesARunWhenTheEngineLoadedAnotherModuleFile(@TempDir Path configDir) throws Exception {
+    void refusesARunWhenTheEngineLoadedAnotherModuleFile(String recipe, @TempDir Path configDir) throws Exception {
         String previous = System.getProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
         System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, configDir.toString());
         try {
@@ -144,8 +147,8 @@ class DaemonClientTest {
             provider.get();
             Files.delete(ConfigDirs.recipeModulesFile());
 
-            DaemonClient.Attempt attempt =
-                    new DaemonClient(registry, refusingLauncher(), VERSION).execute(projectRoot, request());
+            DaemonClient.Attempt attempt = new DaemonClient(registry, refusingLauncher(), VERSION)
+                    .execute(projectRoot, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe)), false));
 
             assertThat(attempt.result()).isEmpty();
             assertThat(attempt.fallbackReason()).contains("module configuration changed");

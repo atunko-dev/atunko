@@ -243,6 +243,12 @@ public class DaemonServer implements AutoCloseable {
     @Requirements({"atunko:CORE_0023.8", "atunko:CORE_0027.3"})
     private DaemonMessage execute(DaemonMessage.Execute request) {
         try {
+            // Before running: the engine reads the module file when first used, which may be after it was edited,
+            // and a recipe missing from that file must not be reported as the recipe failing.
+            if (!recipeModules.equals(engine().moduleFingerprint())) {
+                engine = null;
+                return new DaemonMessage.Failure("the recipe module configuration changed", true);
+            }
             int parsesBefore = cache.parseCount();
             var sources = cache.get();
             boolean fromCache = cache.parseCount() == parsesBefore;
@@ -251,11 +257,6 @@ public class DaemonServer implements AutoCloseable {
                     engine().execute(request.recipes(), sources).orThrow().changes().stream()
                             .map(DaemonMessage.ChangedFile::of)
                             .toList();
-            // The engine reads the module file when first used, which may be after it was edited.
-            if (!recipeModules.equals(engine().moduleFingerprint())) {
-                engine = null;
-                return new DaemonMessage.Failure("the recipe module configuration changed", true);
-            }
             return new DaemonMessage.ExecuteResult(changed, List.of(), fromCache);
         } catch (RecipeExecutionException e) {
             // The recipe itself is at fault, so running it in-process would only fail again.
