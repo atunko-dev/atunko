@@ -630,7 +630,7 @@ atunko tui --recipe-jar ~/recipes/my-recipes.jar
 atunko run -r io.example.MyTeamRecipe --recipe-jar ~/recipes/my-recipes.jar --project-dir .
 ----
 
-[#user-recipe-yaml]
+[#recipe-modules]
 === Recipe modules not shipped with atunko
 
 atunko ships only Apache-licensed OpenRewrite modules, about 480 recipes. The modules under the
@@ -666,6 +666,7 @@ repository listed here, give it an id that matches a `<server>`: `- {id: private
 * A module that cannot be loaded is reported as a warning; the others still load.
 * Delete `~/.cache/atunko/recipe-modules` to force a new resolution.
 
+[#user-recipe-yaml]
 === User recipe YAML files
 
 Declarative OpenRewrite recipe YAML files can be added to the catalog in two ways:

@@ -105,18 +105,22 @@ class DaemonClientTest {
     @Test
     @Timeout(120)
     @SVCs({"atunko:SVC_CORE_0027.3"})
-    void replacesDaemonWhenTheRecipeModuleFileChanged() throws Exception {
-        startServer(VERSION);
-        Path modules = ConfigDirs.recipeModulesFile();
-        Files.createDirectories(modules.getParent());
-        Files.writeString(modules, "modules: []\n");
+    void replacesDaemonWhenTheRecipeModuleFileChanged(@TempDir Path configDir) throws Exception {
+        String previous = System.getProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+        System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, configDir.toString());
         try {
+            startServer(VERSION);
+            Files.writeString(ConfigDirs.recipeModulesFile(), "modules: []\n");
             DaemonClient client = new DaemonClient(registry, refusingLauncher(), VERSION);
 
             assertThat(client.usableEntry(projectRoot)).isEmpty();
             assertThat(registry.find(projectRoot)).isEmpty();
         } finally {
-            Files.delete(modules);
+            if (previous == null) {
+                System.clearProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+            } else {
+                System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, previous);
+            }
         }
     }
 

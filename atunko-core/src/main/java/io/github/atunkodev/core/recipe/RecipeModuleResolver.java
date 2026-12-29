@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -188,7 +189,14 @@ public class RecipeModuleResolver {
             List<String> lines = artifacts.stream()
                     .map(artifact -> artifact.coordinates() + "\t" + artifact.jar())
                     .toList();
-            Files.write(lock, lines, StandardCharsets.UTF_8);
+            // Replaced in one step: a partly written list would pass for a smaller, complete one.
+            Path temporary = Files.createTempFile(cacheDir, "classpath", ".tmp");
+            try {
+                Files.write(temporary, lines, StandardCharsets.UTF_8);
+                Files.move(temporary, lock, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
         } catch (IOException e) {
             LOG.warning(() -> "Could not remember the recipe module download: " + e);
         }

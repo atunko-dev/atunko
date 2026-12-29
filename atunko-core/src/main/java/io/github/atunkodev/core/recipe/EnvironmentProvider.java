@@ -189,16 +189,21 @@ public class EnvironmentProvider {
         warnings.addAll(problems);
     }
 
-    /** Whether atunko already ships this jar's classes, in which case its own copy wins. */
+    /**
+     * Whether atunko already ships everything this jar holds. A jar with even one class or recipe file of its own is
+     * kept; the classes it shares with atunko still come from atunko's copy.
+     */
     private static boolean providedBy(ClassLoader parent, Path jar) {
         try (JarFile file = new JarFile(jar.toFile())) {
-            return file.stream()
+            List<String> content = file.stream()
+                    .filter(entry -> !entry.isDirectory())
                     .map(JarEntry::getName)
-                    .filter(name ->
-                            name.endsWith(".class") && !name.endsWith("-info.class") && !name.startsWith("META-INF/"))
-                    .findFirst()
-                    .map(name -> parent.getResource(name) != null)
-                    .orElse(false);
+                    .filter(name -> name.startsWith("META-INF/rewrite/")
+                            || (name.endsWith(".class")
+                                    && !name.endsWith("-info.class")
+                                    && !name.startsWith("META-INF/")))
+                    .toList();
+            return !content.isEmpty() && content.stream().allMatch(name -> parent.getResource(name) != null);
         } catch (IOException e) {
             return false;
         }

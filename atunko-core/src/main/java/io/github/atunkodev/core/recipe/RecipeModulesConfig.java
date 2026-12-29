@@ -49,9 +49,19 @@ public record RecipeModulesConfig(List<Repository> repositories, List<String> mo
         }
         try {
             JsonNode root = new ObjectMapper(new YAMLFactory()).readTree(file.toFile());
+            if (!(root.isObject() || root.isNull() || root.isMissingNode())) {
+                warnings.add("Skipping malformed recipe module file " + file + ": expected 'modules' and a list");
+                return empty();
+            }
+            for (String key : List.of("repositories", "modules")) {
+                JsonNode value = root.path(key);
+                if (!(value.isArray() || value.isNull() || value.isMissingNode())) {
+                    warnings.add("Skipping '" + key + "' in " + file + ": expected a list");
+                }
+            }
             List<Repository> repositories = new ArrayList<>();
             List<String> modules = new ArrayList<>();
-            for (JsonNode node : root.path("repositories")) {
+            for (JsonNode node : list(root, "repositories")) {
                 String url = node.isTextual() ? node.asText() : node.path("url").asText("");
                 String id = node.path("id").asText("atunko-" + repositories.size());
                 if (url.isBlank()) {
@@ -60,7 +70,7 @@ public record RecipeModulesConfig(List<Repository> repositories, List<String> mo
                     repositories.add(new Repository(id, url));
                 }
             }
-            for (JsonNode node : root.path("modules")) {
+            for (JsonNode node : list(root, "modules")) {
                 String module = node.asText("");
                 if (COORDINATE.matcher(module).matches()) {
                     modules.add(module);
@@ -73,6 +83,11 @@ public record RecipeModulesConfig(List<Repository> repositories, List<String> mo
             warnings.add("Skipping malformed recipe module file " + file + ": " + e.getMessage());
             return empty();
         }
+    }
+
+    private static Iterable<JsonNode> list(JsonNode root, String key) {
+        JsonNode value = root.path(key);
+        return value.isArray() ? value : List.of();
     }
 
     /** The configured file in the atunko config dir. */

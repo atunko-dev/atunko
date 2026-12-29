@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sun.net.httpserver.HttpServer;
 import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.atunkodev.core.config.ConfigExportService;
+import io.github.atunkodev.core.config.ConfigExportService.ExportMode;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.testing.MavenRepositoryFixture;
@@ -91,6 +92,10 @@ class RecipeModulesTest {
         assertThat(new ConfigExportService().exportToGradle(config))
                 .contains("rewrite(\"" + MavenRepositoryFixture.MODULE + "\")")
                 .doesNotContain("by hand");
+        assertThat(new ConfigExportService().exportToGradle(config, ExportMode.FULL))
+                .contains("maven { url = '" + repository.toUri() + "' }");
+        assertThat(new ConfigExportService().exportToMaven(config, ExportMode.FULL))
+                .contains("<pluginRepositories>", "<url>" + repository.toUri() + "</url>");
     }
 
     @Test
@@ -145,6 +150,18 @@ class RecipeModulesTest {
 
         assertThat(config.modules()).isEmpty();
         assertThat(warnings).hasSize(1);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0027.2"})
+    void modulesThatAreNotAListWarn() throws IOException {
+        writeModules("modules: " + MavenRepositoryFixture.MODULE + "\n");
+        List<String> warnings = new ArrayList<>();
+
+        RecipeModulesConfig config = RecipeModulesConfig.read(ConfigDirs.recipeModulesFile(), warnings);
+
+        assertThat(config.modules()).isEmpty();
+        assertThat(warnings).singleElement().satisfies(w -> assertThat(w).contains("expected a list"));
     }
 
     private HttpServer serve(String authorization) throws IOException {
