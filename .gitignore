@@ -258,3 +258,8 @@ atunko-cli/atunko/
 
 # Vaadin production/dev bundles (generated)
 atunko-web/src/main/bundles/
+
+# Antora docs site
+!docs/site/ui/ui-bundle.zip
+docs/site/node_modules/
+docs/site/.cache/

@@ -3,6 +3,7 @@ package io.github.atunkodev.daemon;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.atunkodev.core.config.ConfigDirs;
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.reqstool.annotations.SVCs;
@@ -10,7 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,7 +69,7 @@ class DaemonClientTest {
     }
 
     private DaemonMessage.Execute request() {
-        return new DaemonMessage.Execute(List.of(RECIPE), Map.of(), false);
+        return new DaemonMessage.Execute(List.of(new RecipeEntry(RECIPE)), false);
     }
 
     @Test
@@ -190,5 +190,22 @@ class DaemonClientTest {
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0023.8"})
+    void aMisconfiguredRecipeIsNotReportedAsADaemonProblem() throws Exception {
+        startServer(VERSION);
+        DaemonClient client = new DaemonClient(registry, refusingLauncher(), VERSION);
+
+        DaemonClient.Attempt attempt = client.execute(
+                projectRoot,
+                new DaemonMessage.Execute(List.of(new RecipeEntry("org.openrewrite.java.ChangeType")), false));
+
+        assertThat(attempt.result()).isEmpty();
+        assertThat(attempt.fallbackReason()).isNull();
+        assertThat(attempt.recipeFailure()).contains("oldFullyQualifiedTypeName");
+        assertThat(registry.find(projectRoot)).as("the daemon is still usable").isPresent();
     }
 }

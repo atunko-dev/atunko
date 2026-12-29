@@ -18,9 +18,12 @@ import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.atunkodev.core.recipe.RecipeOptionInfo;
 import io.github.atunkodev.tui.TuiController;
 import io.github.reqstool.annotations.Requirements;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Requirements({"atunko:TUI_0001.24", "atunko:TUI_0001.25"})
 public final class RecipeOptionsView {
@@ -169,7 +172,7 @@ public final class RecipeOptionsView {
                 Object cur = controller
                         .getRecipeOptions(controller.focusedRecipeForOptions())
                         .get(opt.name());
-                controller.optionsEditState().setText(cur != null ? String.valueOf(cur) : "");
+                controller.optionsEditState().setText(cur != null ? formatValue(cur) : "");
                 controller.startOptionsEditing();
             }
             return EventResult.HANDLED;
@@ -209,6 +212,26 @@ public final class RecipeOptionsView {
         } catch (NumberFormatException ignored) {
             // Fall through to String
         }
-        return text;
+        return isListType(type) ? splitList(text) : text;
+    }
+
+    /** Declared types that hold several values: {@code List}, {@code Set} and {@code String[]}. */
+    static boolean isListType(String type) {
+        return "List".equals(type) || "Set".equals(type) || type.endsWith("[]");
+    }
+
+    /** Splits at commas, except within parentheses: method patterns such as {@code A foo(int, int)} contain commas. */
+    static List<String> splitList(String text) {
+        return Arrays.stream(text.split(",(?![^(]*\\))"))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+    }
+
+    /** The inverse of {@link #parseValue}, for showing a stored value in the edit field. */
+    static String formatValue(Object value) {
+        return value instanceof Collection<?> values
+                ? values.stream().map(String::valueOf).collect(Collectors.joining(", "))
+                : String.valueOf(value);
     }
 }

@@ -8,6 +8,7 @@ import static com.github.mvysny.kaributesting.v10.NotificationsKt.clearNotificat
 import static com.github.mvysny.kaributesting.v10.NotificationsKt.expectNotifications;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.mvysny.kaributesting.v10.GridKt;
 import com.github.mvysny.kaributesting.v10.MockVaadin;
 import com.github.mvysny.kaributesting.v10.Routes;
 import com.vaadin.flow.component.button.Button;
@@ -41,6 +42,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -478,13 +480,14 @@ class RecipeBrowserViewTest {
         };
         RecipeExecutionEngine noOpEngine = new RecipeExecutionEngine(null) {
             @Override
-            public ExecutionResult execute(String recipeName, List<org.openrewrite.SourceFile> sources) {
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<org.openrewrite.SourceFile> sources) {
                 return new ExecutionResult(List.of());
             }
         };
         ProjectSourceParser noOpParser = new ProjectSourceParser() {
             @Override
-            public ParsedSources parseWithCapabilities(io.github.atunkodev.core.project.ProjectInfo info) {
+            public ParsedSources parseWithCapabilities(
+                    Path projectDir, io.github.atunkodev.core.project.ProjectInfo info) {
                 return ParsedSources.empty();
             }
         };
@@ -827,6 +830,31 @@ class RecipeBrowserViewTest {
         assertThat(spanTexts).anyMatch(t -> t.contains("Child Two"));
     }
 
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.6"})
+    void gridRowClickWithoutCheckboxUpdatesDetailPanel() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA));
+        TreeGrid<TreeNode> grid = view.getTreeGrid();
+        TreeNode secondRow = GridKt._get(grid, 1);
+
+        GridKt._clickItem(grid, 1);
+
+        assertThat(view.getDetailPanelRecipe()).isEqualTo(secondRow.recipe());
+        assertThat(grid.getSelectedItems()).isEmpty();
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.6"})
+    void gridDetailPanelFollowsLastCheckedRowNotAnArbitraryOne() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA, GAMMA));
+        TreeGrid<TreeNode> grid = view.getTreeGrid();
+        List<TreeNode> nodes = grid.getTreeData().getRootItems();
+        for (TreeNode node : nodes) {
+            grid.select(node);
+            assertThat(view.getDetailPanelRecipe()).isEqualTo(node.recipe());
+        }
+    }
+
     // --- Dialog cancel buttons ---
 
     @Test
@@ -1008,13 +1036,13 @@ class RecipeBrowserViewTest {
         AppServices.init(
                 new RecipeExecutionEngine() {
                     @Override
-                    public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
+                    public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
                         return new ExecutionResult(List.of());
                     }
                 },
                 new ProjectSourceParser() {
                     @Override
-                    public ParsedSources parseWithCapabilities(ProjectInfo info) {
+                    public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo info) {
                         parserStarted.countDown();
                         try {
                             releaseParsing.await(3, TimeUnit.SECONDS);
@@ -1068,5 +1096,20 @@ class RecipeBrowserViewTest {
         RunConfig loaded = new RunConfigService().load(savedFile);
         assertThat(loaded.workspace()).isNotNull();
         assertThat(loaded.workspace().root()).isEqualTo(root.toString());
+    }
+
+    // --- Recipe options of a loaded run configuration ---
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.35"})
+    void loadedOptionsAreUsedUntilAnotherConfigurationIsLoaded() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA));
+        RecipeEntry withOptions = new RecipeEntry("org.test.Alpha", Map.of("text", "value"), null);
+
+        view.applyRunConfig(new RunConfig(List.of(withOptions, new RecipeEntry("org.test.Beta"))));
+        assertThat(view.toEntries(List.of(ALPHA, BETA))).containsExactly(withOptions, new RecipeEntry("org.test.Beta"));
+
+        view.applyRunConfig(new RunConfig(List.of(new RecipeEntry("org.test.Alpha"))));
+        assertThat(view.toEntries(List.of(ALPHA))).containsExactly(new RecipeEntry("org.test.Alpha"));
     }
 }

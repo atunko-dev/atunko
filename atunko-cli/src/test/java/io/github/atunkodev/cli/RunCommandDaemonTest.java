@@ -180,4 +180,22 @@ class RunCommandDaemonTest {
             throw new IllegalStateException(e);
         }
     }
+
+    @Test
+    @Timeout(600)
+    @SVCs({"atunko:SVC_CORE_0023.8"})
+    void aMisconfiguredRecipeFailsTheSameWayWithAndWithoutTheDaemon() throws Exception {
+        String original = sourceNow();
+        String[] run = {"run", "-r", "org.openrewrite.java.ChangeType", "--project-dir", projectDir.toString()};
+
+        CommandLineFixture viaDaemon = CommandLineFixture.create();
+        int daemonExit = viaDaemon.execute(run);
+        CommandLineFixture inProcess = CommandLineFixture.create();
+        int inProcessExit = inProcess.execute(run[0], run[1], run[2], run[3], run[4], "--no-daemon");
+
+        assertThat(daemonExit).isNotZero().isEqualTo(inProcessExit);
+        assertThat(viaDaemon.stderr()).contains("oldFullyQualifiedTypeName").doesNotContain("running in this process");
+        assertThat(inProcess.stderr()).contains("oldFullyQualifiedTypeName");
+        assertThat(sourceNow()).isEqualTo(original);
+    }
 }

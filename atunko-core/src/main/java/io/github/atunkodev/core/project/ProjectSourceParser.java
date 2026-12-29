@@ -37,8 +37,8 @@ public class ProjectSourceParser {
     private static final Set<String> PROPERTIES_EXTENSIONS = Set.of("properties");
 
     @Requirements({"atunko:CORE_0003", "atunko:CORE_0003.1"})
-    public List<SourceFile> parse(ProjectInfo projectInfo) {
-        return parseWithCapabilities(projectInfo).sources();
+    public List<SourceFile> parse(Path projectDir, ProjectInfo projectInfo) {
+        return parseWithCapabilities(projectDir, projectInfo).sources();
     }
 
     /**
@@ -48,15 +48,31 @@ public class ProjectSourceParser {
      * {@link SourceCapability#MAVEN} is reported when at least one {@code pom.xml} was parsed by {@link MavenParser}
      * into a document carrying a {@code MavenResolutionResult} marker — never merely because a {@code pom.xml} exists.
      * {@link SourceCapability#GRADLE} is never reported: Gradle build files are not parsed at all.
+     *
+     * @param projectDir directory every source path is made relative to, which is also where changes are applied; a
+     *     source directory outside it yields {@code ../} paths
      */
-    @Requirements({"atunko:CORE_0003", "atunko:CORE_0003.1", "atunko:CORE_0015.1", "atunko:CORE_0016"})
-    public ParsedSources parseWithCapabilities(ProjectInfo projectInfo) {
-        List<Path> allDirs = projectInfo.parseRoots();
+    @Requirements({
+        "atunko:CORE_0003",
+        "atunko:CORE_0003.1",
+        "atunko:CORE_0015.1",
+        "atunko:CORE_0016",
+        "atunko:CORE_0024.1"
+    })
+    public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo projectInfo) {
+        // Real paths on both sides: a build tool may report canonical paths for a project opened through a symlink.
+        Path relativeTo = realPath(projectDir);
+        List<Path> allDirs = projectInfo.parseRoots().stream()
+                .map(ProjectSourceParser::realPath)
+                .distinct()
+                .toList();
+        List<Path> buildFiles = projectInfo.buildFiles().stream()
+                .map(ProjectSourceParser::realPath)
+                .toList();
 
         Map<String, List<Path>> filesByExtension = collectFilesByExtension(allDirs);
-        List<Path> pomFiles = collectPomFiles(filesByExtension, projectInfo.buildFiles());
+        List<Path> pomFiles = collectPomFiles(filesByExtension, buildFiles);
         ExecutionContext ctx = new InMemoryExecutionContext();
-        Path relativeTo = findRelativeTo(allDirs, pomFiles);
         List<SourceFile> allSources = new ArrayList<>();
         Set<SourceCapability> capabilities = EnumSet.noneOf(SourceCapability.class);
 
@@ -271,34 +287,13 @@ public class ProjectSourceParser {
         return files;
     }
 
-    /**
-     * Common ancestor of everything that will be parsed. Build files typically live above the source directories (a
-     * module's {@code pom.xml} sits next to its {@code src/}), so their parent directories take part in the
-     * computation — otherwise source paths could not be relativized against the result.
-     */
-    private Path findRelativeTo(List<Path> sourceDirs, List<Path> pomFiles) {
-        List<Path> dirs = new ArrayList<>(sourceDirs);
-        for (Path pom : pomFiles) {
-            Path parent = pom.toAbsolutePath().normalize().getParent();
-            if (parent != null) {
-                dirs.add(parent);
-            }
+    private static Path realPath(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException e) {
+            // Declared but absent, like a source set without files: nothing to resolve, nothing to parse.
+            return path.toAbsolutePath().normalize();
         }
-        if (dirs.isEmpty()) {
-            return Path.of(".").toAbsolutePath().normalize();
-        }
-        Path first = dirs.getFirst().toAbsolutePath().normalize();
-        Path candidate = first;
-        for (Path dir : dirs) {
-            Path abs = dir.toAbsolutePath().normalize();
-            while (!abs.startsWith(candidate)) {
-                candidate = candidate.getParent();
-                if (candidate == null) {
-                    return Path.of(".").toAbsolutePath().normalize();
-                }
-            }
-        }
-        return candidate;
     }
 
     private static String extension(Path path) {

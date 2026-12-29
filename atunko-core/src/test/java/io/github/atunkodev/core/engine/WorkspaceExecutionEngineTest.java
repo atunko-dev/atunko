@@ -2,6 +2,7 @@ package io.github.atunkodev.core.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.project.ParsedSources;
 import io.github.atunkodev.core.project.ParsedSourcesCache;
 import io.github.atunkodev.core.project.ProjectEntry;
@@ -27,7 +28,7 @@ class WorkspaceExecutionEngineTest {
     private static ProjectSourceParser emptyParser() {
         return new ProjectSourceParser() {
             @Override
-            public ParsedSources parseWithCapabilities(ProjectInfo info) {
+            public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo info) {
                 return ParsedSources.empty();
             }
         };
@@ -37,7 +38,7 @@ class WorkspaceExecutionEngineTest {
     private static ProjectSourceParser failingParser(ProjectInfo failOn) {
         return new ProjectSourceParser() {
             @Override
-            public ParsedSources parseWithCapabilities(ProjectInfo info) {
+            public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo info) {
                 if (info == failOn) {
                     throw new RuntimeException("boom");
                 }
@@ -50,7 +51,7 @@ class WorkspaceExecutionEngineTest {
     private static RecipeExecutionEngine stubEngine(List<FileChange> changes) {
         return new RecipeExecutionEngine() {
             @Override
-            public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
                 return new ExecutionResult(changes);
             }
         };
@@ -99,7 +100,7 @@ class WorkspaceExecutionEngineTest {
             int call = 0;
 
             @Override
-            public ExecutionResult execute(String recipeName, List<SourceFile> sources) {
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
                 call++;
                 return new ExecutionResult(call == 1 ? List.of(change) : List.of(change, change));
             }

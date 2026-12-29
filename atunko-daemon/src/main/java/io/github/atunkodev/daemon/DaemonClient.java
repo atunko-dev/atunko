@@ -56,16 +56,26 @@ public class DaemonClient {
      *
      * @param result the daemon's answer, or empty when the daemon could not serve it
      * @param fallbackReason why the daemon could not serve it — {@code null} when it did
+     * @param recipeFailure why the recipes cannot be run at all, in this process or in a daemon — {@code null}
+     *     unless the daemon rejected the recipes themselves
      * @param startedDaemon whether this call had to start a daemon
      */
-    public record Attempt(Optional<DaemonMessage.ExecuteResult> result, String fallbackReason, boolean startedDaemon) {
+    public record Attempt(
+            Optional<DaemonMessage.ExecuteResult> result,
+            String fallbackReason,
+            String recipeFailure,
+            boolean startedDaemon) {
 
         static Attempt served(DaemonMessage.ExecuteResult result, boolean startedDaemon) {
-            return new Attempt(Optional.of(result), null, startedDaemon);
+            return new Attempt(Optional.of(result), null, null, startedDaemon);
         }
 
         static Attempt fallback(String reason, boolean startedDaemon) {
-            return new Attempt(Optional.empty(), reason, startedDaemon);
+            return new Attempt(Optional.empty(), reason, null, startedDaemon);
+        }
+
+        static Attempt recipeFailed(String message, boolean startedDaemon) {
+            return new Attempt(Optional.empty(), null, message, startedDaemon);
         }
     }
 
@@ -102,6 +112,10 @@ public class DaemonClient {
             if (response instanceof DaemonMessage.ExecuteResult result) {
                 registry.touch(root);
                 return Attempt.served(result, started);
+            }
+            if (response instanceof DaemonMessage.RecipeFailed failed) {
+                registry.touch(root);
+                return Attempt.recipeFailed(failed.message(), started);
             }
             String detail = response instanceof DaemonMessage.Failure failure ? failure.message() : "unexpected reply";
             return Attempt.fallback("daemon refused the request: " + detail, started);

@@ -34,8 +34,8 @@ import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.config.WorkspaceConfig;
 import io.github.atunkodev.core.engine.ExecutionResult;
-import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
+import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ParsedSources;
 import io.github.atunkodev.core.project.ProjectEntry;
@@ -50,6 +50,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -87,6 +88,7 @@ public class RecipeBrowserView extends AppLayout {
     private final RunConfigService runConfigService = new RunConfigService();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final boolean workspaceMode;
+    private final Map<String, Map<String, Object>> loadedOptions = new HashMap<>();
     private Set<ProjectEntry> selectedWorkspaceProjects = new HashSet<>();
 
     public RecipeBrowserView() {
@@ -257,11 +259,15 @@ public class RecipeBrowserView extends AppLayout {
                 inCascadeUpdate = false;
             }
             updateCoveredRecipes();
-            Set<TreeNode> all = treeGrid.getSelectedItems();
-            if (!all.isEmpty()) {
-                selectForDetail(all.iterator().next().recipe());
+            // Follow the row the user just checked; with several at once (select all) there is no single row to show.
+            if (e.getAddedSelection().size() == 1) {
+                selectForDetail(e.getAddedSelection().iterator().next().recipe());
             }
         });
+
+        // The detail panel follows the row the user moves to, independently of its checkbox.
+        treeGrid.addItemClickListener(e -> selectForDetail(e.getItem().recipe()));
+        treeGrid.addCellFocusListener(e -> e.getItem().ifPresent(node -> selectForDetail(node.recipe())));
     }
 
     /**
@@ -451,6 +457,7 @@ public class RecipeBrowserView extends AppLayout {
         progressDialog.open();
 
         UI ui = UI.getCurrent();
+        List<RecipeEntry> entries = toEntries(recipes);
 
         executor.submit(() -> {
             try {
@@ -471,17 +478,10 @@ public class RecipeBrowserView extends AppLayout {
                 AppServices.setSourceCapabilities(parsed.capabilities());
                 List<SourceFile> sources = parsed.sources();
 
-                List<FileChange> allChanges = new ArrayList<>();
-                List<String> failedRecipes = new ArrayList<>();
-                for (RecipeInfo recipe : recipes) {
-                    try {
-                        ExecutionResult result = AppServices.getEngine().execute(recipe.name(), sources);
-                        allChanges.addAll(result.changes());
-                    } catch (Exception recipeEx) {
-                        failedRecipes.add(recipe.displayName() + ": " + recipeEx.getMessage());
-                    }
-                }
-                ExecutionResult combined = new ExecutionResult(allChanges);
+                ExecutionResult combined = AppServices.getEngine().execute(entries, sources);
+                List<String> failedRecipes = combined.failures().stream()
+                        .map(f -> f.recipeName() + ": " + f.message())
+                        .toList();
 
                 if (!dryRun && AppServices.getChangeApplier() != null) {
                     AppServices.getChangeApplier().apply(projectDir, combined.changes());
@@ -538,7 +538,9 @@ public class RecipeBrowserView extends AppLayout {
         progressDialog.open();
 
         UI ui = UI.getCurrent();
-        List<String> recipeNames = recipes.stream().map(RecipeInfo::name).toList();
+        List<RecipeEntry> entries = toEntries(recipes);
+        WorkspaceExecutionEngine workspaceEngine =
+                new WorkspaceExecutionEngine(AppServices.getEngine(), AppServices.getSourceCache());
         int total = projectsToRun.size();
 
         executor.submit(() -> {
@@ -551,22 +553,18 @@ public class RecipeBrowserView extends AppLayout {
                     int current = i + 1;
                     ui.access(() -> statusSpan.setText("Project " + current + "/" + total + ": " + projectName));
 
-                    try {
-                        List<SourceFile> sources =
-                                AppServices.getSourceCache().get(entry).sources();
-                        List<FileChange> projectChanges = new ArrayList<>();
-                        for (String recipeName : recipeNames) {
-                            ExecutionResult r = AppServices.getEngine().execute(recipeName, sources);
-                            projectChanges.addAll(r.changes());
+                    ProjectExecutionResult projectResult = workspaceEngine.executeProject(entries, entry);
+                    if (!dryRun && AppServices.getChangeApplier() != null && projectResult.succeeded()) {
+                        try {
+                            AppServices.getChangeApplier()
+                                    .apply(
+                                            entry.projectDir(),
+                                            projectResult.result().changes());
+                        } catch (RuntimeException ex) {
+                            projectResult = new ProjectExecutionResult(entry, null, ex);
                         }
-                        ExecutionResult projectResult = new ExecutionResult(projectChanges);
-                        if (!dryRun && AppServices.getChangeApplier() != null && !projectChanges.isEmpty()) {
-                            AppServices.getChangeApplier().apply(entry.projectDir(), projectChanges);
-                        }
-                        allResults.add(new ProjectExecutionResult(entry, projectResult, null));
-                    } catch (Exception ex) {
-                        allResults.add(new ProjectExecutionResult(entry, null, ex));
                     }
+                    allResults.add(projectResult);
                 }
 
                 WorkspaceExecutionResult wsResult = new WorkspaceExecutionResult(allResults);
@@ -733,8 +731,7 @@ public class RecipeBrowserView extends AppLayout {
                 Path runsDir = baseDir.resolve("atunko/runs");
                 Files.createDirectories(runsDir);
                 Path file = runsDir.resolve(name + ".yaml");
-                List<RecipeEntry> entries =
-                        selected.stream().map(r -> new RecipeEntry(r.name())).toList();
+                List<RecipeEntry> entries = toEntries(selected);
                 RunConfig config;
                 if (workspaceMode && SessionHolder.getWorkspaceRoot() != null) {
                     WorkspaceConfig wsConfig =
@@ -818,10 +815,17 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        new ExportConfigDialog(cascadeHandler.getSelectedItems()).open();
+        new ExportConfigDialog(cascadeHandler.getSelectedItems(), loadedOptions).open();
     }
 
+    @Requirements({"atunko:WEB_0001.18"})
     void applyRunConfig(RunConfig config) {
+        loadedOptions.clear();
+        for (RecipeEntry entry : config.recipes()) {
+            if (entry.options() != null && !entry.options().isEmpty()) {
+                loadedOptions.put(entry.name(), entry.options());
+            }
+        }
         Map<String, RecipeInfo> recipeLookup = buildRecipeNameLookup();
         deselectAll();
 
@@ -837,6 +841,14 @@ public class RecipeBrowserView extends AppLayout {
             inCascadeUpdate = false;
         }
         updateCoveredRecipes();
+    }
+
+    /** The recipes together with the options of the loaded run configuration; there is no option editor here. */
+    @Requirements({"atunko:WEB_0001.18"})
+    List<RecipeEntry> toEntries(Collection<RecipeInfo> recipes) {
+        return recipes.stream()
+                .map(r -> new RecipeEntry(r.name(), loadedOptions.get(r.name()), null))
+                .toList();
     }
 
     private Map<String, RecipeInfo> buildRecipeNameLookup() {

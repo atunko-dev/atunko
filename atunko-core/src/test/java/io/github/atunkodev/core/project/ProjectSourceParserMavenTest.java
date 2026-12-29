@@ -36,7 +36,7 @@ class ProjectSourceParserMavenTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0016"})
     void pomIsParsedByMavenParserAndCarriesAResolutionMarker() {
-        ParsedSources parsed = parser.parseWithCapabilities(projectAt(MULTI_MODULE));
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, projectAt(MULTI_MODULE));
 
         SourceFile rootPom = pom(parsed, "pom.xml");
         assertThat(rootPom).isInstanceOf(Xml.Document.class);
@@ -46,7 +46,7 @@ class ProjectSourceParserMavenTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0016"})
     void mavenCapabilityIsReportedForAMavenProject() {
-        ParsedSources parsed = parser.parseWithCapabilities(projectAt(MULTI_MODULE));
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, projectAt(MULTI_MODULE));
 
         assertThat(parsed.capabilities()).contains(SourceCapability.MAVEN, SourceCapability.XML);
         assertThat(parsed.has(SourceCapability.MAVEN)).isTrue();
@@ -56,7 +56,7 @@ class ProjectSourceParserMavenTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0016.1"})
     void allPomsOfAMultiModuleBuildAreParsedInOneCallAndAllResolve() {
-        ParsedSources parsed = parser.parseWithCapabilities(projectAt(MULTI_MODULE));
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, projectAt(MULTI_MODULE));
 
         List<SourceFile> poms = parsed.sources().stream()
                 .filter(s -> s.getSourcePath().getFileName().toString().equals("pom.xml"))
@@ -75,7 +75,7 @@ class ProjectSourceParserMavenTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0016.1"})
     void moduleParentRelationshipsResolveAgainstEachOther() {
-        ParsedSources parsed = parser.parseWithCapabilities(projectAt(MULTI_MODULE));
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, projectAt(MULTI_MODULE));
 
         MavenResolutionResult app = pom(parsed, "app/pom.xml")
                 .getMarkers()
@@ -90,7 +90,7 @@ class ProjectSourceParserMavenTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0016"})
     void aRealMavenRecipeProducesChangesOnTheParsedSources() {
-        ParsedSources parsed = parser.parseWithCapabilities(projectAt(MULTI_MODULE));
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, projectAt(MULTI_MODULE));
 
         // OrderPomElements is a MavenIsoVisitor recipe with no required options and no repository access:
         // it only acts on documents that carry a MavenResolutionResult marker.
@@ -105,7 +105,7 @@ class ProjectSourceParserMavenTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0016"})
     void mavenRecipesAreApplicableOnceTheMavenCapabilityIsPresent() {
-        ParsedSources parsed = parser.parseWithCapabilities(projectAt(MULTI_MODULE));
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, projectAt(MULTI_MODULE));
         RecipeApplicabilityService service = new RecipeApplicabilityService();
         RecipeInfo mavenRecipe = leafRecipe("org.openrewrite.maven.OrderPomElements");
 
@@ -119,7 +119,7 @@ class ProjectSourceParserMavenTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0016.2"})
     void anUnresolvablePomFallsBackToPlainXmlWithoutTheMavenCapability() {
-        ParsedSources parsed = parser.parseWithCapabilities(projectAt(BROKEN));
+        ParsedSources parsed = parser.parseWithCapabilities(BROKEN, projectAt(BROKEN));
 
         assertThat(parsed.capabilities()).contains(SourceCapability.XML);
         assertThat(parsed.capabilities()).doesNotContain(SourceCapability.MAVEN);
@@ -138,7 +138,7 @@ class ProjectSourceParserMavenTest {
         ProjectInfo info = new ProjectInfo(
                 List.of(), List.of(), List.of(MULTI_FILE.resolve("src/main/resources")), List.of(), List.of());
 
-        ParsedSources parsed = parser.parseWithCapabilities(info);
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, info);
 
         assertThat(parsed.capabilities()).contains(SourceCapability.XML);
         assertThat(parsed.capabilities()).doesNotContain(SourceCapability.MAVEN);
@@ -157,7 +157,7 @@ class ProjectSourceParserMavenTest {
                 List.of(),
                 List.of(MULTI_MODULE.resolve("pom.xml"), MULTI_MODULE.resolve("app/pom.xml")));
 
-        ParsedSources parsed = parser.parseWithCapabilities(info);
+        ParsedSources parsed = parser.parseWithCapabilities(MULTI_MODULE, info);
 
         assertThat(parsed.capabilities()).contains(SourceCapability.MAVEN);
         assertThat(parsed.sources())

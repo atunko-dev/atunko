@@ -2,6 +2,7 @@ package io.github.atunkodev.daemon.protocol;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.core.config.RecipeEntry;
 import java.io.BufferedReader;
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -18,15 +19,19 @@ class ProtocolCodecTest {
         return Stream.of(
                 new DaemonMessage.Hello("token-abc", "0.1.0-SNAPSHOT"),
                 new DaemonMessage.Execute(
-                        List.of("org.openrewrite.java.RemoveUnusedImports"),
-                        Map.of("org.openrewrite.java.RemoveUnusedImports", Map.of("option", "value")),
+                        List.of(new RecipeEntry(
+                                "org.openrewrite.java.ChangeType",
+                                Map.of("text", "value", "flag", true, "list", List.of("a", "b")),
+                                null)),
                         true),
                 new DaemonMessage.Status(),
                 new DaemonMessage.Stop(),
                 new DaemonMessage.Ok(),
                 new DaemonMessage.Failure("boom", true),
+                new DaemonMessage.RecipeFailed("no such recipe"),
                 new DaemonMessage.ExecuteResult(
-                        List.of(new DaemonMessage.ChangedFile("src/A.java", "class A {}", "class B {}", "recipe")),
+                        List.of(new DaemonMessage.ChangedFile(
+                                "src/A.java", "class A {}", "class B {}", "src/Old.java", List.of("recipe"))),
                         List.of("a warning"),
                         true),
                 new DaemonMessage.StatusResult("/tmp/project", "0.1.0-SNAPSHOT", 1234L, 42L));
@@ -55,7 +60,8 @@ class ProtocolCodecTest {
     @Test
     void diffContainingNewlinesStaysOnOneLine() throws Exception {
         DaemonMessage.ExecuteResult result = new DaemonMessage.ExecuteResult(
-                List.of(new DaemonMessage.ChangedFile("A.java", "line1\nline2", "line1\nline2\nline3", "r")),
+                List.of(new DaemonMessage.ChangedFile(
+                        "A.java", "line1\nline2", "line1\nline2\nline3", null, List.of("r"))),
                 List.of(),
                 false);
 
