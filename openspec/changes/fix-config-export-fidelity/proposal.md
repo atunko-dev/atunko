@@ -12,6 +12,7 @@ recipe modules that provide the recipes are not declared, and the plugin version
 - Plugin versions come from the version catalog: Gradle plugin `7.39.0`, Maven plugin `6.46.1`, the newest releases
   whose OpenRewrite core is on Maven Central. Renovate is capped there.
 - `atunko config export` gains `--rewrite-yml <path>`.
+- Fixes `atunko config export` printing nothing: the output writer was never flushed.
 - **BREAKING**: export with options now yields two documents; export of an entry with `exclude` fails.
 
 ## Capabilities

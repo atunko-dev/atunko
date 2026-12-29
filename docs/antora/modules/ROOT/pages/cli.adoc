@@ -531,7 +531,22 @@ atunko config export -f atunko/runs/cleanup.yml --gradle
 
 # Full standalone Maven pom instead of a snippet
 atunko config export -f atunko/runs/cleanup.yml --maven --full > pom.xml
+
+# Recipes with options: keep rewrite.yml in its own file
+atunko config export -f atunko/runs/cleanup.yml --gradle --full --rewrite-yml rewrite.yml > build.gradle
 ----
+
+==== What the export contains
+
+* The build plugin, at the newest version whose dependencies are on Maven Central (Gradle plugin 7.39.0, Maven plugin
+  6.46.1). The minimal Gradle snippet omits the plugin declaration.
+* The recipe modules that provide the selected recipes. A recipe that no bundled module provides, such as one of your
+  own, is marked with a comment so you can add its module by hand.
+* If any recipe has options, a `rewrite.yml` defining `io.github.atunkodev.ExportedRecipes`, which the build file
+  activates. Without `--rewrite-yml` it is printed after the build configuration, under a comment naming it; save it
+  as `rewrite.yml` next to the build file.
+
+A run configuration that uses `exclude` cannot be exported, because the build plugins cannot exclude sub-recipes.
 
 ==== Options
 
@@ -550,6 +565,9 @@ atunko config export -f atunko/runs/cleanup.yml --maven --full > pom.xml
 
 | `--full`
 | Emit a full standalone build file instead of a plugin snippet
+
+| `--rewrite-yml <path>`
+| Write `rewrite.yml` to this file instead of stdout; an existing file is not overwritten
 
 | `--help`
 | Show help for the config export command
