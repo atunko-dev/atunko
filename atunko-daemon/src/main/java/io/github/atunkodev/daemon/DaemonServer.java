@@ -1,5 +1,6 @@
 package io.github.atunkodev.daemon;
 
+import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.recipe.RecipeModulesConfig;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -250,11 +252,13 @@ public class DaemonServer implements AutoCloseable {
                 return new DaemonMessage.Failure("the recipe module configuration changed", true);
             }
             ProjectSources.Loaded project = sources.get();
+            ExecutionResult result =
+                    engine().execute(request.recipes(), project.sources()).orThrow();
             List<DaemonMessage.ChangedFile> changed =
-                    engine().execute(request.recipes(), project.sources()).orThrow().changes().stream()
-                            .map(DaemonMessage.ChangedFile::of)
-                            .toList();
-            return new DaemonMessage.ExecuteResult(changed, project.warnings(), project.fromCache());
+                    result.changes().stream().map(DaemonMessage.ChangedFile::of).toList();
+            List<String> warnings = new ArrayList<>(project.warnings());
+            warnings.addAll(result.warnings());
+            return new DaemonMessage.ExecuteResult(changed, warnings, project.fromCache());
         } catch (RecipeExecutionException e) {
             // The recipe itself is at fault, so running it in-process would only fail again.
             return new DaemonMessage.RecipeFailed(e.getMessage());

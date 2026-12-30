@@ -76,4 +76,21 @@ class WorkspaceCommandTest {
 
         assertThat(exitCode).isNotZero();
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void runWorkspacePrintsRecipeWarningsPerProject() throws Exception {
+        CommandLineFixture cli = CommandLineFixture.create();
+
+        int exitCode = cli.execute(
+                "run",
+                "--workspace",
+                fixture("workspace-flat").toString(),
+                "--recipe",
+                "io.github.atunkodev.cli.testrecipes.WarnsInFiles");
+
+        assertThat(exitCode).isZero();
+        assertThat(cli.stderr())
+                .containsPattern("Warning: service-auth: io\\.github\\S+WarnsInFiles: .*repository unreachable");
+    }
 }

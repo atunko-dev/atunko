@@ -2,8 +2,10 @@ package io.github.atunkodev.tui.view;
 
 import static dev.tamboui.toolkit.Toolkit.column;
 import static dev.tamboui.toolkit.Toolkit.list;
+import static dev.tamboui.toolkit.Toolkit.richTextArea;
 import static dev.tamboui.toolkit.Toolkit.text;
 
+import dev.tamboui.layout.Constraint;
 import dev.tamboui.toolkit.element.StyledElement;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.tui.event.MouseEvent;
@@ -19,6 +21,8 @@ import java.util.List;
 
 @Requirements({"atunko:TUI_0001.8", "atunko:TUI_0001.9", "atunko:TUI_0002.4"})
 public final class ExecutionResultsView implements TuiView {
+
+    private static final int MAX_WARNING_ROWS = 10;
 
     @Override
     public String id() {
@@ -44,10 +48,12 @@ public final class ExecutionResultsView implements TuiView {
         if (c.lastWorkspaceResult() != null) {
             WorkspaceExecutionResult ws = c.lastWorkspaceResult();
             long failures = ws.failureCount();
-            return ws.totalChanges() + " change(s)" + (failures > 0 ? ", " + failures + " failure(s)" : "");
+            return ws.totalChanges() + " change(s)" + (failures > 0 ? ", " + failures + " failure(s)" : "")
+                    + warningCount(c);
         }
         return c.executionResult()
-                .map(r -> r.changes().size() + " file(s) " + (c.lastRunWasDryRun() ? "would change" : "changed"))
+                .map(r -> r.changes().size() + " file(s) " + (c.lastRunWasDryRun() ? "would change" : "changed")
+                        + warningCount(c))
                 .orElse("no results");
     }
 
@@ -80,6 +86,21 @@ public final class ExecutionResultsView implements TuiView {
         if (c.executionError().isPresent()) {
             return list(List.of(c.executionError().get())).title("Error").addClass("panel", "error-message");
         }
+        List<String> warnings = warnings(c);
+        if (warnings.isEmpty()) {
+            return renderResults(c);
+        }
+        int rows = Math.min(2 * warnings.size(), MAX_WARNING_ROWS) + 2;
+        return column(
+                renderResults(c).constraint(Constraint.fill()),
+                richTextArea(String.join("\n", warnings))
+                        .title("Warnings")
+                        .addClass("panel", "warning")
+                        .wrapWord()
+                        .constraint(Constraint.length(rows)));
+    }
+
+    private static StyledElement<?> renderResults(TuiController c) {
         if (c.lastWorkspaceResult() != null) {
             List<String> rows = c.lastWorkspaceResult().results().stream()
                     .map(ExecutionResultsView::formatProjectRow)
@@ -95,6 +116,24 @@ public final class ExecutionResultsView implements TuiView {
                         .addClass("panel")
                         .autoScroll())
                 .orElseGet(() -> column(text("No results")));
+    }
+
+    /** The warnings of the run shown; in a workspace run each starts with the name of its project. */
+    @Requirements({"atunko:CORE_0024.9"})
+    private static List<String> warnings(TuiController c) {
+        if (c.lastWorkspaceResult() != null) {
+            return c.lastWorkspaceResult().results().stream()
+                    .filter(r -> r.succeeded() && r.result() != null)
+                    .flatMap(r -> r.result().warnings().stream()
+                            .map(warning -> r.entry().projectDir().getFileName() + ": " + warning))
+                    .toList();
+        }
+        return c.executionResult().stream().flatMap(r -> r.warnings().stream()).toList();
+    }
+
+    private static String warningCount(TuiController c) {
+        int count = warnings(c).size();
+        return count > 0 ? ", " + count + " warning(s)" : "";
     }
 
     private static String formatProjectRow(ProjectExecutionResult r) {

@@ -3,6 +3,7 @@ package io.github.atunkodev.cli;
 import io.github.atunkodev.core.RecipeToolchain;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.ChangeApplier;
+import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
@@ -182,7 +183,9 @@ public class RunCommand implements Runnable {
                 out.flush();
                 return;
             }
-            changes = effectiveEngine().execute(recipe, sources).changes();
+            ExecutionResult result = effectiveEngine().execute(recipe, sources);
+            result.warnings().forEach(this::warn);
+            changes = result.changes();
         }
 
         reportAndApply(out, changes);
@@ -286,6 +289,11 @@ public class RunCommand implements Runnable {
      */
     private void applyWorkspaceChanges(WorkspaceExecutionResult result) {
         for (ProjectExecutionResult pr : result.results()) {
+            if (pr.succeeded()) {
+                pr.result()
+                        .warnings()
+                        .forEach(warning -> warn(pr.entry().projectDir().getFileName() + ": " + warning));
+            }
             if (pr.succeeded() && !pr.result().changes().isEmpty()) {
                 maybeCreateGitCheckpoint(pr.entry().projectDir());
                 changeApplier.apply(pr.entry().projectDir(), pr.result().changes());

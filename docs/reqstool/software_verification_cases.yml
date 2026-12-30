@@ -2475,6 +2475,31 @@ cases:
       AND the binary file has exactly the bytes the recipe produced
     revision: "0.1.0"
 
+  - id: SVC_CORE_0024.8
+    requirement_ids: ["CORE_0024.8"]
+    title: "Errors of a recipe do not end up in files"
+    verification: automated-test
+    description: |
+      GIVEN a recipe that throws on one of several files, one that throws while
+      scanning, and one that attaches warnings
+      WHEN they are executed
+      THEN the first two are reported as failed with the file and the reason and
+      change nothing
+      AND the warnings are not in the changed content, while search results are
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0024.9
+    requirement_ids: ["CORE_0024.9"]
+    title: "Warnings of a recipe are shown"
+    verification: automated-test
+    description: |
+      GIVEN a recipe that attaches the same warning to several files
+      WHEN it is executed
+      THEN the result has the warning once, with the recipe, a file and the reason
+      AND the CLI prints it with and without a daemon and for a workspace
+      AND the TUI and the Web UI show it with the result
+    revision: "0.1.0"
+
   - id: SVC_CORE_0026
     requirement_ids: ["CORE_0026"]
     title: Saved LSTs load without parsing

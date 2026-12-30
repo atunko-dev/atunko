@@ -10,10 +10,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.RecipeRun;
 import org.openrewrite.Result;
 import org.openrewrite.SourceFile;
 import org.openrewrite.internal.InMemoryLargeSourceSet;
@@ -50,27 +52,40 @@ public class RecipeExecutionEngine {
 
     /**
      * Runs the recipes in order, each on the output of the one before it, and returns one net change per file. A
-     * recipe that cannot be run is reported in {@link ExecutionResult#failures()} and skipped.
+     * recipe that cannot be run, or that fails on any file, is reported in {@link ExecutionResult#failures()} and
+     * skipped.
      *
      * @param sources the parsed project; shared with other runs and never modified
      */
-    @Requirements({"atunko:CORE_0024", "atunko:CORE_0024.2", "atunko:CORE_0024.6"})
+    @Requirements({
+        "atunko:CORE_0024",
+        "atunko:CORE_0024.2",
+        "atunko:CORE_0024.6",
+        "atunko:CORE_0024.8",
+        "atunko:CORE_0024.9"
+    })
     public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
         SourceState state = new SourceState(sources);
         List<RecipeFailure> failures = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
         for (RecipeEntry entry : recipes) {
             try {
-                List<Result> results = activator
+                RecipeRun run = activator
                         .activate(entry)
-                        .run(new InMemoryLargeSourceSet(state.sources()), new InMemoryExecutionContext())
-                        .getChangeset()
-                        .getAllResults();
-                state.accept(entry.name(), results);
+                        .run(new InMemoryLargeSourceSet(state.sources()), new InMemoryExecutionContext());
+                Optional<String> error = RecipeProblems.describeErrors(run);
+                if (error.isPresent()) {
+                    failures.add(new RecipeFailure(entry.name(), error.get()));
+                } else {
+                    List<Result> results = run.getChangeset().getAllResults();
+                    state.accept(entry.name(), results);
+                    warnings.addAll(RecipeProblems.describeWarnings(entry.name(), results));
+                }
             } catch (RuntimeException e) {
                 failures.add(new RecipeFailure(entry.name(), describe(e)));
             }
         }
-        return new ExecutionResult(state.netChanges(), failures);
+        return new ExecutionResult(state.netChanges(), failures, warnings);
     }
 
     private static String describe(Throwable e) {

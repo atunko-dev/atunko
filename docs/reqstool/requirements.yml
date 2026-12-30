@@ -2177,6 +2177,30 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CORE_0024.8
+    title: "Core — Recipe Errors Kept Out of Files"
+    significance: shall
+    description: >-
+      A recipe that fails on any file shall be reported as failed, naming the file and
+      the reason, and shall contribute no changes; errors and warnings that a recipe
+      attaches to a file shall never be part of the content of a change
+    references:
+      requirement_ids: ["CORE_0024", "CORE_0024.6"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.9
+    title: "Core — Recipe Warnings Reported"
+    significance: shall
+    description: >-
+      Warnings that a recipe attaches to files shall be part of the result, each once
+      with the recipe, the file and the reason, and the CLI, with or without a daemon,
+      the TUI and the Web UI shall show them
+    references:
+      requirement_ids: ["CORE_0024", "CORE_0024.8"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   # LST on-disk serialization spike (#11)
   - id: CORE_0026
     title: LST Disk Round-Trip

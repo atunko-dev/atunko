@@ -271,4 +271,22 @@ class RunCommandDaemonTest {
                 .contains("com.example.missing");
         assertThat(sourceNow()).doesNotContain("import java.util.List;");
     }
+
+    @Test
+    @Timeout(600)
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void recipeWarningsArePrintedWithAndWithoutADaemon() throws Exception {
+        String original = sourceNow();
+        String recipe = "io.github.atunkodev.cli.testrecipes.WarnsInFiles";
+        String warning = "Warning: " + recipe + ": Sample.java: repository unreachable";
+
+        CommandLineFixture inProcess = CommandLineFixture.create();
+        inProcess.execute("run", "-r", recipe, "--project-dir", projectDir.toString(), "--no-daemon");
+        CommandLineFixture viaDaemon = CommandLineFixture.create();
+        viaDaemon.execute("run", "-r", recipe, "--project-dir", projectDir.toString());
+
+        assertThat(inProcess.stderr()).contains(warning);
+        assertThat(viaDaemon.stderr()).contains(warning).doesNotContain("Daemon unavailable");
+        assertThat(sourceNow()).isEqualTo(original);
+    }
 }
