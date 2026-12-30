@@ -20,7 +20,10 @@ import java.util.List;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
-@Command(name = "tui", description = "Launch interactive TUI for recipe browsing and execution")
+@Command(
+        name = "tui",
+        description = "Launch interactive TUI for recipe browsing and execution",
+        mixinStandardHelpOptions = true)
 public class TuiCommand implements Runnable {
 
     private final RecipeDiscoveryService discoveryService;

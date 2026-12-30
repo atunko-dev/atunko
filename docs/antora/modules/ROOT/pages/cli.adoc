@@ -26,6 +26,9 @@ atunko        # same as above — tui is the default
 |===
 | Option | Description
 
+| `--help`
+| Show help for the tui command
+
 | `--project-dir <path>`
 | Project directory for recipe execution (default: `.`). See <<parsed-files>>.
 Mutually exclusive with `--workspace`.
@@ -302,6 +305,9 @@ atunko webui --port 9090 --project-dir /path/to/project
 |===
 | Option | Description
 
+| `--help`
+| Show help for the webui command
+
 | `--port <port>`
 | Port to listen on (default: `8080`)
 
@@ -336,7 +342,8 @@ atunko list --sort tags --format json
 with the TUI, see <<favorites-and-recent>>)
 
 | `--format <text\|json>`
-| Output format: plain text (default) or JSON
+| Output format: plain text (default) or JSON. With no matching recipes, JSON output is
+an empty array
 
 | `--source <all\|bundled\|user>`
 | Filter by recipe source: bundled recipes, user recipes, or both (default: `all`).
@@ -390,7 +397,8 @@ atunko search "spring" --field name --format json
 with the TUI, see <<favorites-and-recent>>)
 
 | `--format <text\|json>`
-| Output format: plain text (default) or JSON
+| Output format: plain text (default) or JSON. With no matching recipes, JSON output is
+an empty array
 
 | `--source <all\|bundled\|user>`
 | Filter by recipe source: bundled recipes, user recipes, or both (default: `all`).
