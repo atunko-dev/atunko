@@ -2144,7 +2144,7 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
-  - id: CORE_0010.5
+  - id: CORE_0010.6
     title: "Core — Unreadable Projects Are Reported"
     significance: shall
     description: >-

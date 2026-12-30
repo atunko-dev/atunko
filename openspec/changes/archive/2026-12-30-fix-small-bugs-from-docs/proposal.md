@@ -6,7 +6,7 @@ screen hints at keys that do nothing.
 
 ## What Changes
 
-Those four are fixed. Skipped projects are a new requirement (CORE_0010.5).
+Those four are fixed. Skipped projects are a new requirement (CORE_0010.6).
 
 ## Capabilities
 
@@ -16,7 +16,7 @@ None.
 
 ### Modified Capabilities
 
-- `cli-recipe-execution`: CORE_0010.5.
+- `cli-recipe-execution`: CORE_0010.6.
 
 ## Impact
 

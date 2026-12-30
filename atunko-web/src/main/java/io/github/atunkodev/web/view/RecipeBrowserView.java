@@ -749,6 +749,18 @@ public class RecipeBrowserView extends AppLayout {
         nameDialog.open();
     }
 
+    /** The file name without its suffix, unless a {@code .yml} and a {@code .yaml} file share that name. */
+    static String runLabel(Path file, List<Path> files) {
+        String name = file.getFileName().toString();
+        String base = name.replaceFirst("\\.ya?ml$", "");
+        boolean shared = files.stream()
+                        .map(f -> f.getFileName().toString().replaceFirst("\\.ya?ml$", ""))
+                        .filter(base::equals)
+                        .count()
+                > 1;
+        return shared ? name : base;
+    }
+
     @Requirements({"atunko:WEB_0001.12", "atunko:WEB_0002.4"})
     void loadConfig() {
         Path baseDir = workspaceMode && SessionHolder.getWorkspaceRoot() != null
@@ -777,7 +789,7 @@ public class RecipeBrowserView extends AppLayout {
 
         Select<Path> fileSelect = new Select<>();
         fileSelect.setItems(yamlFiles);
-        fileSelect.setItemLabelGenerator(p -> p.getFileName().toString().replaceFirst("\\.ya?ml$", ""));
+        fileSelect.setItemLabelGenerator(p -> runLabel(p, yamlFiles));
         fileSelect.setWidthFull();
         pickerDialog.add(fileSelect);
 
@@ -793,10 +805,7 @@ public class RecipeBrowserView extends AppLayout {
                 RunConfig config = runConfigService.load(selected);
                 applyRunConfig(config);
                 pickerDialog.close();
-                Notification.show(
-                        "Loaded: " + selected.getFileName().toString().replaceFirst("\\.ya?ml$", ""),
-                        3000,
-                        Notification.Position.MIDDLE);
+                Notification.show("Loaded: " + runLabel(selected, yamlFiles), 3000, Notification.Position.MIDDLE);
             } catch (IOException ex) {
                 Notification.show("Load failed: " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
             }

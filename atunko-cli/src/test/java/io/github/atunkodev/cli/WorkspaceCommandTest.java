@@ -70,7 +70,7 @@ class WorkspaceCommandTest {
     }
 
     @Test
-    @SVCs({"atunko:SVC_CORE_0010.5"})
+    @SVCs({"atunko:SVC_CORE_0010.6"})
     void runWorkspaceNamesProjectsItSkips(@TempDir Path root) throws Exception {
         Path broken = Files.createDirectory(root.resolve("broken"));
         Files.writeString(broken.resolve("pom.xml"), "<project>");

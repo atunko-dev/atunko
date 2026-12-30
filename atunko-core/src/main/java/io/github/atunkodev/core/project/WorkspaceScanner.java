@@ -164,7 +164,7 @@ public final class WorkspaceScanner {
         }
     }
 
-    @Requirements({"atunko:CORE_0010.5"})
+    @Requirements({"atunko:CORE_0010.6"})
     private static void addProject(Path dir, List<ProjectEntry> projects, List<String> skipped) {
         try {
             ProjectScanner scanner = ProjectScannerFactory.detect(dir);

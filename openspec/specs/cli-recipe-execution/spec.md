@@ -14,9 +14,9 @@ The system SHALL implement CLI_0003.1.
 #### Scenario: SVC_CLI_0003.1
 The system SHALL pass SVC_CLI_0003.1.
 
-### Requirement: CORE_0010.5
-The system SHALL implement CORE_0010.5.
+### Requirement: CORE_0010.6
+The system SHALL implement CORE_0010.6.
 
-#### Scenario: SVC_CORE_0010.5
-The system SHALL pass SVC_CORE_0010.5.
+#### Scenario: SVC_CORE_0010.6
+The system SHALL pass SVC_CORE_0010.6.
 
