@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 130 130" role="img" aria-labelledby="title desc">
 <title id="title">atunko symbol</title>
-<desc id="desc">A circular arrow, for doing something again, above a dot. Together they form the Yoruba letter o with dot below, the last letter of atunkọ.</desc>
-<path d="M94.71 59.18 A30 30 0 1 1 80.00 29.02" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
-<path d="M85.39 15.68 L94.32 37.28 L71.14 40.36 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
-<circle cx="65" cy="109.5" r="9" fill="#F5A623"/>
+<desc id="desc">The letter A. The left leg and the bar are the old. The right leg is a pen that writes the new.</desc>
+<path d="M70.03 46.50L69.53 46.50L69.53 48L57 79.80L87.76 79.80A2.00 2.00 0 0 1 89.62 81.07L92.82 89.18A2.00 2.00 0 0 1 90.96 91.91L52.23 91.91L43.89 113.10A2.00 2.00 0 0 1 42.02 114.37L26.13 114.37A2.00 2.00 0 0 1 24.27 111.64L62.47 14.67A2.00 2.00 0 0 1 64.33 13.40L70.03 13.40Z" fill="#D9EFEA"/>
+<path d="M106.08 89.52A2.00 2.00 0 0 1 104.95 92.11L91.19 97.53A2.00 2.00 0 0 1 88.59 96.40L69.53 48L69.53 13.40L74.73 13.40A2.00 2.00 0 0 1 76.59 14.67Z" fill="#FFA27A"/>
+<path d="M104.45 95.13A1.60 1.60 0 0 1 106.63 96.69L105.92 113.79A1.60 1.60 0 0 1 103.20 114.86L91.01 102.84A1.60 1.60 0 0 1 91.54 100.21Z" fill="#FFA27A"/>
 </svg>

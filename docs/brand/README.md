@@ -2,15 +2,16 @@
 
 | File | Use |
 |---|---|
-| `atunko-icon.svg` | Symbol on an indigo tile. The default choice, and the one for app icons and light surfaces |
-| `atunko-icon-small.svg` | Heavier drawing of the icon for 32 px and below |
-| `atunko-symbol.svg` | Transparent symbol for dark surfaces |
-| `atunko-symbol-light.svg` | Transparent symbol for light surfaces |
-| `atunko-lockup-dark.svg` | Symbol and wordmark for dark backgrounds |
-| `atunko-lockup-light.svg` | Icon tile and wordmark for light backgrounds |
-| `atunko-social-preview.svg` / `.png` | 1280×640 social preview, uploaded manually in GitHub settings |
-| `atunko-symbol-512.png` | Transparent 512 px symbol, for dark surfaces |
-| `atunko-icon-512.png` | Opaque 512 px icon, for the GitHub org avatar and other places that need a PNG |
+| `atunko-icon` | Symbol on a coloured tile. The default choice, and the one for app icons and avatars |
+| `atunko-icon-small` | The same icon drawn for 32 px and below |
+| `atunko-symbol`, `-light` | Symbol alone, for dark and for light surfaces |
+| `atunko-lockup-dark`, `-light` | Symbol and name side by side, for dark and for light surfaces |
+| `atunko-stacked-dark`, `-light` | Symbol above the name, for dark and for light surfaces |
+| `atunko-symbol-white`, `-black`, `atunko-lockup-white`, `-black` | One colour |
+| `atunko-social-preview` | 1280×640 social preview, uploaded manually in GitHub settings |
+
+Every file is an SVG with a PNG next to it, except the small icon, which is an SVG here and an ICO file on the site. The
+PNG files are transparent, apart from the icon and the social preview.
 
 The SVG files are the masters. After changing one, run `npm ci && npm run brand` in `docs/site` to render the PNG and
 ICO files again, including the site's copies in `docs/site/supplemental-ui/img/`.

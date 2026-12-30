@@ -8,7 +8,7 @@ const { chromium } = createRequire(new URL("package.json", site))("@playwright/t
 
 const here = new URL("./", import.meta.url);
 const img = new URL("supplemental-ui/img/", site);
-const INDIGO = "#1B2347";
+const TILE = "#0C4147";
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -44,13 +44,20 @@ function ico(images) {
   return Buffer.concat([header, ...images.map(({ data }) => data)]);
 }
 
-writeFileSync(new URL("atunko-symbol-512.png", here), await png("atunko-symbol.svg", 512));
-writeFileSync(new URL("atunko-icon-512.png", here), await png("atunko-icon.svg", 512, 512, INDIGO));
-writeFileSync(new URL("atunko-social-preview.png", here), await png("atunko-social-preview.svg", 1280, 640, INDIGO));
+/** The transparent files, at twice the size that the SVG names. */
+for (const name of ["symbol", "symbol-light", "symbol-white", "symbol-black"]) {
+  writeFileSync(new URL(`atunko-${name}.png`, here), await png(`atunko-${name}.svg`, 1024));
+}
+for (const name of ["lockup-dark", "lockup-light", "lockup-white", "lockup-black", "stacked-dark", "stacked-light"]) {
+  const [, width, height] = readFileSync(new URL(`atunko-${name}.svg`, here), "utf8").match(/width="(\d+)" height="(\d+)"/);
+  writeFileSync(new URL(`atunko-${name}.png`, here), await png(`atunko-${name}.svg`, 2 * width, 2 * height));
+}
+writeFileSync(new URL("atunko-icon.png", here), await png("atunko-icon.svg", 1024, 1024, TILE));
+writeFileSync(new URL("atunko-social-preview.png", here), await png("atunko-social-preview.svg", 1280, 640, TILE));
 
 writeFileSync(new URL("logo.png", img), await png("atunko-icon.svg", 256));
 writeFileSync(new URL("favicon.png", img), await png("atunko-icon.svg", 64));
-writeFileSync(new URL("apple-touch-icon.png", img), await png("atunko-icon.svg", 180, 180, INDIGO));
+writeFileSync(new URL("apple-touch-icon.png", img), await png("atunko-icon.svg", 180, 180, TILE));
 writeFileSync(new URL("social-preview.png", img), readFileSync(new URL("atunko-social-preview.png", here)));
 writeFileSync(new URL("favicon.svg", img), readFileSync(new URL("atunko-icon-small.svg", here)));
 writeFileSync(

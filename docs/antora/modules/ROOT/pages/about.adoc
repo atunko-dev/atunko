@@ -5,7 +5,7 @@
 
 *atunkọ* is Yoruba for the act of rewriting or rebuilding, from _atun_ (again) and _kọ_ (to write, to build).
 
-The icon is the last letter, _ọ_, drawn as an arrow that goes around again. The colour is a nod to _adire_, indigo-dyed Yoruba cloth. You find the logo files in https://github.com/atunko-dev/atunko/tree/main/docs/brand[`docs/brand`].
+The icon is an A that is being rewritten. The left leg is the old, and the right leg is a pen that writes the new. You find the logo files in https://github.com/atunko-dev/atunko/tree/main/docs/brand[`docs/brand`].
 
 == Licence
 

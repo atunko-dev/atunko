@@ -1,17 +1,17 @@
 :root {
-  --brand-indigo: #1b2347;
-  --brand-amber: #f5a623;
-  --accent: #3346b3;
-  --accent-strong: #27368f;
+  --brand-main: #0c4147;
+  --brand-highlight: #FFA27A;
+  --accent: #0e6b75;
+  --accent-strong: #0c5861;
   --bg: #fff;
-  --bg-subtle: #f6f7fc;
-  --bg-code: #f2f4fb;
-  --fg: #1c2030;
-  --fg-muted: #585f78;
-  --border: #dcdfec;
-  --link: #2f44b0;
-  --link-hover: #1b2347;
-  --header-bg: #1b2347;
+  --bg-subtle: #f5fafa;
+  --bg-code: #eff7f8;
+  --fg: #1b2628;
+  --fg-muted: #556b6d;
+  --border: #d8e7e9;
+  --link: #0e6b75;
+  --link-hover: #0a5057;
+  --header-bg: #0C4147;
   --header-fg: #f3f4fb;
   --card-shadow: 0 1px 2px rgba(27, 35, 71, 0.08);
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -22,17 +22,17 @@
 }
 
 [data-theme="dark"] {
-  --accent: #93a5ff;
-  --accent-strong: #b4c0ff;
-  --bg: #0e1122;
-  --bg-subtle: #141830;
-  --bg-code: #191e3a;
-  --fg: #e4e7f5;
-  --fg-muted: #a0a7c4;
-  --border: #2a3056;
-  --link: #a3b2ff;
-  --link-hover: #cbd3ff;
-  --header-bg: #0a0d1c;
+  --accent: #ec9d7a;
+  --accent-strong: #f3c3ad;
+  --bg: #101b1c;
+  --bg-subtle: #162527;
+  --bg-code: #1b2d2f;
+  --fg: #e6eff0;
+  --fg-muted: #a7bcbe;
+  --border: #304c50;
+  --link: #ec9d7a;
+  --link-hover: #f6d0bf;
+  --header-bg: #0b1314;
   --card-shadow: none;
   color-scheme: dark;
 }
@@ -205,7 +205,7 @@ a:hover {
 }
 
 .doc .admonitionblock.tip > table {
-  border-left-color: var(--brand-amber);
+  border-left-color: var(--brand-highlight);
 }
 
 .doc .sidebarblock {
@@ -333,7 +333,7 @@ a:hover {
 .navbar a.navbar-item:hover,
 .navbar .navbar-link:hover,
 .navbar button.navbar-item:hover {
-  color: var(--brand-amber);
+  color: var(--brand-highlight);
   background: transparent;
 }
 
@@ -363,7 +363,7 @@ a:hover {
 }
 
 .navbar #search-input:focus {
-  outline: 2px solid var(--brand-amber);
+  outline: 2px solid var(--brand-highlight);
   background: rgba(255, 255, 255, 0.16);
 }
 
@@ -414,7 +414,7 @@ a:hover {
 }
 
 .footer a {
-  color: var(--brand-amber);
+  color: var(--brand-highlight);
 }
 
 @media screen and (max-width: 1023.5px) {
@@ -738,7 +738,7 @@ kbd {
 
 /* Command outline at the top of each command page */
 .doc .synopsis pre {
-  border-left-color: var(--brand-amber);
+  border-left-color: var(--brand-highlight);
 }
 
 @media (prefers-reduced-motion: no-preference) {

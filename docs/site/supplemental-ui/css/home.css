@@ -66,7 +66,7 @@
 }
 
 [data-theme="dark"] .home a.button.primary {
-  color: #0e1122;
+  color: var(--bg);
 }
 
 .home a.button.primary:hover {
@@ -75,7 +75,7 @@
 }
 
 [data-theme="dark"] .home a.button.primary:hover {
-  color: #0e1122;
+  color: var(--bg);
 }
 
 .home .strip {
@@ -277,7 +277,7 @@
 [data-theme="dark"] .home .hljs-title.function_,
 [data-theme="dark"] .home .hljs-attr,
 [data-theme="dark"] .home .hljs-meta {
-  color: #b4c0ff;
+  color: var(--accent-strong);
 }
 
 [data-theme="dark"] .home .hljs-string,

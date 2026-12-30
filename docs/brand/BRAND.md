@@ -2,19 +2,20 @@
 
 ## Design decisions
 
-- Name: `atunko`, always lowercase. The full Yoruba word is written *atunkọ*.
-- Symbol: a circular arrow above a dot. The arrow is *atun*, again. With the dot it becomes the letter *ọ*, the last letter of *atunkọ*.
-- Arrow: one uniform stroke, rounded start, solid head pointing clockwise. One gap, at the upper right.
-- Dot: centred under the arrow, always clearly separated from it.
-- Indigo: `#1B2347`, a nod to *adire*, the indigo-dyed cloth of the Yoruba.
-- Amber: `#F5A623`, only for the dot. No gradients or tints.
+- Name: `atunko`, always lowercase. The full Yoruba word is written *atunkọ*: *atun*, again, and *kọ*, to write or build.
+- Symbol: a capital A that is being rewritten. The left leg and the bar are the old. The right leg is a pen, writing the new.
+- Pen: always the right leg, tip down, clearly separated from the rest of the A. The gap above the tip is part of the drawing.
+- Teal: `#0C4147`, the tile.
+- Left leg and bar: `#D9EFEA` on the tile, `#0C4147` on white.
+- Pen: `#FFA27A` on the tile, `#E0662F` on white. No gradients.
+- One colour: the white and black versions are for print, engraving and other places that allow only one colour.
 - Wordmark: Lato Medium (weight 500), lowercase `atunko`, using the natural Lato glyphs. The same wordmark font as [reqstool](https://github.com/reqstool/reqstool-docs/tree/main/brand).
 
 ## Do not
 
-- Leave out the dot, or move it. Without it the symbol is any reload icon.
-- Add a frame, a tagline, extra arrows or effects.
-- Turn the arrow anticlockwise. That reads as undo.
+- Give the two legs other colours than the ones above. The difference between them is the point.
+- Turn or mirror the symbol, or use the pen alone.
+- Add a frame, a tagline or effects.
 - Use the OpenRewrite or Moderne logos together with it. atunko is not affiliated with either.
 
 ## Files
