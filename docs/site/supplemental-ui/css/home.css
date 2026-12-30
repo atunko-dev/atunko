@@ -489,3 +489,26 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.home .videoblock.demo {
+  display: flex;
+  flex-direction: column-reverse;
+  margin-top: 3rem;
+}
+
+.home .videoblock.demo video {
+  display: block;
+  width: 100%;
+  max-width: 64rem;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px -16px rgba(10, 13, 28, 0.55);
+}
+
+.home .videoblock.demo .title {
+  margin-top: 1rem;
+  color: var(--fg-muted);
+  font-size: 0.95rem;
+  font-style: normal;
+}

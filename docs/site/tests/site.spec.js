@@ -47,6 +47,15 @@ test("brand images exist", async ({ request }) => {
   }
 });
 
+test("the demo on the landing page exists", async ({ page, request }) => {
+  await page.goto("/atunko/0.1/index.html");
+  const demo = page.locator("video");
+  for (const name of ["src", "poster"]) {
+    const url = new URL(await demo.getAttribute(name), page.url());
+    expect((await request.get(url.href)).status(), url.pathname).toBe(200);
+  }
+});
+
 for (const file of pages) {
   test.describe(file, () => {
     test("links, anchors and images work", async ({ page, request, baseURL }) => {

@@ -7,8 +7,9 @@ atunko is a terminal UI, a web UI and a command line for https://docs.openrewrit
 [.buttons]
 xref:quick-start.adoc[Get started,role="button primary"] xref:cli/index.adoc[All commands,role="button"]
 
-[.shot]
-image::tui-browser.png[The atunko terminal UI with a search for import and two selected recipes,role=shot]
+.Remove unused imports from a project: search, preview, run. 27 seconds, no sound.
+[.demo]
+video::demo.mp4[poster=demo-poster.png,width=1386,height=818]
 
 [.strip]
 * Maven and Gradle
