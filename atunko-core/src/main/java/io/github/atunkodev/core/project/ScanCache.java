@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
@@ -37,6 +38,10 @@ public final class ScanCache {
 
     /** Raise when the stored format changes in a way the jar stamps would not show. */
     private static final String FORMAT = "1";
+
+    /** Where source directories are looked for by convention, relative to a module. */
+    private static final List<String> SOURCE_PARENTS =
+            List.of("src", "target/generated-sources", "target/generated-test-sources");
 
     private static final Logger LOG = Logger.getLogger(ScanCache.class.getName());
 
@@ -80,12 +85,29 @@ public final class ScanCache {
         if (saved != null) {
             return saved;
         }
+        FileTime started = now();
         ProjectInfo scanned = scanner.scan(projectDir);
         // A scan with a warning is missing something that the next attempt may get.
         if (scanned.warning() == null) {
-            save(file, before, scanned);
+            save(file, before, started, scanned);
         }
         return scanned;
+    }
+
+    /** The time as the file system tells it, or {@code null} when it cannot be asked. */
+    private FileTime now() {
+        try {
+            LstStore.createPrivate(dir);
+            Path probe = Files.createTempFile(dir, "tmp", ".time");
+            try {
+                return Files.getLastModifiedTime(probe);
+            } finally {
+                Files.delete(probe);
+            }
+        } catch (IOException e) {
+            LOG.log(Level.FINE, "Cannot write to " + dir, e);
+            return null;
+        }
     }
 
     private ProjectInfo load(Path file, String before) {
@@ -108,9 +130,12 @@ public final class ScanCache {
         }
     }
 
-    private void save(Path file, String before, ProjectInfo project) {
+    private void save(Path file, String before, FileTime started, ProjectInfo project) {
         try {
-            LstStore.createPrivate(dir);
+            // A source directory that appeared during the scan may be missing from its result.
+            if (started == null || directoriesChangedSince(started, project)) {
+                return;
+            }
             Path temporary = Files.createTempFile(dir, "tmp", ".scan");
             try {
                 codec.writeValue(new Entry(clock.millis(), before, resultStamp(project), project), temporary);
@@ -160,9 +185,13 @@ public final class ScanCache {
             add(digest, entry.toString(), Boolean.toString(Files.exists(entry)));
             add(digest, InputFingerprint.builder().fileOrTree(entry, false).build());
         }
+        // Build files can lie outside the project, like the script of a subproject next to it.
+        InputFingerprint.Builder buildFiles = InputFingerprint.builder();
+        project.buildFiles().forEach(f -> buildFiles.file(f, true));
+        add(digest, buildFiles.build());
         for (ProjectModule module : project.modules()) {
             // A source set or generated sources that appear later change what a scan would list.
-            for (String parent : List.of("src", "target/generated-sources", "target/generated-test-sources")) {
+            for (String parent : SOURCE_PARENTS) {
                 for (Path child : directories(module.dir().resolve(parent))) {
                     add(digest, child.toString());
                     add(digest, Boolean.toString(Files.isDirectory(child.resolve("java"))));
@@ -172,6 +201,26 @@ public final class ScanCache {
         }
         project.allSourceAndResourceDirs().forEach(d -> add(digest, d + " " + Files.isDirectory(d)));
         return hex(digest.digest());
+    }
+
+    /** Whether a directory was created in the places where a scan looks for source directories. */
+    private static boolean directoriesChangedSince(FileTime time, ProjectInfo project) throws IOException {
+        for (ProjectModule module : project.modules()) {
+            for (String parent : SOURCE_PARENTS) {
+                Path dir = module.dir().resolve(parent);
+                if (!Files.isDirectory(dir)) {
+                    continue;
+                }
+                List<Path> watched = new ArrayList<>(directories(dir));
+                watched.add(dir);
+                for (Path directory : watched) {
+                    if (Files.getLastModifiedTime(directory).compareTo(time) > 0) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isBuildInput(Path relative) {

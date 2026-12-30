@@ -829,7 +829,8 @@ warning is not saved.
 
 atunko cannot see a newer version behind a `SNAPSHOT` or a version range, an environment variable
 or command line property your build reads, or other files a build script reads. Scan again with
-`-Datunko.scan.cache.disabled=true` or by deleting the directory.
+`-Datunko.scan.cache.disabled=true`, or delete the directory and run `atunko daemon stop`: a
+running daemon still holds the old scan.
 
 [#daemon-caching]
 === Daemon (CLI)

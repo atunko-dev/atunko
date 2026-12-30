@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +32,8 @@ class ScanCacheTest {
     private Path root;
     private Path jar;
     private String warning;
+    private Path buildFile;
+    private Change duringScan = () -> {};
 
     @BeforeEach
     void project() throws IOException {
@@ -37,17 +41,23 @@ class ScanCacheTest {
         Files.writeString(root.resolve("build.gradle"), "plugins { id 'java' }");
         Files.createDirectories(root.resolve("src/main/java"));
         jar = Files.writeString(temp.resolve("library.jar"), "jar");
+        buildFile = root.resolve("build.gradle");
     }
 
     private ProjectInfo scanner(Path dir) {
         scans.incrementAndGet();
+        try {
+            duringScan.apply();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
         List<Marker> markers = List.of(new BuildTool(Tree.randomId(), BuildTool.Type.Gradle, "9.9.4"));
         SourceSet main = new SourceSet(
                 SourceSet.MAIN, List.of(root.resolve("src/main/java")), List.of(), List.of(), List.of(jar));
         return new ProjectInfo(
                 List.of(new ProjectModule(root, List.of(main), markers)),
-                List.of(root.resolve("build.gradle")),
-                Map.of(root.resolve("build.gradle"), markers),
+                List.of(buildFile),
+                Map.of(buildFile, markers),
                 markers,
                 ScanInputs.of(List.of(root.resolve("build.gradle"))),
                 false,
@@ -119,6 +129,35 @@ class ScanCacheTest {
         }
         assertThat(scan(Duration.ZERO).modules()).hasSize(1);
         assertThat(scans).hasValue(4);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0029.1"})
+    void givenChangedBuildFileOutsideTheProjectItIsScannedAgain() throws IOException {
+        Path outside = Files.writeString(temp.resolve("build.gradle"), "plugins {}");
+        buildFile = outside;
+        scan(Duration.ZERO);
+
+        Files.writeString(outside, "plugins { id 'java' }");
+        scan(Duration.ZERO);
+
+        assertThat(scans).hasValue(2);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0029.2"})
+    void givenSourceDirectoryCreatedWhileScanningTheScanIsNotSaved() {
+        duringScan = () -> {
+            // Later than the file system's clock can have been when the scan started.
+            Path added = Files.createDirectories(root.resolve("src/added/java"));
+            Files.setLastModifiedTime(
+                    added.getParent(), FileTime.from(Instant.now().plusSeconds(60)));
+        };
+        scan(Duration.ZERO);
+        duringScan = () -> {};
+        scan(Duration.ZERO);
+
+        assertThat(scans).hasValue(2);
     }
 
     private interface Change {
