@@ -93,6 +93,7 @@ public final class ScanCache {
             return null;
         }
         try {
+            LstStore.requirePrivate(dir);
             Entry entry = codec.readValue(file, Entry.class);
             long age = clock.millis() - entry.scannedAt();
             boolean holds = age >= 0
