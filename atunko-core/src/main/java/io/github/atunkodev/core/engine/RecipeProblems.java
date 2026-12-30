@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.RecipeRun;
 import org.openrewrite.Result;
@@ -97,7 +99,10 @@ final class RecipeProblems {
     /** The markers of a type that the recipe added; those that were there before are not its doing. */
     private static <M extends Markup> List<M> added(Result result, Class<M> type) {
         List<M> markers = markersIn(result.getAfter(), type);
-        markers.removeAll(markersIn(result.getBefore(), type));
+        // By id: two markers that say the same are equal, so removeAll would also drop a new one on another element.
+        Set<UUID> existing =
+                markersIn(result.getBefore(), type).stream().map(Markup::getId).collect(Collectors.toSet());
+        markers.removeIf(marker -> existing.contains(marker.getId()));
         return markers;
     }
 

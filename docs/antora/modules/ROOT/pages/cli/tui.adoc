@@ -1,0 +1,82 @@
+= atunko tui
+:description: Reference for the tui command, which opens the terminal UI.
+:navtitle: tui
+
+Opens the xref:tui/index.adoc[terminal UI]. This is what `atunko` does without a command, but options need the command name: `atunko tui --theme light`.
+
+[.synopsis]
+[source,text]
+----
+atunko tui [--project-dir <path> | --workspace <path>]
+           [--theme <name>] [--css-file <path>] [--log-file <path>]
+           [--recipe-jar <path>]... [--recipes-file <path>]...
+----
+
+== Examples
+
+[source,bash]
+----
+# The project in the current directory
+atunko
+
+# Another project, with the light theme
+atunko tui --project-dir ~/projects/shop --theme light
+
+# Every project below a directory
+atunko tui --workspace ~/projects
+
+# Together with your team's recipes
+atunko tui --recipes-file team-recipes.yml
+----
+
+== Options
+
+=== What to work on
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `--project-dir <path>`
+| The project to run recipes on. Default: the current directory. It must have a Maven or Gradle build.
+
+| `--workspace <path>`
+| Work on every project below this directory. Use it instead of `--project-dir`. See xref:guides/workspaces.adoc[].
+|===
+
+=== Recipes
+
+[cols="1,3"]
+|===
+| Option | Description
+
+include::partial$options-recipe-sources.adoc[]
+|===
+
+=== Appearance
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `--theme <name>`
+| `dark` (default) or `light`.
+
+| `--css-file <path>`
+| Your own theme file. Used instead of `--theme`. See xref:tui/themes.adoc[].
+|===
+
+=== Troubleshooting
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `--log-file <path>`
+| Write debug output to this file.
+|===
+
+== See also
+
+* xref:tui/index.adoc[Terminal UI], a walk through the screens
+* xref:tui/key-bindings.adoc[]

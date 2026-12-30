@@ -8,10 +8,12 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import io.github.atunkodev.core.AppServices;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ProjectEntry;
 import io.github.atunkodev.core.project.ProjectInfo;
@@ -195,5 +197,20 @@ class WorkspaceResultsDialogTest {
 
         assertThat(_get(DiffDialog.class, spec -> {}).getElement().getTextRecursively())
                 .contains("1 warning(s)", warning, "No changes produced.");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void aFailedProjectKeepsItsMessageAndListsItsWarnings() {
+        String warning = "org.test.Alpha: pom.xml: repository unreachable";
+        ProjectExecutionResult result = new ProjectExecutionResult(
+                entry("alpha"), null, new RecipeExecutionException("boom", List.of(warning)));
+
+        HorizontalLayout cell = (HorizontalLayout) WorkspaceResultsDialog.buildDetailsCell(result, false);
+        assertThat(((Span) cell.getComponentAt(0)).getText()).isEqualTo("boom");
+        ((Button) cell.getComponentAt(1)).click();
+
+        assertThat(_get(DiffDialog.class, spec -> {}).getElement().getTextRecursively())
+                .contains(warning);
     }
 }

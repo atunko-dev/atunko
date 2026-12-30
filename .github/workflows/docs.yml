@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths: &paths
       - "docs/antora/**"
+      - "docs/brand/**"
       - "docs/site/**"
       - ".github/workflows/docs.yml"
   pull_request:
@@ -38,6 +39,12 @@ jobs:
         run: |
           npm ci
           npm run build
+
+      - name: Test site
+        working-directory: docs/site
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:site
 
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

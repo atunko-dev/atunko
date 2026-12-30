@@ -1,0 +1,45 @@
+= Recipes in atunko
+:description: Where recipes come from, how they are named and what composite recipes are.
+
+A recipe is one automated change to source code. OpenRewrite defines them, and atunko lets you find and run them.
+
+== Where recipes come from
+
+[cols="1,1,3"]
+|===
+| Source | Number | How to get them
+
+| Bundled
+| About 480
+| Included in atunko. Building blocks for Java, Maven, Gradle, XML, YAML, JSON, properties and TOML files, plus dependency, Jackson and OpenAPI recipes.
+
+| Recipe modules
+| About 2,800 more
+| Spring, Java upgrades, testing, static analysis, logging and more. List them in a file and atunko downloads them. See xref:recipes/modules.adoc[].
+
+| Your own
+| Any
+| A YAML file or a jar. See xref:recipes/your-own.adoc[].
+|===
+
+atunko counts modules and your own recipes as _user_ recipes. `--source user` on the command line and `u` in the terminal UI show only those.
+
+If one of your recipes has the same name as a bundled recipe, the bundled one stays in the list.
+
+== Names
+
+A recipe has a full name, such as `org.openrewrite.java.RemoveUnusedImports`, and a display name, such as _Remove unused imports_. The terminal and web UI show the display name. The command line and all files use the full name.
+
+== Composite recipes
+
+A _composite_ recipe is a list of other recipes, and those can be composite too. Most upgrades are composite: they change dependencies, imports, code and settings in many small steps.
+
+In the terminal and web UI you can open a composite recipe to see its parts, and run only some of them. See xref:tui/index.adoc#run[Run].
+
+== Recipes that don't fit the project
+
+Recipes for Maven can't do anything in a Gradle project, and the other way round. The terminal and web UI mark them, for example `⊘ needs Gradle`. A composite recipe is marked only if none of its parts can do anything.
+
+== Learn more about a recipe
+
+Press `Enter` on the recipe in the terminal UI, or look it up in the https://docs.openrewrite.org/recipes[OpenRewrite recipe catalog], which has examples for many of them.
