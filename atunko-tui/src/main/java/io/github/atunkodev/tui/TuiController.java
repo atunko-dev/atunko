@@ -1218,12 +1218,8 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.19", "atunko:TUI_0002.5"})
     public List<Path> listRunConfigs() {
-        Path dir = runsDir();
-        if (!Files.isDirectory(dir)) {
-            return List.of();
-        }
-        try (var stream = Files.list(dir)) {
-            return stream.filter(p -> p.toString().endsWith(".yml")).sorted().toList();
+        try {
+            return new RunConfigService().list(runsDir());
         } catch (IOException e) {
             return List.of();
         }
