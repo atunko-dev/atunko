@@ -1,0 +1,90 @@
+= Command line
+:description: All atunko commands, and what they have in common.
+:page-aliases: ROOT:cli.adoc
+
+include::partial$alias-note.adoc[]
+
+[.synopsis]
+[source,text]
+----
+atunko [--help] [COMMAND]
+----
+
+Without a command, atunko opens the xref:tui/index.adoc[terminal UI] for the current directory.
+
+== Commands
+
+[cols="1,3"]
+|===
+| Command | What it does
+
+| xref:cli/tui.adoc[`tui`] | Opens the terminal UI. This is the default
+| xref:cli/webui.adoc[`webui`] | Starts the web UI
+| xref:cli/list.adoc[`list`] | Lists recipes, or the projects in a workspace
+| xref:cli/search.adoc[`search`] | Finds recipes by keyword
+| xref:cli/run.adoc[`run`] | Runs a recipe and writes the changes
+| xref:cli/config-export.adoc[`config export`] | Turns a saved run into Maven or Gradle configuration
+| xref:cli/daemon.adoc[`daemon`] | Shows and stops the background processes that make repeated runs fast
+|===
+
+== Common tasks
+
+[cols="2,3"]
+|===
+| I want to | Command
+
+| Find a recipe | `atunko search "unused imports"`
+| Run a recipe here | `atunko run -r <recipe> --project-dir .`
+| Run a recipe on many projects | `atunko run -r <recipe> --workspace ~/projects`
+| Be able to undo a run with uncommitted work | `atunko run -r <recipe> --project-dir . --git-checkpoint`
+| See my own recipes | `atunko list --source user`
+| See which projects a workspace run finds | `atunko list --workspace ~/projects`
+| Turn a saved run into Gradle configuration | `atunko config export -f atunko/runs/cleanup.yml --gradle`
+| Stop all background processes | `atunko daemon stop --all`
+|===
+
+== What all commands have in common
+
+=== Help
+
+Every command has `--help` (or `-h`), which shows its options:
+
+[source,bash]
+----
+atunko --help
+atunko run --help
+----
+
+=== Option values
+
+* Upper and lower case mean the same for fixed values: `--format json` and `--format JSON`.
+* Options marked _repeatable_ can be given more than once: `--recipe-jar a.jar --recipe-jar b.jar`.
+
+=== Output
+
+Results go to standard output. Warnings, hints and errors go to standard error, so you can pipe the result without them:
+
+[source,bash]
+----
+atunko list --format json 2>/dev/null | jq -r '.[].name'
+----
+
+The messages of `run --git-checkpoint` go to standard output, also when no checkpoint could be made. The run then continues without one.
+
+[#exit-codes]
+=== Exit codes
+
+[cols="1,4"]
+|===
+| Code | Meaning
+
+| `0` | Success. Also when a recipe had nothing to change, or a search found nothing
+| `1` | The command failed. For `run --workspace`: at least one project failed. A project that is left out because its build can't be read doesn't count
+| `2` | The command was not understood: an unknown command or option, or a required one is missing
+|===
+
+See xref:guides/scripting.adoc[] for examples.
+
+=== Settings outside the command line
+
+Some behaviour is controlled by files and Java system properties rather than options. See xref:reference/files.adoc[] and xref:reference/system-properties.adoc[].
