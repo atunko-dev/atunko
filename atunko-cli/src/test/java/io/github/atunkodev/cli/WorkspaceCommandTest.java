@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.atunkodev.testing.CommandLineFixture;
 import io.github.reqstool.annotations.SVCs;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 @SVCs({"atunko:SVC_CLI_0005"})
 class WorkspaceCommandTest {
@@ -65,6 +67,28 @@ class WorkspaceCommandTest {
         assertThat(out).contains("Status");
         assertThat(out).containsAnyOf("service-auth", "service-payments", "service-ui");
         assertThat(out).containsPattern("Total:.*project\\(s\\)");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0010.6"})
+    void runWorkspaceNamesProjectsItSkips(@TempDir Path root) throws Exception {
+        Path broken = Files.createDirectory(root.resolve("broken"));
+        Files.writeString(broken.resolve("pom.xml"), "<project>");
+        CommandLineFixture cli = CommandLineFixture.create();
+
+        cli.execute("run", "--workspace", root.toString(), "--recipe", "org.openrewrite.java.RemoveUnusedImports");
+
+        assertThat(cli.stderr()).contains("Project skipped", "broken");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CLI_0005"})
+    void everyCommandAnswersHelp() {
+        for (String command : new String[] {"tui", "webui", "run", "list", "search"}) {
+            CommandLineFixture cli = CommandLineFixture.create();
+
+            assertThat(cli.execute(command, "--help")).as(command).isZero();
+        }
     }
 
     @Test
