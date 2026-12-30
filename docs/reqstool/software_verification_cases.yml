@@ -2529,3 +2529,24 @@ cases:
       WHEN the measurement is run
       THEN it reports file count, parse time, write time, load time and bytes on disk
     revision: "0.1.0"
+
+  - id: SVC_WEB_0001.36
+    requirement_ids: ["WEB_0001.19"]
+    title: Loaded run configuration keeps its order
+    verification: automated-test
+    description: |
+      GIVEN a run configuration whose recipes are not in alphabetical order
+      WHEN it is loaded and another recipe is selected
+      THEN the configuration's recipes come first in its order, followed by the other one
+    revision: "0.1.0"
+
+  - id: SVC_WEB_0001.37
+    requirement_ids: ["WEB_0001.20"]
+    title: A failed recipe writes nothing
+    verification: automated-test
+    description: |
+      GIVEN a run in which one recipe changes a file and another fails
+      WHEN the user executes it
+      THEN no change is applied
+    revision: "0.1.0"
+

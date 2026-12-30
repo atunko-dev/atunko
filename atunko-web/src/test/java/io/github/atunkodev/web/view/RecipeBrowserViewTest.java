@@ -29,6 +29,7 @@ import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.engine.RecipeFailure;
 import io.github.atunkodev.core.project.ParsedSources;
 import io.github.atunkodev.core.project.ProjectEntry;
 import io.github.atunkodev.core.project.ProjectInfo;
@@ -41,6 +42,7 @@ import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -499,6 +501,60 @@ class RecipeBrowserViewTest {
         view.runRecipes(true);
 
         assertThat(appliedChanges[0]).isNull();
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.36"})
+    void loadedRunConfigKeepsItsRecipeOrder() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA, GAMMA));
+        view.applyRunConfig(new RunConfig(List.of(new RecipeEntry(GAMMA.name()), new RecipeEntry(ALPHA.name()))));
+        view.getCascadeHandler().selectItem(BETA);
+
+        assertThat(view.orderedSelection()).containsExactly(GAMMA, ALPHA, BETA);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.37"})
+    void aFailedRecipeWritesNothing() throws InterruptedException {
+        List<List<FileChange>> applied = new ArrayList<>();
+        ChangeApplier trackingApplier = new ChangeApplier() {
+            @Override
+            public void apply(Path projectDir, List<FileChange> changes) {
+                applied.add(changes);
+            }
+        };
+        RecipeExecutionEngine failingEngine = new RecipeExecutionEngine(null) {
+            @Override
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<org.openrewrite.SourceFile> sources) {
+                return new ExecutionResult(
+                        List.of(new FileChange(Path.of("A.java"), "a", "b")),
+                        List.of(new RecipeFailure(BETA.name(), "boom")),
+                        List.of());
+            }
+        };
+        ProjectSourceParser noOpParser = new ProjectSourceParser() {
+            @Override
+            public ParsedSources parseWithCapabilities(
+                    Path projectDir, io.github.atunkodev.core.project.ProjectInfo info) {
+                return ParsedSources.empty();
+            }
+        };
+        AppServices.init(failingEngine, noOpParser, trackingApplier);
+        SessionHolder.init(Path.of("."), new ProjectInfo(List.of(), List.of(Path.of("."))));
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA));
+        view.selectAllVisible();
+        clearNotifications();
+
+        _click(_get(Button.class, spec -> spec.withText("Execute")));
+        _click(_get(Button.class, spec -> spec.withText("Confirm")));
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        do {
+            Thread.sleep(20);
+            MockVaadin.runUIQueue();
+        } while (!view.getExecuteButton().isEnabled() && System.nanoTime() < deadline);
+
+        assertThat(applied).isEmpty();
+        assertThat(view.getExecuteButton().isEnabled()).isTrue();
     }
 
     // ==========================================================================
