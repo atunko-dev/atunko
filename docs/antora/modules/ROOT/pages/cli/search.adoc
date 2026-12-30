@@ -1,0 +1,78 @@
+= atunko search
+:description: Reference for the search command, which finds recipes by keyword.
+:navtitle: search
+
+Finds recipes that contain a text in their name, description or tags.
+
+[.synopsis]
+[source,text]
+----
+atunko search <query> [--field <fields>] [--sort <order>] [--source <source>]
+              [--format <format>] [--recipe-jar <path>]... [--recipes-file <path>]...
+----
+
+== Examples
+
+=== Search everywhere
+
+Put quotes around a query with spaces:
+
+[source,bash]
+----
+atunko search "unused imports"
+----
+
+[source,text]
+----
+org.openrewrite.java.RemoveUnusedImports - Remove imports for types that are not referenced. [...]
+
+1 recipe(s) found.
+----
+
+=== Search in some fields only
+
+[source,bash]
+----
+# Recipes for Maven, by their full name
+atunko search "org.openrewrite.maven" --field name
+
+# Name shown in the UIs, or tags
+atunko search "jackson" --field display_name,tags
+----
+
+=== Take the result further
+
+[source,bash]
+----
+atunko search "jackson" --format json 2>/dev/null | jq -r '.[].name'
+----
+
+If nothing matches, the JSON output is an empty array.
+
+== Options
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `<query>`
+| The text to look for. Required.
+
+| `--field <fields>`
+| Where to look: `name`, `display_name`, `description` or `tags`, or several with commas between them. Default: all four.
+
+| `--sort <order>`
+| `name` (default) or `tags`. `recent` is accepted, but sorts by name here.
+
+| `--source <source>`
+| `all` (default), `bundled` for the recipes that come with atunko, or `user` for the ones you added.
+
+| `--format <format>`
+| `text` (default) or `json`. The fields are the same as for xref:cli/list.adoc#json[`list`].
+
+include::partial$options-recipe-sources.adoc[]
+|===
+
+== No result?
+
+A search for Spring, Java upgrades, testing or static analysis finds little in a new installation. Those recipes aren't shipped with atunko. xref:recipes/modules.adoc[Add their modules] first.

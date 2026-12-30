@@ -1,46 +1,133 @@
-= atunko
-:description: An open-source TUI + CLI tool for OpenRewrite
+= Find a recipe. See what it changes. Run it.
+:page-layout: home
+:description: atunko is an open-source terminal UI, web UI and command line for OpenRewrite.
 
-**atunkọ** (Yoruba) — _the act of rewriting/rebuilding_, from *atun* (again) + *kọ* (to write/build)
+atunko is a terminal UI, a web UI and a command line for https://docs.openrewrite.org[OpenRewrite]. Search hundreds of recipes for upgrades and clean-ups, preview every change, and run them on one project or fifty, without touching your build files.
 
-An open-source TUI + CLI tool providing a rich, interactive developer experience for
-https://docs.openrewrite.org[OpenRewrite] — recipe discovery, browsing, configuration,
-execution, and saveable run configurations — all from the terminal.
+[.buttons]
+xref:quick-start.adoc[Get started,role="button primary"] xref:cli/index.adoc[All commands,role="button"]
 
-NOTE: "OpenRewrite" is a registered trademark of Moderne, Inc. This project is not affiliated
-with or endorsed by Moderne.
+.Remove unused imports from a project: search, preview, run. 27 seconds, no sound.
+[.demo]
+video::demo.mp4[poster=demo-poster.png,width=1386,height=818]
 
-== Features
+[.strip]
+* Maven and Gradle
+* About 480 recipes included, 2,800 more to add
+* Java 25
+* Apache 2.0
 
-* **Interactive TUI** — Browse, search, and select recipes in a full-screen terminal UI
-* **Web UI** — Browser-based recipe browser with side-by-side diff preview (`atunko webui`)
-* **CLI Commands** — List, search, and run recipes from the command line
-* **Recipe Execution** — Run recipes against your project, or against every project in
-  a workspace (`--workspace`)
-* **Run Configurations** — Save and load recipe setups as portable YAML files, and
-  export them as Maven/Gradle plugin configuration
-* **User Recipes** — Add your own recipe jars and declarative recipe YAML files
-* **Project Scanning** — complete Gradle and Maven projects: sources, tests, resources and build files of every module
+[#features.alt]
+== What you can do
 
-== Quick Start
+[.features]
+* *Find the right recipe.* Search by word or tag, and read what a recipe does before you run it.
+* *Preview.* A dry run shows each file before and after. Nothing is written until you say so.
+* *Combine recipes.* Select several, set their order and options, and leave out the parts you don't want.
+* *Work on many projects.* Run the same recipes on every project below a directory, with a summary at the end.
+* *Save and share.* Keep a selection in a small YAML file in the repository, or export it to the Maven or Gradle plugin.
+* *Run again in seconds.* atunko remembers the parsed project and reads it again only when something changed.
 
-No release has been published yet, so build from source (requires Java 25+):
+[#interfaces]
+== Three ways to work
+
+[.cards.pair]
+--
+[.card]
+****
+.xref:tui/index.adoc[Terminal UI]
+Everything with the keyboard, in the terminal you already have open.
 
 [source,bash]
 ----
-git clone https://github.com/atunko-dev/atunko.git
-cd atunko
-./gradlew :atunko-cli:shadowJar
-cp atunko-cli/build/libs/atunko-[0-9]*.jar atunko.jar
-
-# Launch the interactive recipe browser
-java -jar atunko.jar tui
-
-# Search for recipes
-java -jar atunko.jar search "spring"
-
-# Run a recipe against a project
-java -jar atunko.jar run -r org.openrewrite.java.RemoveUnusedImports --project-dir /path/to/project
+atunko
 ----
+****
 
-See xref:cli.adoc[CLI Usage] for full command reference.
+[.card]
+****
+.xref:web-ui.adoc[Web UI]
+A recipe table and side-by-side changes in the browser.
+
+[source,bash]
+----
+atunko webui
+----
+****
+
+[.card.wide]
+****
+.xref:cli/index.adoc[Command line]
+For scripts, CI and the recipes you know by name.
+
+[source,bash]
+----
+atunko search "unused imports"
+atunko run -r org.openrewrite.java.RemoveUnusedImports --project-dir .
+----
+****
+--
+
+[#preview.alt]
+== See every change first
+
+Choose *Dry Run*, and look through the files side by side. The same preview is there in the terminal.
+
+[.shot]
+image::web-diff.png[Side-by-side comparison in the web UI with two removed imports in red,role=shot]
+
+[#docs]
+== Find your way
+
+[.cards.tiles]
+--
+[.card]
+****
+.xref:installation.adoc[Installation]
+Build atunko and set up the command.
+****
+
+[.card]
+****
+.xref:quick-start.adoc[Quick start]
+From a search to a changed file in five minutes.
+****
+
+[.card]
+****
+.xref:recipes/modules.adoc[Spring, Java and JUnit recipes]
+Add the recipes that atunko can't ship.
+****
+
+[.card]
+****
+.xref:recipes/your-own.adoc[Your own recipes]
+Combine recipes in a YAML file, or add a jar.
+****
+
+[.card]
+****
+.xref:guides/workspaces.adoc[Many projects]
+One recipe, every repository.
+****
+
+[.card]
+****
+.xref:guides/scripting.adoc[Scripts and CI]
+Exit codes, JSON and examples.
+****
+
+[.card]
+****
+.xref:tui/key-bindings.adoc[Key bindings]
+Every key, screen by screen.
+****
+
+[.card]
+****
+.xref:guides/troubleshooting.adoc[Troubleshooting]
+When something doesn't work as expected.
+****
+--
+
+atunko is not affiliated with or endorsed by Moderne, Inc., the owner of the OpenRewrite trademark. xref:about.adoc[Read more about atunko].

@@ -1,0 +1,52 @@
+= What is parsed
+:description: Which build tools, files and languages atunko reads.
+
+A recipe can only change files that atunko parses. All interfaces read a project the same way.
+
+== Maven projects
+
+* `pom.xml` of every module
+* Java sources and resources, main and test, of every module
+
+You don't need Maven installed, and the project doesn't have to be built first. atunko follows your `~/.m2/settings.xml` and the project's `.mvn/maven.config`.
+
+== Gradle projects
+
+* `build.gradle`, `settings.gradle` and their `.kts` versions
+* `gradle.properties`, version catalogs and the Gradle wrapper
+* Java sources and resources, main and test, of every module
+
+atunko asks Gradle about the project, so the build must be able to start. It loads OpenRewrite's model plugin from Maven Central into Gradle's own cache, and doesn't change the project.
+
+If Gradle can't reach Maven Central, set `atunko.gradle.model-repository` to a mirror:
+
+[source,bash]
+----
+java -Datunko.gradle.model-repository=https://repo.example.com/maven -jar atunko.jar run --no-daemon ...
+----
+
+A daemon doesn't get this setting, hence `--no-daemon`.
+
+Without the plugin, atunko prints a warning, and recipes that need Gradle's dependency information find less.
+
+== Configuration files
+
+In both kinds of project, YAML, JSON, XML, properties and TOML files outside the source sets are parsed too, such as `.github/workflows`. Left out are build output, `node_modules`, hidden directories other than `.github` and `.mvn`, directories that are a project or repository of their own, and files over 10 MB. `.gitignore` isn't consulted.
+
+[#no-build]
+== Directories without a build
+
+Only `atunko run` supports these. It parses all supported files below the directory, except build output, hidden directories and `node_modules`.
+
+Without a build, atunko doesn't know the dependencies. Recipes that need the type of an expression may then find less.
+
+The same happens, with a warning, if a build can't be read.
+
+== Not supported
+
+* Kotlin and Groovy source code
+* Java files outside the source sets of a Maven or Gradle project
+
+== Downloads
+
+Libraries that aren't in your local Maven repository are downloaded to `~/.cache/atunko/maven/repository`.
