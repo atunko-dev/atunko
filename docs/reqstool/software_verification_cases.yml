@@ -2608,6 +2608,7 @@ cases:
       GIVEN a scan with a warning, or a damaged saved scan
       WHEN the project is scanned again
       THEN the build tool is asked
+    revision: "0.1.0"
 
   - id: SVC_TUI_0001.17.4
     requirement_ids: ["TUI_0001.17"]
