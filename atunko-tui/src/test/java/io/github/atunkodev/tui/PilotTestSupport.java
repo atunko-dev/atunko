@@ -17,6 +17,7 @@ import io.github.atunkodev.core.recipe.RecipeInfo;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -62,6 +63,9 @@ final class PilotTestSupport implements AutoCloseable {
     // 80x24 truncates recipe names in the browser table; 120x40 keeps screen() assertions reliable
     private static final int WIDTH = 120;
     private static final int HEIGHT = 40;
+
+    /** Generous, because a test may trigger a real project scan; it only matters when something hangs. */
+    private static final Duration SETTLE_LIMIT = Duration.ofSeconds(30);
 
     private final TuiController controller;
     private final ToolkitRunner runner;
@@ -140,6 +144,7 @@ final class PilotTestSupport implements AutoCloseable {
     }
 
     TuiController controller() {
+        settle();
         return controller;
     }
 
@@ -149,6 +154,7 @@ final class PilotTestSupport implements AutoCloseable {
 
     /** Returns the text content of the most recently rendered frame. */
     String screen() {
+        settle();
         return capture.text;
     }
 
@@ -157,21 +163,25 @@ final class PilotTestSupport implements AutoCloseable {
      * is emphasised, the label is not" is exactly the property the footer redesign has to prove.
      */
     List<String> boldRunsOnRow(int row) {
+        settle();
         return capture.boldRuns(row);
     }
 
     /** Number of rows in the last frame, so tests can index the footer from the bottom. */
     int rowCount() {
+        settle();
         return capture.rows;
     }
 
     /** Id of the element holding focus in the last frame, or {@code null} when nothing does. */
     String focusedId() {
+        settle();
         return capture.focusedId;
     }
 
     /** Focus traversal order of the last frame — empty when only one region is focusable. */
     List<String> focusOrder() {
+        settle();
         return capture.focusOrder;
     }
 
@@ -185,6 +195,31 @@ final class PilotTestSupport implements AutoCloseable {
     void dispatch(Event event) {
         runner.tuiRunner().dispatch(event);
         pilot.pause();
+    }
+
+    /**
+     * Waits until every event dispatched so far has been handled and drawn. {@link Pilot} only sleeps briefly after
+     * a key press, which is too short on a busy machine. The runner takes events and scheduled actions from one queue,
+     * so an action scheduled now runs after them.
+     */
+    private void settle() {
+        CountDownLatch handled = new CountDownLatch(1);
+        runner.tuiRunner().runLater(handled::countDown);
+        long deadline = System.nanoTime() + SETTLE_LIMIT.toNanos();
+        try {
+            // A runner that has quit no longer empties its queue
+            while (runnerThread.isAlive()) {
+                if (handled.await(10, TimeUnit.MILLISECONDS)) {
+                    return;
+                }
+                if (System.nanoTime() >= deadline) {
+                    throw new AssertionError("Headless TUI did not handle its events within " + SETTLE_LIMIT);
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted while the headless TUI was handling events", e);
+        }
     }
 
     private void awaitFirstFrame() {
