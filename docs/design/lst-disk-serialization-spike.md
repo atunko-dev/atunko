@@ -49,12 +49,19 @@ Proposed bar: everything round-trips, loading is at least 3 times faster than pa
 
 Recommendation: go, with one document per project.
 
+## Where load time goes
+
+Loading the 53-file document five times in one JVM took about 0.8 s the first time and about 0.1 s after that, so
+most of a cold load is JVM warm-up. A JDK 25 AOT cache (`-XX:AOTCacheOutput`) cut the cold load from about 0.8 s to
+0.53 s and costs a 29 MB file tied to the JDK and build.
+
 ## Open before building a cache
 
 - One file per source is too large and slow, so a changed file means rewriting the whole document. Partial
   re-parse would need another design.
 - A cache key needs the classpath, so the build scan (not measured here) still runs, or needs its own caching.
-- Only a plain Java, Maven, XML, YAML, JSON and Properties set was tested. Kotlin, Groovy and Gradle trees were not.
+- Java, Maven, XML, YAML, JSON, Properties and Gradle scripts (Groovy and Kotlin DSL) are tested. The Gradle project
+  model that the Gradle scanner attaches to build scripts is not.
 - The codec depends on OpenRewrite internals, so saved files must be keyed by OpenRewrite version.
 
 ## Reproduce

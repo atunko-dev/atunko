@@ -72,6 +72,8 @@ class LstCodecTest {
               <version>1.0</version>
             </project>
             """);
+        write("build.gradle", "plugins {\n    id 'java' // build\n}\n\ndependencies {\n}\n");
+        write("settings.gradle.kts", "rootProject.name = \"demo\"\n");
         write("src/main/resources/beans.xml", "<beans>\n  <!-- c -->\n  <bean id=\"a\"/>\n</beans>\n");
         write("src/main/resources/application.yml", "server:\n  port: 8080 # http\n");
         write("src/main/resources/data.json", "{\n  \"name\": \"demo\",\n  \"tags\": [1, true, null]\n}\n");
@@ -83,7 +85,10 @@ class LstCodecTest {
                 List.of(project.resolve("src/main/resources")),
                 List.of(),
                 List.of(),
-                List.of(project.resolve("pom.xml")));
+                List.of(
+                        project.resolve("pom.xml"),
+                        project.resolve("build.gradle"),
+                        project.resolve("settings.gradle.kts")));
         parsed = new ProjectSourceParser().parse(project, info);
     }
 
@@ -96,7 +101,7 @@ class LstCodecTest {
 
         List<SourceFile> loaded = new LstCodec(encoding, gzip).read(file);
 
-        assertThat(loaded).hasSameSizeAs(parsed).hasSize(7);
+        assertThat(loaded).hasSameSizeAs(parsed).hasSize(9);
         for (int i = 0; i < parsed.size(); i++) {
             assertThat(loaded.get(i).getClass()).isEqualTo(parsed.get(i).getClass());
             assertThat(loaded.get(i).getSourcePath()).isEqualTo(parsed.get(i).getSourcePath());
