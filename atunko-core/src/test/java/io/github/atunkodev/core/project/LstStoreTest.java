@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openrewrite.SourceFile;
+import org.openrewrite.maven.tree.MavenResolutionResult;
 
 class LstStoreTest {
 
@@ -125,6 +126,63 @@ class LstStoreTest {
         Files.writeString(parent, "<project></project>");
 
         assertThat(ids(new ProjectSourceParser().parse(project, info))).doesNotContainAnyElementsOf(ids(first));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0028.1"})
+    void aChangedParentPomOutsideTheProjectGivesANewMavenModel(@TempDir Path workspace) throws IOException {
+        Path root = Files.createDirectories(workspace.resolve("child"));
+        Path parent = workspace.resolve("pom.xml");
+        String parentPom = """
+            <project>
+              <modelVersion>4.0.0</modelVersion>
+              <groupId>demo</groupId>
+              <artifactId>parent</artifactId>
+              <version>1</version>
+              <packaging>pom</packaging>
+              <properties><colour>%s</colour></properties>
+            </project>
+            """;
+        Files.writeString(parent, parentPom.formatted("red"));
+        Files.writeString(root.resolve("pom.xml"), """
+            <project>
+              <modelVersion>4.0.0</modelVersion>
+              <parent>
+                <groupId>demo</groupId>
+                <artifactId>parent</artifactId>
+                <version>1</version>
+              </parent>
+              <artifactId>child</artifactId>
+            </project>
+            """);
+        assertThat(colour(new ProjectSourceParser().parse(root, ProjectLoader.load(root))))
+                .isEqualTo("red");
+
+        Files.writeString(parent, parentPom.formatted("green"));
+
+        assertThat(colour(new ProjectSourceParser().parse(root, ProjectLoader.load(root))))
+                .isEqualTo("green");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0028.1"})
+    void aBuildFileEditedOutsideTheSourcesChangesTheStamp(@TempDir Path outside) throws IOException {
+        Path parent = Files.writeString(outside.resolve("pom.xml"), "<project/>");
+        ProjectInfo info = withScanInputs(parent);
+        LstStore store = new LstStore(cache.resolve("lst"));
+        String before = store.stamp(info);
+
+        Files.writeString(parent, "<project></project>");
+
+        assertThat(store.stamp(info)).isNotEqualTo(before);
+    }
+
+    private static String colour(List<SourceFile> sources) {
+        return sources.stream()
+                .flatMap(s -> s.getMarkers().findFirst(MavenResolutionResult.class).stream())
+                .map(r -> r.getPom().getProperties().get("colour"))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test
