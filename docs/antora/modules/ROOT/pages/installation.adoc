@@ -1,0 +1,115 @@
+= Installation
+:description: Build atunko from source and set up the atunko command.
+
+atunko is a single runnable JAR.
+
+== Requirements
+
+* JDK 25 to build atunko. To run the JAR, Java 25 or later.
+* Git, to clone the repository.
+* Network access on first use, to download the libraries of the project you work on.
+
+You don't need Maven installed, not even for Maven projects. For Gradle projects atunko uses the project's own wrapper.
+
+== Build from source
+
+No release has been published yet, so for now you build the JAR yourself:
+
+[source,bash]
+----
+git clone https://github.com/atunko-dev/atunko.git
+cd atunko
+./gradlew :atunko-cli:shadowJar
+cp atunko-cli/build/libs/atunko-[0-9]*.jar atunko.jar
+----
+
+NOTE: `atunko-cli/build/libs` also holds `atunko-cli-<version>.jar`. That one has no libraries in it and does not run on its own.
+
+[#command]
+== Set up the `atunko` command
+
+The examples in this documentation write `atunko` for `java -jar atunko.jar`. To get the same command, put the JAR in a permanent place and add a small wrapper to your `PATH`:
+
+[tabs]
+====
+macOS and Linux::
++
+[source,bash]
+----
+mkdir -p ~/.local/lib ~/.local/bin
+cp atunko.jar ~/.local/lib/atunko.jar
+
+cat > ~/.local/bin/atunko <<'EOF'
+#!/bin/sh
+exec java --sun-misc-unsafe-memory-access=allow -jar "$HOME/.local/lib/atunko.jar" "$@"
+EOF
+chmod +x ~/.local/bin/atunko
+----
++
+If your shell doesn't find `atunko` afterwards, add the directory to your `PATH`, for example in `~/.zshrc` or `~/.bashrc`:
++
+[source,bash]
+----
+export PATH="$HOME/.local/bin:$PATH"
+----
+
+Windows::
++
+Save this as `atunko.cmd` in a directory on your `PATH`, next to `atunko.jar`:
++
+[source,bat]
+----
+@java --sun-misc-unsafe-memory-access=allow -jar "%~dp0atunko.jar" %*
+----
+====
+
+`--sun-misc-unsafe-memory-access=allow` silences warnings that Java 25 prints about a library atunko uses. Without it they can end up on top of the terminal UI. See xref:guides/troubleshooting.adoc#unsafe[Troubleshooting].
+
+== Check that it works
+
+[source,bash]
+----
+atunko search "unused imports"
+----
+
+[source,text]
+----
+org.openrewrite.java.RemoveUnusedImports - Remove imports for types that are not referenced. [...]
+
+1 recipe(s) found.
+----
+
+== Update
+
+Pull, build, replace the JAR, and stop the xref:cli/daemon.adoc[daemons] that still run the old one:
+
+[tabs]
+====
+macOS and Linux::
++
+[source,bash]
+----
+git pull
+rm -f atunko-cli/build/libs/*.jar
+./gradlew :atunko-cli:shadowJar
+cp atunko-cli/build/libs/atunko-[0-9]*.jar ~/.local/lib/atunko.jar
+atunko daemon stop --all
+----
+
+Windows::
++
+In PowerShell, with the directory that holds your `atunko.cmd` in the fourth line:
++
+[source,powershell]
+----
+git pull
+Remove-Item atunko-cli\build\libs\*.jar
+.\gradlew.bat :atunko-cli:shadowJar
+Copy-Item atunko-cli\build\libs\atunko-[0-9]*.jar C:\tools\atunko.jar
+atunko daemon stop --all
+----
+====
+
+== Next step
+
+Follow the xref:quick-start.adoc[Quick start] to run your first recipe.

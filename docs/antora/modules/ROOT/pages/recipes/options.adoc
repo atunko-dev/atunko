@@ -1,0 +1,47 @@
+= Recipe options
+:description: Set the values that some recipes need, such as the package to rename.
+
+Some recipes work as they are. Others need values: _Rename package name_ has to know which package, and what to call it.
+
+== Where to set options
+
+[cols="1,3"]
+|===
+| Where | How
+
+| Terminal UI
+| Press `o` on the recipe in the browser. For a sub-recipe, select it on its own first.
+
+| Command line
+| Write the options in a xref:recipes/your-own.adoc#yaml[recipe file], and run that recipe with `--recipes-file`.
+
+| Web UI
+| Load a xref:guides/run-configurations.adoc[run configuration] that has options.
+|===
+
+== In the terminal UI
+
+image::tui-options.png[Option editor for Rename package name with values for the old and the new package,role=shot]
+
+* A `*` after the type means that the option is required.
+* The highlighted option shows its description and an example.
+* `Enter` starts editing, and `Enter` again keeps the value. `Esc` cancels.
+* `Enter` on a yes/no option switches between its values.
+* `Delete` clears the value.
+* Separate the values of a list with commas.
+
+Options stay with the recipe until you clear them, and are saved in run configurations.
+
+== When an option is wrong
+
+atunko checks the options of a recipe when that recipe starts. It fails if a required option is missing, or if an option is unknown or has a value of the wrong type. The message names the option:
+
+[source,text]
+----
+org.openrewrite.java.ChangePackage: missing required option oldPackageName, newPackageName
+----
+
+What happens to the rest of the run depends on where you started it:
+
+* The terminal UI and the command line write nothing to that project.
+* The web UI writes the changes of the other recipes, and shows which one failed. In a workspace it leaves that project unchanged.

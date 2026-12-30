@@ -1,0 +1,75 @@
+= Use your own recipes
+:description: Combine recipes in a YAML file, or add recipes from a jar.
+
+There are two ways to add recipes: a YAML file that combines existing recipes, and a jar with recipes written in Java.
+
+[#yaml]
+== Combine recipes in a YAML file
+
+This is the quickest way to run several recipes together or to set options from the command line. No code is needed. The format is https://docs.openrewrite.org/reference/yaml-format-reference[OpenRewrite's own]:
+
+[source,yaml]
+.team-recipes.yml
+----
+type: specs.openrewrite.org/v1beta/recipe
+name: com.example.TidyJava
+displayName: Tidy Java sources
+description: Removes unused imports and renames the shop package.
+tags:
+  - team
+recipeList:
+  - org.openrewrite.java.RemoveUnusedImports
+  - org.openrewrite.java.ChangePackage: # <1>
+      oldPackageName: com.example.shop
+      newPackageName: com.example.store
+----
+<1> A recipe with options ends with a colon, and its options are indented below it.
+
+Run it:
+
+[source,bash]
+----
+atunko run -r com.example.TidyJava --recipes-file team-recipes.yml --project-dir .
+----
+
+=== Always include a file
+
+Put the file in `~/.config/atunko/recipes/`. atunko loads every `.yml` and `.yaml` file there, in all interfaces, without `--recipes-file`:
+
+[source,bash]
+----
+mkdir -p ~/.config/atunko/recipes
+cp team-recipes.yml ~/.config/atunko/recipes/
+atunko list --source user
+----
+
+A file with a mistake is skipped with a warning. The rest still loads.
+
+== Add recipes from a jar
+
+[source,bash]
+----
+# Look at them
+atunko list --source user --recipe-jar my-recipes.jar
+
+# Run one
+atunko run -r com.example.MyRecipe --recipe-jar my-recipes.jar --project-dir .
+----
+
+If the jar is in a Maven repository, you can also list it as a xref:recipes/modules.adoc[recipe module]. Then you don't need the option.
+
+To write a recipe in Java, follow OpenRewrite's https://docs.openrewrite.org/authoring-recipes[guide to authoring recipes].
+
+== Where each option works
+
+[cols="2,1,1"]
+|===
+| | `--recipes-file`, `--recipe-jar` | Files in `~/.config/atunko`
+
+| `tui`, `list`, `search`, `run` | Yes | Yes
+| `webui` | No | Yes
+|===
+
+Both options can be repeated. A jar that doesn't exist stops the command with `Recipe jar not found`.
+
+NOTE: A run with one of these options doesn't use the xref:guides/performance.adoc[daemon], so it reads the project from scratch each time.

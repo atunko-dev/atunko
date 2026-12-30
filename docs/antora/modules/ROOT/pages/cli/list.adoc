@@ -1,0 +1,116 @@
+= atunko list
+:description: Reference for the list command, which lists recipes or the projects in a workspace.
+:navtitle: list
+
+Lists every recipe that atunko can run. With `--workspace` it lists projects instead.
+
+[.synopsis]
+[source,text]
+----
+atunko list [--sort <order>] [--source <source>] [--format <format>]
+            [--recipe-jar <path>]... [--recipes-file <path>]...
+atunko list --workspace <path>
+----
+
+== Examples
+
+=== List recipes
+
+[source,bash]
+----
+atunko list
+----
+
+Each line has the full name of the recipe and its description. The last line is the number of recipes.
+
+=== List only your own recipes
+
+[source,bash]
+----
+atunko list --source user --recipes-file team-recipes.yml
+----
+
+[source,text]
+----
+com.example.TidyJava - Removes unused imports and renames the shop package.
+
+1 recipe(s) found.
+----
+
+=== Use the list in a script
+
+[source,bash]
+----
+# The names of all composite recipes
+atunko list --format json 2>/dev/null | jq -r '.[] | select(.composite) | .name'
+----
+
+=== See which projects a workspace has
+
+[source,bash]
+----
+atunko list --workspace ~/projects
+----
+
+[source,text]
+----
+Projects in workspace /home/me/projects:
+  /home/me/projects/billing
+  /home/me/projects/shop
+----
+
+The other options have no effect together with `--workspace`. See xref:guides/workspaces.adoc#discovery[how projects are found].
+
+== Options
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `--sort <order>`
+| `name` (default) or `tags`. `recent` is accepted, but sorts by name here. The terminal UI has the list of recent recipes.
+
+| `--source <source>`
+| `all` (default), `bundled` for the recipes that come with atunko, or `user` for the ones you added.
+
+| `--format <format>`
+| `text` (default) or `json`. See <<json>>.
+
+include::partial$options-recipe-sources.adoc[]
+
+| `--workspace <path>`
+| List the projects below this directory instead of recipes.
+|===
+
+[#json]
+== JSON output
+
+`--format json` prints an array with one object for each recipe:
+
+[source,json]
+----
+[ {
+  "name" : "org.openrewrite.java.RemoveUnusedImports",
+  "displayName" : "Remove unused imports",
+  "description" : "Remove imports for types that are not referenced. [...]",
+  "tags" : [ "RSPEC-S1128" ],
+  "recipeList" : [ ],
+  "source" : "BUNDLED",
+  "composite" : false
+} ]
+----
+
+[cols="1,3"]
+|===
+| Field | Content
+
+| `name` | Full name, as used by `atunko run -r`
+| `displayName` | Short name, as shown in the terminal and web UI
+| `description` | What the recipe does
+| `tags` | Tags, possibly none
+| `composite` | `true` if the recipe runs other recipes
+| `recipeList` | Those other recipes, with the same fields
+| `source` | `BUNDLED` or `USER`
+|===
+
+If there are no recipes, the output is an empty array.
