@@ -2229,3 +2229,24 @@ requirements:
       requirement_ids: ["CORE_0026"]
     categories: [performance-efficiency]
     revision: 0.1.0
+
+  - id: CORE_0023.10
+    title: "Core — Daemon From Another Build Is Replaced"
+    significance: shall
+    description: >-
+      A daemon started by an earlier build of a snapshot version shall not be reused
+    references:
+      requirement_ids: ["CORE_0023.4"]
+    categories: [reliability]
+    revision: 0.1.0
+
+  - id: CORE_0023.11
+    title: "Core — Daemon Gets the Model Repository Setting"
+    significance: shall
+    description: >-
+      A spawned daemon shall use the Gradle model repository configured for the client
+    references:
+      requirement_ids: ["CORE_0023"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+

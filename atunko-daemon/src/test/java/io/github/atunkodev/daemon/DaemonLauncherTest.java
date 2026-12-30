@@ -149,6 +149,19 @@ class DaemonLauncherTest {
         assertThat(command).noneMatch(arg -> arg.startsWith("-Xmx"));
     }
 
+    @Test
+    @SVCs({"atunko:SVC_CORE_0023.11"})
+    void theModelRepositoryIsForwardedToTheDaemon() {
+        System.setProperty("atunko.gradle.model-repository", "https://repo.example.com/maven");
+        try {
+            List<String> command = new DaemonLauncher(registry).command(DaemonRegistry.resolve(projectRoot), VERSION);
+
+            assertThat(command).contains("-Datunko.gradle.model-repository=https://repo.example.com/maven");
+        } finally {
+            System.clearProperty("atunko.gradle.model-repository");
+        }
+    }
+
     /**
      * The daemon the test just started. Asserted rather than {@code orElseThrow}-ed: a bare
      * {@code NoSuchElementException} here is what made issue #91 impossible to diagnose from a CI log.
