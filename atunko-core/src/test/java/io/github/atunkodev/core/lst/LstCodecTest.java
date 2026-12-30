@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -118,6 +119,18 @@ class LstCodecTest {
         assertThat(typesOf(loaded)).isNotEmpty().isEqualTo(typesOf(parsed));
         Recipe rename = new ChangeType("demo.Names", "demo.Labels", false);
         assertThat(run(rename, loaded)).isNotEmpty().isEqualTo(run(rename, parsed));
+    }
+
+    @Test
+    void finishesTheWriteWhenTheCallerIsInterrupted(@TempDir Path out) {
+        LstCodec codec = new LstCodec(LstCodec.Encoding.SMILE, true);
+        Path file = out.resolve("lst");
+
+        Thread.currentThread().interrupt();
+        codec.write(parsed, file);
+
+        assertThat(Thread.interrupted()).isTrue();
+        assertThat(codec.read(file)).hasSameSizeAs(parsed);
     }
 
     private static void write(String path, String content) throws IOException {

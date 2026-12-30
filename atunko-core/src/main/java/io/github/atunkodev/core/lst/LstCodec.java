@@ -103,13 +103,22 @@ public class LstCodec {
         FutureTask<T> future = new FutureTask<>(task::run);
         Thread thread = new Thread(null, future, "lst-codec", STACK_BYTES);
         thread.start();
+        // Waits through interrupts: returning early would leave the worker writing a file the caller thinks is done.
+        boolean interrupted = false;
         try {
-            return future.get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while reading or writing LSTs", e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("Cannot read or write LSTs", e.getCause());
+            while (true) {
+                try {
+                    return future.get();
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                } catch (ExecutionException e) {
+                    throw new IllegalStateException("Cannot read or write LSTs", e.getCause());
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
