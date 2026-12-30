@@ -1693,6 +1693,43 @@ class TuiControllerTest {
         assertThat(controller.partialRecipes()).doesNotContain("org.test.Composite");
     }
 
+    /** A composite that is one recipe twice, like the Jackson package upgrade and ChangePackage. */
+    private static TuiController controllerWithRepeatedRecipeComposite() {
+        RecipeInfo change = new RecipeInfo("org.test.Change", "Change", "Changes", Set.of());
+        RecipeInfo upgrade =
+                new RecipeInfo("org.test.Upgrade", "Upgrade", "Upgrades", Set.of(), List.of(change, change));
+        return new TuiController(List.of(change, upgrade));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.17.4"})
+    void selectingARecipeDoesNotSelectACompositeThatConsistsOfIt() {
+        TuiController controller = controllerWithRepeatedRecipeComposite();
+
+        controller.toggleSelection(); // Change, at the top level
+        controller.openConfirmRun();
+
+        assertThat(controller.selectedRecipes()).containsExactly("org.test.Change");
+        assertThat(controller.runDisplayRows())
+                .extracting(row -> row.recipe().name())
+                .containsExactly("org.test.Change");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.17.4"})
+    void aRecipeWithItsOwnOptionsRunsBesideACompositeThatContainsIt() {
+        TuiController controller = controllerWithRepeatedRecipeComposite();
+        controller.setRecipeOption("org.test.Change", "from", "a");
+        controller.moveDown(); // Upgrade
+        controller.toggleSelection();
+
+        controller.openConfirmRun();
+
+        assertThat(controller.runDisplayRows())
+                .extracting(row -> row.recipe().name())
+                .containsExactlyInAnyOrder("org.test.Change", "org.test.Upgrade");
+    }
+
     @Test
     @SVCs({"atunko:SVC_TUI_0001.17.2"})
     void toggleSelectionDeselectingCompositeAlsoDeselectsExplicitlySelectedSubs() {

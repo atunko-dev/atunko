@@ -2529,3 +2529,15 @@ cases:
       WHEN the measurement is run
       THEN it reports file count, parse time, write time, load time and bytes on disk
     revision: "0.1.0"
+
+  - id: SVC_TUI_0001.17.4
+    requirement_ids: ["TUI_0001.17"]
+    title: Selecting a recipe does not select composites that happen to consist of it
+    verification: automated-test
+    description: |
+      GIVEN a composite whose sub-recipes are all the same recipe
+      WHEN that recipe is selected on its own
+      THEN the composite stays unselected and the recipe is what runs
+      AND a recipe with configured options is not left out of a run because a selected
+      composite contains a recipe of the same name
+    revision: "0.1.0"
