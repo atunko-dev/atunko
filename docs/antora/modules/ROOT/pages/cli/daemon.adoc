@@ -1,0 +1,62 @@
+= atunko daemon
+:description: Reference for the daemon command, which shows and stops atunko's background processes.
+:navtitle: daemon
+
+`atunko run --project-dir` works through a _daemon_, a background process that remembers the parsed project so that the next run is faster. atunko starts it when needed. These commands show what is running and stop it.
+
+[.synopsis]
+[source,text]
+----
+atunko daemon status
+atunko daemon stop [--project-dir <path> | --all]
+----
+
+xref:guides/performance.adoc[] explains what the daemon does and how to configure it.
+
+== daemon status
+
+Lists the running daemons. `atunko daemon` alone does the same.
+
+[source,text]
+----
+PID      PORT    IDLE      VERSION          PROJECT
+1183     44247   2m        0.1.0-SNAPSHOT   /home/me/projects/shop
+----
+
+[cols="1,3"]
+|===
+| Column | Content
+
+| `PID` | Process ID
+| `PORT` | Local port that the daemon listens on
+| `IDLE` | Time since its last run
+| `VERSION` | Version of atunko that started it
+| `PROJECT` | The project it serves
+|===
+
+== daemon stop
+
+[source,bash]
+----
+atunko daemon stop                              # the current directory's daemon
+atunko daemon stop --project-dir ~/projects/shop
+atunko daemon stop --all
+----
+
+[source,text]
+----
+Stopped daemon 1183 for /home/me/projects/shop
+----
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `--project-dir <path>`
+| Stop the daemon of this project. Default: the current directory.
+
+| `--all`
+| Stop every daemon.
+|===
+
+You rarely need this. A daemon stops by itself after 30 minutes without work.

@@ -1,0 +1,83 @@
+= Faster repeated runs
+:description: How atunko remembers a parsed project, and how to configure the daemon.
+
+Reading and parsing a project takes much longer than running a recipe on it. atunko therefore keeps the parsed project in memory, and reads it again only when something has changed.
+
+For example, _Remove unused imports_ on atunko's own source code took 52 seconds the first time and 1.6 seconds when it was repeated.
+
+== In the terminal and web UI
+
+The parsed project is kept for as long as the UI is open. There is nothing to set up. The memory is released if Java needs it for something else.
+
+== On the command line
+
+A command ends after each run, so `atunko run --project-dir` hands the work to a _daemon_: a background process that stays and remembers the project. The first run starts it and tells you:
+
+[source,text]
+----
+Started an atunko daemon for . (stop it with `atunko daemon stop`, or use --no-daemon)
+----
+
+=== What to expect
+
+* There is one daemon for each project, and at most three in total. A fourth replaces the one that has been idle longest.
+* A daemon stops after 30 minutes without work.
+* If a daemon can't be used, atunko says so and runs the recipe without it. The result is the same.
+* A daemon from another version of atunko is replaced. A build from source keeps its version number, so run `atunko daemon stop --all` after you xref:installation.adoc[update] it.
+
+xref:cli/daemon.adoc[`atunko daemon`] shows and stops them.
+
+=== When it is not used
+
+* With `--no-daemon`
+* With `--workspace`
+* With `--recipe-jar` or `--recipes-file`
+
+To keep your own recipes and the daemon, put them in xref:reference/files.adoc#config[your configuration directory] instead.
+
+== When the project is read again
+
+Before each run, atunko compares the project with what it remembers. It parses the project again when a source file, resource, build file or library has changed, been added or been removed. If a build file changed, it also asks Maven or Gradle about the project again.
+
+You don't need to do anything after editing files, switching branches or changing dependencies.
+
+== Configure it
+
+These are Java system properties, so they go before `-jar`. A daemon keeps the settings it was started with, so stop it first:
+
+[source,bash]
+----
+atunko daemon stop
+java -Datunko.daemon.max-heap=2g -jar atunko.jar run -r <recipe> --project-dir .
+----
+
+[cols="2,1,3"]
+|===
+| Property | Default | Meaning
+
+| `atunko.daemon.max-heap`
+| Java's default
+| The most memory a daemon may use, for example `2g`. Without it, Java allows each daemon a quarter of the machine's memory.
+
+| `atunko.daemon.idle-timeout`
+| `PT30M`
+| How long an idle daemon stays. Seconds, or a duration such as `PT2H`.
+
+| `atunko.daemon.max`
+| `3`
+| How many daemons to keep.
+
+| `atunko.daemon.disabled`
+| `false`
+| `true` never uses a daemon.
+
+| `atunko.lst.cache.disabled`
+| `false`
+| `true` makes the terminal and web UI parse the project on every run. It has no effect on a daemon. Use `--no-daemon` for that.
+|===
+
+xref:reference/system-properties.adoc[] lists all properties.
+
+== Security
+
+A daemon accepts connections only from your own machine, and every request must have a secret that only your user account can read.

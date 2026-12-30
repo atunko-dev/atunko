@@ -1,11 +1,20 @@
 {
   "private": true,
   "scripts": {
-    "build": "antora antora-playbook.yml"
+    "brand": "node ../brand/render.mjs",
+    "build": "antora antora-playbook.yml",
+    "preview": "http-server build/site -c-1 -o",
+    "test:site": "playwright test"
   },
   "dependencies": {
     "@antora/lunr-extension": "1.0.0-alpha.13",
+    "@asciidoctor/tabs": "1.0.0-beta.6",
     "antora": "3.2.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "http-server": "14.1.1"
   },
   "overrides": {
     "domutils": "^4.1.0"
