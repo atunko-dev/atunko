@@ -38,7 +38,7 @@ import org.openrewrite.java.JavaParser;
  * <p>The entries hold the project's source code and are read back into whatever classes they name, so only their owner
  * may access the directory.
  */
-@Requirements({"atunko:CORE_0028", "atunko:CORE_0028.1", "atunko:CORE_0028.2"})
+@Requirements({"atunko:CORE_0028", "atunko:CORE_0028.1", "atunko:CORE_0028.2", "atunko:CORE_0028.4"})
 final class LstStore {
 
     /** Raise when what is stored, or how, changes in a way the jar stamps below would not show. */

@@ -781,7 +781,8 @@ daemon, a restarted daemon, workspace runs, the TUI and the Web UI. The build is
 
 A saved parse is used only when nothing the parse read has changed: the content of every file, the
 classpath, and the atunko, OpenRewrite and Java versions. Each project keeps one. Nothing is saved
-when a `pom.xml` of the build does not resolve, because it may resolve next time.
+when a `pom.xml` of the build does not resolve, because it may resolve next time, or when the parse
+holds a repository password, which is never written to disk.
 
 The entries contain your source code. Only your user can access the directory, and you can delete
 it at any time. Entries of projects you no longer use stay until you do.

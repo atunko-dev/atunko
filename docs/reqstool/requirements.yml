@@ -2247,3 +2247,13 @@ requirements:
       requirement_ids: ["CORE_0028"]
     categories: [functional-suitability]
     revision: 0.1.0
+
+  - id: CORE_0028.4
+    title: Core — No Passwords In The Cache
+    significance: shall
+    description: >-
+      A repository password shall never be written to the cache
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [functional-suitability]
+    revision: 0.1.0
