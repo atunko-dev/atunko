@@ -43,9 +43,12 @@ public class WorkspaceResultsDialog extends Dialog {
     }
 
     static Component buildDetailsCell(ProjectExecutionResult pr, boolean dryRun) {
-        if (pr.succeeded() && !pr.result().changes().isEmpty()) {
-            Button viewButton =
-                    new Button("View Diff", VaadinIcon.CODE.create(), e -> new DiffDialog(pr.result(), dryRun).open());
+        if (pr.succeeded()
+                && !(pr.result().changes().isEmpty() && pr.result().warnings().isEmpty())) {
+            Button viewButton = new Button(
+                    pr.result().changes().isEmpty() ? "View Warnings" : "View Diff",
+                    pr.result().changes().isEmpty() ? VaadinIcon.WARNING.create() : VaadinIcon.CODE.create(),
+                    e -> new DiffDialog(pr.result(), dryRun).open());
             viewButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
             return viewButton;
         } else if (pr.succeeded()) {

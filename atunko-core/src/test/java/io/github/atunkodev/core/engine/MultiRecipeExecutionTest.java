@@ -239,4 +239,97 @@ class MultiRecipeExecutionTest {
             assertThat(failure.message()).contains("oldFullyQualifiedTypeName", "newFullyQualifiedTypeName");
         });
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.8"})
+    void aRecipeThatFailsOnOneFileChangesNoFile() throws IOException {
+        List<SourceFile> sources =
+                project(Map.of("src/A.java", SOURCE, "src/Bad.java", "class Bad {}\n", "src/C.java", "class C {}\n"));
+
+        ExecutionResult result = ENGINE.execute(List.of(testRecipe("FailsOnSomeFiles"), UNUSED_IMPORTS), sources);
+        new ChangeApplier().apply(projectDir, result.changes());
+
+        assertThat(result.failures()).singleElement().satisfies(failure -> {
+            assertThat(failure.recipeName())
+                    .isEqualTo(testRecipe("FailsOnSomeFiles").name());
+            assertThat(failure.message()).contains("src/Bad.java", "cannot handle Bad");
+        });
+        assertThat(result.changes())
+                .singleElement()
+                .satisfies(change -> assertThat(change.recipeNames()).containsExactly(UNUSED_IMPORTS.name()));
+        assertThat(projectDir.resolve("src/Bad.java")).hasContent("class Bad {}\n");
+        assertThat(projectDir.resolve("src/C.java")).hasContent("class C {}\n");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.8"})
+    void aRecipeThatFailsWhileScanningIsReported() throws IOException {
+        ExecutionResult result = ENGINE.execute(
+                List.of(testRecipe("FailsWhileScanning")),
+                project(Map.of("src/A.java", SOURCE, "src/B.java", "class B {}\n")));
+
+        assertThat(result.changes()).isEmpty();
+        assertThat(result.failures())
+                .singleElement()
+                .satisfies(failure -> assertThat(failure.message())
+                        .containsPattern("src/[AB]\\.java: .*cannot scan \\(and 1 more file\\)"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.8"})
+    void warningsOfARecipeAreNotWrittenIntoFiles() throws IOException {
+        List<SourceFile> sources = project(Map.of("src/A.java", SOURCE));
+
+        assertThat(ENGINE.execute(List.of(testRecipe("WarnsInFiles")), sources)
+                        .orThrow()
+                        .changes())
+                .isEmpty();
+        assertThat(ENGINE.execute(List.of(testRecipe("WarnsInFiles"), UNUSED_IMPORTS), sources)
+                        .orThrow()
+                        .changes())
+                .singleElement()
+                .satisfies(change -> assertThat(change.after()).doesNotContain("~~"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.8"})
+    void searchResultsAreStillShown() throws IOException {
+        ExecutionResult result = ENGINE.execute(
+                List.of(recipe(
+                        "org.openrewrite.java.search.FindTypes",
+                        Map.of("fullyQualifiedTypeName", "java.util.ArrayList"))),
+                project(Map.of("src/A.java", SOURCE)));
+
+        assertThat(result.orThrow().changes())
+                .singleElement()
+                .satisfies(change -> assertThat(change.after()).contains("/*~~>*/ArrayList<String>"));
+    }
+
+    private static RecipeEntry testRecipe(String className) {
+        return new RecipeEntry("io.github.atunkodev.core.testrecipes." + className);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void warningsNameTheRecipeTheFilesAndTheReasonOnce() throws IOException {
+        List<SourceFile> sources = project(Map.of("src/A.java", SOURCE, "src/B.java", "class B {}\n"));
+
+        ExecutionResult result = ENGINE.execute(List.of(testRecipe("WarnsInFiles"), UNUSED_IMPORTS), sources);
+
+        assertThat(result.failures()).isEmpty();
+        assertThat(result.warnings())
+                .singleElement()
+                .asString()
+                .matches(
+                        "io\\.github\\.atunkodev\\.core\\.testrecipes\\.WarnsInFiles: src/[AB]\\.java and 1 more file: "
+                                + "repository unreachable");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void aRunWithoutProblemsHasNoWarnings() throws IOException {
+        assertThat(ENGINE.execute(List.of(UNUSED_IMPORTS), project(Map.of("src/A.java", SOURCE)))
+                        .warnings())
+                .isEmpty();
+    }
 }
