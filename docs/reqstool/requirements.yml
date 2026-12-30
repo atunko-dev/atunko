@@ -2252,3 +2252,55 @@ requirements:
       requirement_ids: ["CORE_0026"]
     categories: [performance-efficiency]
     revision: 0.1.0
+
+  # Saved parses (#11)
+  - id: CORE_0028
+    title: Core — Saved Parse Reuse
+    significance: shall
+    description: >-
+      A parse shall be saved to disk and reused by a later process for the same project, with the markers of the build and
+      the checkout applied anew
+    categories: [performance-efficiency]
+    revision: 0.1.0
+
+  - id: CORE_0028.1
+    title: Core — Saved Parse Invalidation
+    significance: shall
+    description: >-
+      A saved parse shall be reused only while the content of the project files, the classpath and the tool versions are
+      unchanged
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0028.2
+    title: Core — Saved Parse Safety
+    significance: shall
+    description: >-
+      Saved parses shall be accessible to their owner only, and one that cannot be read or written shall cost a parse
+      instead of failing the run
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [security]
+    revision: 0.1.0
+
+  - id: CORE_0028.3
+    title: Core — Saved Parse Disable
+    significance: shall
+    description: >-
+      Nothing shall be saved or reused when the LST cache is disabled
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0028.4
+    title: Core — No Passwords In The Cache
+    significance: shall
+    description: >-
+      A repository password shall never be written to the cache
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [functional-suitability]
+    revision: 0.1.0

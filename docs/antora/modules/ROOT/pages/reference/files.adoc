@@ -41,7 +41,7 @@ In `~/.config/atunko`, or `$XDG_CONFIG_HOME/atunko` if that variable is set:
 
 atunko writes `favorites.yml` and `recent.yml` itself. You can delete them to start over.
 
-== Downloads
+== Downloads and saved parses
 
 In `~/.cache/atunko`, or `$XDG_CACHE_HOME/atunko` if that variable is set:
 
@@ -54,9 +54,12 @@ In `~/.cache/atunko`, or `$XDG_CACHE_HOME/atunko` if that variable is set:
 
 | `maven/repository`
 | Libraries of your projects that weren't in your local Maven repository
+
+| `lst`
+| xref:guides/performance.adoc#disk-cache[Saved parses] of your projects. They contain your source code
 |===
 
-It is safe to delete this directory. atunko downloads what it needs again.
+It is safe to delete this directory. atunko downloads and parses what it needs again.
 
 [#state]
 == Daemon state
