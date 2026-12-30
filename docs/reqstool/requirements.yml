@@ -150,7 +150,7 @@ requirements:
     title: Web UI — Load Named Run Configuration
     significance: shall
     description: >-
-      The Web UI shall allow loading a saved run configuration from atunko/runs/*.yaml,
+      The Web UI shall allow loading a saved run configuration from atunko/runs/*.yaml or *.yml,
       resolving recipe names to available recipes and selecting them in the tree grid
     references:
       requirement_ids: ["WEB_0001"]
@@ -2142,6 +2142,17 @@ requirements:
     references:
       requirement_ids: ["CORE_0025", "CORE_0018"]
     categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0010.6
+    title: "Core — Unreadable Projects Are Reported"
+    significance: shall
+    description: >-
+      A workspace scan shall report every project it leaves out because its build cannot be
+      read, with the reason, and the run command shall show them
+    references:
+      requirement_ids: ["CORE_0010"]
+    categories: [interaction-capability]
     revision: 0.1.0
 
   - id: CLI_0003.1
