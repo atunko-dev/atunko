@@ -64,6 +64,9 @@ final class PilotTestSupport implements AutoCloseable {
     private static final int WIDTH = 120;
     private static final int HEIGHT = 40;
 
+    /** Generous, because a test may trigger a real project scan; it only matters when something hangs. */
+    private static final Duration SETTLE_LIMIT = Duration.ofSeconds(30);
+
     private final TuiController controller;
     private final ToolkitRunner runner;
     private final ToolkitPilot pilot;
@@ -202,7 +205,7 @@ final class PilotTestSupport implements AutoCloseable {
     private void settle() {
         CountDownLatch handled = new CountDownLatch(1);
         runner.tuiRunner().runLater(handled::countDown);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long deadline = System.nanoTime() + SETTLE_LIMIT.toNanos();
         try {
             // A runner that has quit no longer empties its queue
             while (runnerThread.isAlive()) {
@@ -210,11 +213,12 @@ final class PilotTestSupport implements AutoCloseable {
                     return;
                 }
                 if (System.nanoTime() >= deadline) {
-                    throw new AssertionError("Headless TUI did not handle its events within 5s");
+                    throw new AssertionError("Headless TUI did not handle its events within " + SETTLE_LIMIT);
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted while the headless TUI was handling events", e);
         }
     }
 
