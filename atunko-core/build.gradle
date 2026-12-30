@@ -90,3 +90,18 @@ def generateExportIndex = tasks.register('generateExportIndex', JavaExec) {
 }
 
 sourceSets.main.output.dir(exportResources, builtBy: generateExportIndex)
+
+// Spike (CORE_0026.2): what saving LSTs to disk costs, by default for this module's own sources.
+tasks.register('measureLst', JavaExec) {
+    group = 'verification'
+    description = 'Reports size and load speed of LSTs saved to disk'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'io.github.atunkodev.core.lst.LstMeasurement'
+    def sources = providers.gradleProperty('lstSources')
+            .orElse(provider { sourceSets.main.java.srcDirs.join(File.pathSeparator) })
+    def compile = providers.gradleProperty('lstClasspath')
+            .orElse(provider { sourceSets.main.compileClasspath.asPath })
+    def output = layout.buildDirectory.dir('lst-measurement')
+    def projectRoot = rootProject.projectDir.path
+    argumentProviders.add({ [compile.get(), sources.get(), output.get().asFile.path, projectRoot] } as CommandLineArgumentProvider)
+}
