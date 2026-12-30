@@ -392,6 +392,15 @@ class RecipeBrowserViewTest {
         assertThat(texts).anyMatch(t -> t.startsWith("Included in:") && t.contains("ParentA") && t.contains("ParentB"));
     }
 
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.17"})
+    void runLabelKeepsTheSuffixOnlyWhenNamesCollide() {
+        List<Path> files = List.of(Path.of("a.yaml"), Path.of("a.yml"), Path.of("b.yml"));
+
+        assertThat(files.stream().map(f -> RecipeBrowserView.runLabel(f, files)))
+                .containsExactly("a.yaml", "a.yml", "b");
+    }
+
     // --- Save/Load run config (SVC_WEB_0001.17, SVC_WEB_0001.18, SVC_WEB_0001.19) ---
 
     @Test

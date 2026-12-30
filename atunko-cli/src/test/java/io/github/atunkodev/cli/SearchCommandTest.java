@@ -118,4 +118,15 @@ class SearchCommandTest {
         assertThat(bundledExit).isZero();
         assertThat(bundled.stdout()).contains("No recipes found.");
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CLI_0004.2"})
+    void searchWithoutMatchesPrintsAnEmptyJsonArray() {
+        CommandLineFixture cli = CommandLineFixture.create();
+
+        int exitCode = cli.execute("search", "zzz-no-such-recipe-zzz", "--format", "json");
+
+        assertThat(exitCode).isZero();
+        assertThat(cli.stdout().trim()).isEqualTo("[ ]");
+    }
 }

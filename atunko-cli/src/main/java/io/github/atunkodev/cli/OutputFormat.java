@@ -18,10 +18,6 @@ public enum OutputFormat {
     private static final ObjectMapper MAPPER = new ObjectMapper().addMixIn(RecipeInfo.class, RecipeInfoMixin.class);
 
     public void render(PrintWriter out, List<RecipeInfo> recipes) {
-        if (recipes.isEmpty()) {
-            out.println("No recipes found.");
-            return;
-        }
         switch (this) {
             case TEXT -> renderText(out, recipes);
             case JSON -> renderJson(out, recipes);
@@ -31,6 +27,10 @@ public enum OutputFormat {
 
     @Requirements({"atunko:CLI_0002.1", "atunko:CLI_0004.1"})
     private void renderText(PrintWriter out, List<RecipeInfo> recipes) {
+        if (recipes.isEmpty()) {
+            out.println("No recipes found.");
+            return;
+        }
         for (RecipeInfo recipe : recipes) {
             out.println(recipe.name() + " - " + recipe.description());
         }
