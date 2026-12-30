@@ -7,7 +7,7 @@ include::partial$alias-note.adoc[]
 [.synopsis]
 [source,text]
 ----
-atunko [--help] [--version] [COMMAND]
+atunko [--help] [COMMAND]
 ----
 
 Without a command, atunko opens the xref:tui/index.adoc[terminal UI] for the current directory.
@@ -47,7 +47,7 @@ Without a command, atunko opens the xref:tui/index.adoc[terminal UI] for the cur
 
 === Help
 
-Every command has `--help` (or `-h`), which shows its options. `atunko --version` (or `-V`) shows the version of atunko:
+Every command has `--help` (or `-h`), which shows its options:
 
 [source,bash]
 ----
@@ -69,6 +69,8 @@ Results go to standard output. Warnings, hints and errors go to standard error, 
 atunko list --format json 2>/dev/null | jq -r '.[].name'
 ----
 
+The messages of `run --git-checkpoint` go to standard output, also when no checkpoint could be made. The run then continues without one.
+
 [#exit-codes]
 === Exit codes
 
@@ -77,7 +79,7 @@ atunko list --format json 2>/dev/null | jq -r '.[].name'
 | Code | Meaning
 
 | `0` | Success. Also when a recipe had nothing to change, or a search found nothing
-| `1` | The command failed. For `run --workspace`: at least one project failed
+| `1` | The command failed. For `run --workspace`: at least one project failed. A project that is left out because its build can't be read doesn't count
 | `2` | The command was not understood: an unknown command or option, or a required one is missing
 |===
 

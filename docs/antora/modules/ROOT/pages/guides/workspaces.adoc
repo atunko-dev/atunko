@@ -57,7 +57,7 @@ atunko webui --workspace ~/projects
 Choose projects with the check boxes at the top of the page.
 ====
 
-One project that fails doesn't stop the others. On the command line, the exit code is `1` if any project failed.
+One project that fails doesn't stop the others. On the command line, the exit code is `1` if any project failed. Projects that <<unreadable,can't be read>> don't count.
 
 [#discovery]
 == How projects are found
@@ -76,6 +76,7 @@ Put an empty file named `.atunkoignore` in it:
 touch ~/projects/old-experiments/.atunkoignore
 ----
 
+[#unreadable]
 === Projects that can't be read
 
 `atunko list --workspace` shows every directory with a build file. When you run recipes, a project whose build can't be read is left out. `atunko run` names it, with the reason:

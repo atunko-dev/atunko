@@ -58,8 +58,8 @@ test("the demo on the landing page exists", async ({ page, request }) => {
 
 test("tabs work with the keyboard", async ({ page }) => {
   await page.goto("/atunko/0.1/installation.html");
-  const unix = page.getByRole("tab", { name: "macOS and Linux" });
-  const windows = page.getByRole("tab", { name: "Windows" });
+  const unix = page.getByRole("tab", { name: "macOS and Linux" }).first();
+  const windows = page.getByRole("tab", { name: "Windows" }).first();
   await unix.focus();
   await page.keyboard.press("ArrowRight");
   await expect(windows).toBeFocused();
@@ -81,7 +81,7 @@ test("tabs work without access to storage", async ({ page }) => {
   await page.goto("/atunko/0.1/installation.html");
   await expect(page.getByText("%~dp0atunko.jar")).toBeHidden();
   await expect(page.getByText("chmod +x")).toBeVisible();
-  await page.getByRole("tab", { name: "Windows" }).click();
+  await page.getByRole("tab", { name: "Windows" }).first().click();
   await expect(page.getByText("%~dp0atunko.jar")).toBeVisible();
 });
 

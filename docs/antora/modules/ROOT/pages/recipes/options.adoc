@@ -10,7 +10,7 @@ Some recipes work as they are. Others need values: _Rename package name_ has to 
 | Where | How
 
 | Terminal UI
-| Press `o` on the recipe, in the browser or in the run dialog. For a sub-recipe, select it on its own first.
+| Press `o` on the recipe in the browser. For a sub-recipe, select it on its own first.
 
 | Command line
 | Write the options in a xref:recipes/your-own.adoc#yaml[recipe file], and run that recipe with `--recipes-file`.

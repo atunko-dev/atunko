@@ -83,7 +83,7 @@ Large projects have large syntax trees. Limit each daemon with `atunko.daemon.ma
 
 https://github.com/atunko-dev/atunko/issues/new/choose[Open an issue] with:
 
-* the output of `atunko --version` and `java -version`
+* the commit you built atunko from (`git rev-parse --short HEAD` in its directory), and the output of `java -version`
 * the recipe, and the command or the keys you pressed
 * for the terminal UI, the file from `atunko tui --log-file atunko.log`
 * for the daemon, the log file next to its xref:reference/files.adoc#state[registry entry]

@@ -59,7 +59,7 @@ shop                                                      2  PASS
 Total: 2 project(s), 3 change(s), 0 failure(s)
 ----
 
-If one project fails, the others still run, and the exit code is `1`. See xref:guides/workspaces.adoc[].
+If one project fails, the others still run, and the exit code is `1`. A project whose build can't be read is left out with a warning, and doesn't change the exit code. See xref:guides/workspaces.adoc[].
 
 === Run a recipe that needs options, or several recipes
 

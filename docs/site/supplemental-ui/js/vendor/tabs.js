@@ -76,7 +76,10 @@
     })
     if (!this.isSync && 'syncStorageKey' in config && 'syncGroupId' in tabs.dataset) {
       var storageKey = config.syncStorageKey + '-' + tabs.dataset.syncGroupId
-      window[(config.syncStorageScope || 'local') + 'Storage'].setItem(storageKey, tab.dataset.syncId)
+      // atunko: a full storage only means that the choice is not remembered. Keep this when updating the file.
+      try {
+        window[(config.syncStorageScope || 'local') + 'Storage'].setItem(storageKey, tab.dataset.syncId)
+      } catch (e) {}
     }
     if (!e) return
     var loc = window.location

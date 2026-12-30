@@ -109,7 +109,7 @@ Press `l` to replace the highlighted composite recipe with its sub-recipes, or `
 
 Press `d` for a dry run, which writes nothing, or `r` to run and write the changes. The first run in a session takes longest, because atunko has to read the project.
 
-The result lists the files that changed or would change. Press `Enter` on one to compare it before and after.
+The result lists the files that changed or would change. Press `Enter` on one to compare it before and after. In a workspace, the result lists the projects with their number of changes instead.
 
 image::tui-diff.png[A Java file before and after the run,role=shot]
 

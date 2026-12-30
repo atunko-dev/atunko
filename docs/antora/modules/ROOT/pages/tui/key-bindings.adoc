@@ -1,7 +1,9 @@
 = Key bindings
 :description: Every key in the atunko terminal UI, screen by screen.
 
-Press `?` in atunko to see the keys of the current screen. Any key closes the help. In the browser that key also does its own job, so `r` opens the run dialog. In the run dialog it only closes the help.
+Press `?` in atunko to see the keys of the current screen. Press `?` again to close the help. Any other key closes it too, and then does its own job.
+
+WARNING: In the run dialog, `r` closes the help and starts the run, which changes files.
 
 NOTE: There are no vim- or emacs-style keys. `j` and `k` do nothing.
 
@@ -71,7 +73,7 @@ NOTE: There are no vim- or emacs-style keys. `j` and `k` do nothing.
 | `←` `<` | Close a composite recipe
 | `l` | Replace the composite recipe with its sub-recipes
 | `L` | Do that for all composite recipes
-| `o` | Edit the recipe's options
+| `o` | Edit the recipe's options. The editor opens when you go back to the browser
 | `x` | Export as Maven or Gradle configuration
 | `d` | Dry run: preview without writing
 | `r` | Run and write the changes

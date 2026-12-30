@@ -37,12 +37,16 @@ See xref:cli/index.adoc#exit-codes[Exit codes] for the codes of atunko itself.
 
 [source,bash]
 ----
-atunko run -r org.openrewrite.java.RemoveUnusedImports --workspace ~/projects
+status=0
+atunko run -r org.openrewrite.java.RemoveUnusedImports --workspace ~/projects || status=$? # <1>
 
 for repo in ~/projects/*/; do
   git -C "$repo" diff --quiet || echo "changed: $repo"
 done
+
+exit "$status"
 ----
+<1> Remembers whether a project failed, because the loop has an exit code of its own.
 
 == Work with JSON
 

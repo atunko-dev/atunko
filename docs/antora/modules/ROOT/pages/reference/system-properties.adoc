@@ -8,11 +8,11 @@ Set a property with `-D` before `-jar`:
 java -Datunko.daemon.disabled=true -jar atunko.jar run -r <recipe> --project-dir .
 ----
 
-To set one for every run, add it to the xref:installation.adoc#command[wrapper] or to the environment variable `JDK_JAVA_OPTIONS`.
+To set one for every run, add it to the xref:installation.adoc#command[wrapper] or to the environment variable `JDK_JAVA_OPTIONS`. The daemon doesn't get `atunko.gradle.model-repository` from the wrapper, so use `JDK_JAVA_OPTIONS` or `--no-daemon` for that one.
 
 == Daemon and cache
 
-See xref:guides/performance.adoc[]. A daemon keeps the settings it was started with. Stop it with xref:cli/daemon.adoc[`atunko daemon stop`] before you change them.
+See xref:guides/performance.adoc[]. A daemon keeps the settings it was started with. After you change one, stop all daemons with xref:cli/daemon.adoc[`atunko daemon stop --all`].
 
 [cols="2,1,3"]
 |===

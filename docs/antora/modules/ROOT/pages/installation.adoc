@@ -69,7 +69,6 @@ Save this as `atunko.cmd` in a directory on your `PATH`, next to `atunko.jar`:
 
 [source,bash]
 ----
-atunko --version
 atunko search "unused imports"
 ----
 
@@ -84,6 +83,10 @@ org.openrewrite.java.RemoveUnusedImports - Remove imports for types that are not
 
 Pull, build, replace the JAR, and stop the xref:cli/daemon.adoc[daemons] that still run the old one:
 
+[tabs]
+====
+macOS and Linux::
++
 [source,bash]
 ----
 git pull
@@ -92,6 +95,20 @@ rm -f atunko-cli/build/libs/*.jar
 cp atunko-cli/build/libs/atunko-[0-9]*.jar ~/.local/lib/atunko.jar
 atunko daemon stop --all
 ----
+
+Windows::
++
+In PowerShell, with the directory that holds your `atunko.cmd` in the fourth line:
++
+[source,powershell]
+----
+git pull
+Remove-Item atunko-cli\build\libs\*.jar
+.\gradlew.bat :atunko-cli:shadowJar
+Copy-Item atunko-cli\build\libs\atunko-[0-9]*.jar C:\tools\atunko.jar
+atunko daemon stop --all
+----
+====
 
 == Next step
 

@@ -11,7 +11,8 @@ The file ends up in the project, or in the workspace directory when you work on 
 
 [source,text]
 ----
-<project>/atunko/runs/<name>.yml
+<project>/atunko/runs/<name>.yml    # saved in the terminal UI
+<project>/atunko/runs/<name>.yaml   # saved in the web UI
 ----
 
 [source,yaml]
