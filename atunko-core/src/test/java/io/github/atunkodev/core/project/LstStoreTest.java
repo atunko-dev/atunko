@@ -113,6 +113,57 @@ class LstStoreTest {
         assertThat(saved()).isEmpty();
     }
 
+    @Test
+    @SVCs({"atunko:SVC_CORE_0028.1"})
+    void aChangedFileOutsideTheProjectMeansParsingAgain(@TempDir Path outside) throws IOException {
+        Path parent = Files.writeString(outside.resolve("pom.xml"), "<project/>");
+        Path absent = outside.resolve("settings.xml");
+        ProjectInfo info = withScanInputs(parent, absent);
+        List<SourceFile> first = new ProjectSourceParser().parse(project, info);
+        assertThat(ids(new ProjectSourceParser().parse(project, info))).isEqualTo(ids(first));
+
+        Files.writeString(parent, "<project></project>");
+
+        assertThat(ids(new ProjectSourceParser().parse(project, info))).doesNotContainAnyElementsOf(ids(first));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0028.2"})
+    void aLinkInPlaceOfAnEntryDirectoryIsNotFollowed(@TempDir Path elsewhere) throws IOException {
+        parse(new ProjectSourceParser());
+        Path entry = saved().getFirst().getParent();
+        for (Path file : saved()) {
+            Files.delete(file);
+        }
+        try (Stream<Path> files = Files.list(entry)) {
+            for (Path file : files.toList()) {
+                Files.delete(file);
+            }
+        }
+        Files.delete(entry);
+        Path keep = Files.writeString(elsewhere.resolve("keep.txt"), "keep");
+        Files.createSymbolicLink(entry, elsewhere);
+
+        parse(new ProjectSourceParser());
+
+        assertThat(keep).exists();
+        try (Stream<Path> files = Files.list(elsewhere)) {
+            assertThat(files).containsExactly(keep);
+        }
+    }
+
+    private ProjectInfo withScanInputs(Path... files) {
+        ProjectInfo info = ProjectInfo.ofDirectory(project.resolve("src/main/java"), null);
+        return new ProjectInfo(
+                info.modules(),
+                info.buildFiles(),
+                info.buildFileMarkers(),
+                info.markers(),
+                ScanInputs.of(List.of(files)),
+                info.wholeDirectory(),
+                null);
+    }
+
     private List<SourceFile> parse(ProjectSourceParser parser) {
         return parser.parse(
                 project,

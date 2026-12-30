@@ -4,13 +4,17 @@ import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.atunkodev.core.lst.LstCodec;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.CodeSource;
 import java.security.MessageDigest;
@@ -75,9 +79,15 @@ final class LstStore {
                 }
             }
             for (Path file : files) {
-                byte[] content = Files.readAllBytes(file);
-                add(digest, file.toString(), Integer.toString(content.length));
-                digest.update(content);
+                addContent(digest, file);
+            }
+            // What the scan read can lie outside the project, like a parent pom, and need not exist.
+            for (Path input : project.scanInputs().files()) {
+                if (Files.isRegularFile(input)) {
+                    addContent(digest, input);
+                } else {
+                    add(digest, input.toString(), "absent");
+                }
             }
             for (Path entry : project.classpath()) {
                 InputFingerprint stamps =
@@ -96,6 +106,28 @@ final class LstStore {
         }
     }
 
+    /**
+     * The size and modification time of the project's files. A file edited and reverted while it was parsed has its old
+     * content again, but not its old time.
+     */
+    String stamp(ProjectInfo project) {
+        StringBuilder stamp = new StringBuilder();
+        for (Path file : project.files()) {
+            try {
+                BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);
+                stamp.append(file)
+                        .append(' ')
+                        .append(attributes.size())
+                        .append(' ')
+                        .append(attributes.lastModifiedTime())
+                        .append('\n');
+            } catch (IOException e) {
+                stamp.append(file).append(" unreadable\n");
+            }
+        }
+        return stamp.toString();
+    }
+
     Optional<ParsedSources> load(Path root, String key) {
         Path entry = entryDir(root);
         Path sources = entry.resolve(key + ".lst");
@@ -103,6 +135,8 @@ final class LstStore {
             return Optional.empty();
         }
         try {
+            requirePrivate(dir);
+            requirePrivate(entry);
             Set<SourceCapability> capabilities = EnumSet.noneOf(SourceCapability.class);
             Files.readAllLines(entry.resolve(key + ".capabilities"))
                     .forEach(name -> capabilities.add(SourceCapability.valueOf(name)));
@@ -171,6 +205,33 @@ final class LstStore {
         } catch (FileAlreadyExistsException e) {
             LOG.log(Level.FINEST, "Already there: " + directory, e);
         }
+        requirePrivate(directory);
+    }
+
+    /**
+     * Fails unless the directory is a real one that only the current user can access: what is read from it is trusted,
+     * and files in it are deleted.
+     */
+    static void requirePrivate(Path directory) throws IOException {
+        if (!directory.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            return;
+        }
+        PosixFileAttributes attributes =
+                Files.readAttributes(directory, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        boolean own = attributes.isDirectory()
+                && PosixFilePermissions.toString(attributes.permissions()).endsWith("------");
+        if (own) {
+            // Whoever creates a file owns it: the directory has to belong to the same user.
+            Path probe = Files.createTempFile(directory, "tmp", ".owner");
+            try {
+                own = Files.getOwner(probe).equals(attributes.owner());
+            } finally {
+                Files.delete(probe);
+            }
+        }
+        if (!own) {
+            throw new IOException("Not a directory only you can access: " + directory);
+        }
     }
 
     /** Tells one build of the jar or class directory a class came from apart from the next. */
@@ -193,6 +254,16 @@ final class LstStore {
             return location + " " + size + " " + newest;
         } catch (URISyntaxException e) {
             throw new IOException(e);
+        }
+    }
+
+    private static void addContent(MessageDigest digest, Path file) throws IOException {
+        add(digest, file.toString(), Long.toString(Files.size(file)));
+        byte[] buffer = new byte[64 * 1024];
+        try (InputStream in = Files.newInputStream(file)) {
+            for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+                digest.update(buffer, 0, read);
+            }
         }
     }
 
