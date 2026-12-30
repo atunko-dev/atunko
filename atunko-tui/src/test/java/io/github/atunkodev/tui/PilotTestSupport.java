@@ -205,9 +205,12 @@ final class PilotTestSupport implements AutoCloseable {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         try {
             // A runner that has quit no longer empties its queue
-            while (runnerThread.isAlive() && System.nanoTime() < deadline) {
+            while (runnerThread.isAlive()) {
                 if (handled.await(10, TimeUnit.MILLISECONDS)) {
                     return;
+                }
+                if (System.nanoTime() >= deadline) {
+                    throw new AssertionError("Headless TUI did not handle its events within 5s");
                 }
             }
         } catch (InterruptedException e) {
