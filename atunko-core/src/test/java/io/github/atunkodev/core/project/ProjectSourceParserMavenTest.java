@@ -166,7 +166,7 @@ class ProjectSourceParserMavenTest {
     }
 
     private static ProjectInfo projectAt(Path dir) {
-        return new ProjectInfo(List.of(), List.of(dir));
+        return ProjectInfo.ofDirectory(dir, null);
     }
 
     private static SourceFile pom(ParsedSources parsed, String sourcePath) {

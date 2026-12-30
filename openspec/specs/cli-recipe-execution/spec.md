@@ -1,11 +1,16 @@
 ## Purpose
 
 Execute OpenRewrite recipes against a target project via the `atunko run` CLI subcommand, applying transformations to source files on disk.
-
 ## Requirements
-
 ### Requirement: CLI_0003
 The system SHALL implement CLI_0003.
 
 #### Scenario: SVC_CLI_0003
 The system SHALL pass SVC_CLI_0003.
+
+### Requirement: CLI_0003.1
+The system SHALL implement CLI_0003.1.
+
+#### Scenario: SVC_CLI_0003.1
+The system SHALL pass SVC_CLI_0003.1.
+

@@ -53,7 +53,7 @@ public class DaemonServer implements AutoCloseable {
     private final Duration idleTimeout;
     private final Supplier<RecipeExecutionEngine> engineSupplier;
     private volatile RecipeExecutionEngine engine;
-    private final JavaSourcesCache cache;
+    private final ProjectSources sources;
     private final DaemonRegistry registry;
 
     private final ServerSocket serverSocket;
@@ -73,7 +73,7 @@ public class DaemonServer implements AutoCloseable {
         this.idleTimeout = idleTimeout;
         this.engineSupplier = engineSupplier;
         this.registry = registry;
-        this.cache = new JavaSourcesCache(this.projectRoot);
+        this.sources = new ProjectSources(this.projectRoot);
         this.token = newToken();
         // Port 0: the OS picks a free ephemeral port, which the registry entry then advertises. Fixing a port
         // would collide with a second daemon and with anything else on the machine.
@@ -249,15 +249,12 @@ public class DaemonServer implements AutoCloseable {
                 engine = null;
                 return new DaemonMessage.Failure("the recipe module configuration changed", true);
             }
-            int parsesBefore = cache.parseCount();
-            var sources = cache.get();
-            boolean fromCache = cache.parseCount() == parsesBefore;
-
+            ProjectSources.Loaded project = sources.get();
             List<DaemonMessage.ChangedFile> changed =
-                    engine().execute(request.recipes(), sources).orThrow().changes().stream()
+                    engine().execute(request.recipes(), project.sources()).orThrow().changes().stream()
                             .map(DaemonMessage.ChangedFile::of)
                             .toList();
-            return new DaemonMessage.ExecuteResult(changed, List.of(), fromCache);
+            return new DaemonMessage.ExecuteResult(changed, project.warnings(), project.fromCache());
         } catch (RecipeExecutionException e) {
             // The recipe itself is at fault, so running it in-process would only fail again.
             return new DaemonMessage.RecipeFailed(e.getMessage());

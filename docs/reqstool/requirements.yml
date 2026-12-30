@@ -1300,13 +1300,13 @@ requirements:
     description: >-
       Before a project has been parsed, the capability set used for badging shall be
       seeded from the detected project type — MAVEN when the project root has a
-      pom.xml — and shall be replaced by the capabilities the parse actually produced
-      as soon as the project is parsed; GRADLE shall never be hinted, because Gradle
-      build files are not parsed at all
+      pom.xml, GRADLE when it has a Gradle build or settings file — and shall be
+      replaced by the capabilities the parse actually produced as soon as the project
+      is parsed
     references:
       requirement_ids: ["CORE_0016"]
     categories: [functional-suitability, interaction-capability]
-    revision: 0.1.0
+    revision: 0.2.0
 
   - id: CORE_0017
     title: Core — Lazy Session Initialisation
@@ -2083,5 +2083,96 @@ requirements:
       them when running recipes and when saving or exporting the configuration
     references:
       requirement_ids: ["WEB_0001.12", "WEB_0001.9"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0025
+    title: "Core — One Complete Project Parser"
+    significance: shall
+    description: >-
+      Every front end shall parse a project with the same parser, covering the sources and
+      resources of all its modules and its build files
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0025.1
+    title: "Core — Complete Maven Project Scan"
+    significance: shall
+    description: >-
+      The Maven scan shall cover main and test sources and resources of every module and
+      resolve the dependencies of each source set without running Maven and without a
+      prior build of the project
+    references:
+      requirement_ids: ["CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0025.2
+    title: "Core — Gradle Build Files"
+    significance: shall
+    description: >-
+      Gradle build scripts, settings, version catalogs, gradle.properties and wrapper
+      properties shall be parsed together with OpenRewrite's Gradle build model; when the
+      model cannot be read they shall be parsed without it, and the GRADLE capability shall
+      not be reported
+    references:
+      requirement_ids: ["CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0025.3
+    title: "Core — Module and Source Set Markers"
+    significance: shall
+    description: >-
+      Every parsed file shall carry OpenRewrite's markers for its module, its source set
+      and its Java version, as far as they are known, and for the code style detected in
+      the project
+    references:
+      requirement_ids: ["CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0025.4
+    title: "Core — Scan Again After Build Changes"
+    significance: shall
+    description: >-
+      When a build file that a project scan depended on has changed, the project shall be
+      scanned again before it is parsed for the next run
+    references:
+      requirement_ids: ["CORE_0025", "CORE_0018"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CLI_0003.1
+    title: "CLI — Run Parses the Complete Project"
+    significance: shall
+    description: >-
+      The run command shall parse the complete project; a directory without a build file, or
+      one whose build cannot be read, shall be parsed without dependency information, in the
+      second case with a warning naming the cause
+    references:
+      requirement_ids: ["CLI_0003", "CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0023.9
+    title: "Core — Daemon Uses the Complete Project Parser"
+    significance: shall
+    description: >-
+      The daemon shall scan and parse a project exactly as a run without a daemon does,
+      and shall pass scan warnings on to the client
+    references:
+      requirement_ids: ["CORE_0023", "CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0024.7
+    title: "Core — File Encoding Kept"
+    significance: shall
+    description: >-
+      A changed text file shall be written in the encoding it was read in, including a
+      byte order mark, and a binary file byte for byte
+    references:
+      requirement_ids: ["CORE_0024"]
     categories: [functional-suitability]
     revision: 0.1.0

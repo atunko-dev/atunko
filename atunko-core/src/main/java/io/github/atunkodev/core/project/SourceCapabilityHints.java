@@ -12,13 +12,9 @@ import java.util.Set;
  * opens. Without a hint every {@code org.openrewrite.maven.*} recipe would be badged "needs Maven" on a Maven project
  * until the user's first run — badges that are wrong in the common case.
  *
- * <p>The hint is deliberately narrow: it reports {@link SourceCapability#MAVEN} exactly when the project root has a
- * {@code pom.xml}, which is the same signal {@link ProjectScannerFactory} uses to choose the Maven scanner. It is
- * replaced wholesale by the real capability set as soon as {@link ProjectSourceParser} has parsed the project, so a
- * pom that turns out not to resolve corrects itself on the first run.
- *
- * <p>{@link SourceCapability#GRADLE} is never hinted: Gradle build files are not parsed at all, so no run can ever
- * make Gradle recipes applicable and pretending otherwise would be dishonest.
+ * <p>The hint uses the same signal as {@link ProjectScannerFactory}: a {@code pom.xml} or a Gradle build in the project
+ * root. It is replaced wholesale by the real capability set as soon as {@link ProjectSourceParser} has parsed the
+ * project, so a build that turns out not to resolve corrects itself on the first run.
  */
 @Requirements({"atunko:CORE_0016.3"})
 public final class SourceCapabilityHints {
@@ -31,7 +27,10 @@ public final class SourceCapabilityHints {
         if (projectDir == null) {
             return Set.of();
         }
-        Path pom = projectDir.toAbsolutePath().normalize().resolve("pom.xml");
-        return Files.isRegularFile(pom) ? Set.of(SourceCapability.MAVEN) : Set.of();
+        Path dir = projectDir.toAbsolutePath().normalize();
+        if (Files.isRegularFile(dir.resolve(MavenPoms.POM))) {
+            return Set.of(SourceCapability.MAVEN);
+        }
+        return GradleProjectScanner.isGradleProject(dir) ? Set.of(SourceCapability.GRADLE) : Set.of();
     }
 }

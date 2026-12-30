@@ -141,13 +141,12 @@ These were the open questions; all four were resolved when Phase 2 was implement
 
 ## Deviation from this plan
 
-Phase 1 assumed the CLI parsed through `ProjectSourceParser` and a `ParsedSourcesCache`.
-It does not: `RunCommand`'s single-project path uses `JavaSourceParser`, which walks
-`**/*.java` with no build-system scan. The daemon therefore parses through
-`JavaSourceParser` too — parsing more thoroughly inside the daemon would make its results
-differ from `--no-daemon`, and a daemon that changes your output is a far worse bug than
-one that parses no better than the CLI already did.
+The first version of the daemon parsed only `.java` files, because `atunko run` did so too and
+the daemon must not change a run's result. Since the change `full-project-parser` (CORE_0025),
+the command line, the daemon, the TUI and the Web UI all load projects with `ProjectLoader` or the
+scanners behind it and parse them with `ProjectSourceParser`, as this plan assumed.
 
-The invalidation logic is still shared: `InputFingerprint` was extracted from
+The daemon keeps its trees in `ProjectSources`, which wraps the same `ParsedSourcesCache` as the
+in-process cache. `InputFingerprint` was extracted from
 `ParsedSourcesCache` into `atunko-core`, so both caches answer "did the input change?"
 with one implementation instead of two that can drift.

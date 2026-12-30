@@ -32,8 +32,10 @@ openrewrite-xml = { module = "org.openrewrite:rewrite-xml" }
 openrewrite-yaml = { module = "org.openrewrite:rewrite-yaml" }
 openrewrite-json = { module = "org.openrewrite:rewrite-json" }
 openrewrite-properties = { module = "org.openrewrite:rewrite-properties" }
+openrewrite-toml = { module = "org.openrewrite:rewrite-toml" }
 openrewrite-maven = { module = "org.openrewrite:rewrite-maven" }
 openrewrite-gradle = { module = "org.openrewrite:rewrite-gradle" }
+openrewrite-gradle-tooling-model = { module = "org.openrewrite.gradle.tooling:model", version.ref = "openrewrite-core" }
 
 # OpenRewrite recipe modules. Apache-licensed only: Moderne Source Available License modules must not be shipped,
 # users load them through recipe-modules.yml.

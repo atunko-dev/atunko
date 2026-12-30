@@ -13,10 +13,9 @@ import java.util.zip.CRC32;
 /**
  * A stamp of the files a parse consumed, used to decide whether a cached parse result is still valid.
  *
- * <p>Two independent caches need this — {@link ParsedSourcesCache} over a scanned {@link ProjectInfo}, and the
- * daemon over the plain {@code **}{@code /*.java} set that {@link JavaSourceParser} walks — and "has this input
- * changed?" is the load-bearing correctness question in both. It lives here so there is one answer, not two that
- * can drift apart.
+ * <p>{@link ParsedSourcesCache} stamps the files of a {@link ProjectInfo} to know when to parse again, and
+ * {@link ScanInputs} the build files behind it to know when to scan again. "Has this input changed?" is the
+ * load-bearing correctness question in both, so there is one answer to it.
  *
  * <p>Content is hashed for sources, whose bytes decide recipe output. Classpath entries are stamped by size and
  * mtime only: a rebuilt jar still invalidates, without paying to read every dependency on every lookup.

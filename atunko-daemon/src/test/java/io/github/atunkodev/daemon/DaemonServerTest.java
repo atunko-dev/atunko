@@ -353,4 +353,46 @@ class DaemonServerTest {
                         failed -> assertThat(failed.message())
                                 .contains("org.openrewrite.java.ChangeType", "oldFullyQualifiedTypeName"));
     }
+
+    @Test
+    @Timeout(180)
+    @SVCs({"atunko:SVC_CORE_0023.9"})
+    void parsesBuildFilesAndResourcesAndPassesOnWarnings() throws Exception {
+        Files.writeString(projectRoot.resolve("pom.xml"), """
+            <project>
+              <modelVersion>4.0.0</modelVersion>
+              <parent>
+                <groupId>com.example.missing</groupId>
+                <artifactId>parent</artifactId>
+                <version>1.0</version>
+              </parent>
+              <artifactId>sample</artifactId>
+            </project>
+            """);
+        Files.writeString(projectRoot.resolve("app.properties"), "old.key=1\n");
+        start(Duration.ofMinutes(5));
+        var rename = new RecipeEntry(
+                "org.openrewrite.properties.ChangePropertyKey",
+                Map.of("oldPropertyKey", "old.key", "newPropertyKey", "new.key"),
+                null);
+        var request = new DaemonMessage.Execute(List.of(rename), false);
+
+        var broken = (DaemonMessage.ExecuteResult) exchange(server.token(), request);
+        assertThat(broken.changedFiles())
+                .extracting(DaemonMessage.ChangedFile::path)
+                .containsExactly("app.properties");
+        assertThat(broken.warnings()).singleElement().asString().contains("com.example.missing");
+
+        // Repairing the build must be noticed without restarting the daemon.
+        Files.writeString(projectRoot.resolve("pom.xml"), """
+            <project>
+              <modelVersion>4.0.0</modelVersion>
+              <groupId>com.example</groupId>
+              <artifactId>sample</artifactId>
+              <version>1.0</version>
+            </project>
+            """);
+        var repaired = (DaemonMessage.ExecuteResult) exchange(server.token(), request);
+        assertThat(repaired.warnings()).isEmpty();
+    }
 }

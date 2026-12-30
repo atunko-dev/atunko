@@ -16,8 +16,9 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.Result;
 import org.openrewrite.SourceFile;
-// No public factory for LargeSourceSet exists in OpenRewrite 8.x — InMemoryLargeSourceSet is the only option
 import org.openrewrite.internal.InMemoryLargeSourceSet;
+import org.openrewrite.quark.Quark;
+// No public factory for LargeSourceSet exists in OpenRewrite 8.x — InMemoryLargeSourceSet is the only option
 
 public class RecipeExecutionEngine {
 
@@ -119,7 +120,12 @@ public class RecipeExecutionEngine {
         List<FileChange> netChanges() {
             List<FileChange> changes = new ArrayList<>();
             touched.forEach((id, file) -> {
-                FileChange change = toFileChange(file, current.get(id));
+                SourceFile after = current.get(id);
+                if (after instanceof Quark) {
+                    // A file that was seen but not read; there is no content to write.
+                    return;
+                }
+                FileChange change = toFileChange(file, after);
                 if (change.previousPath() != null || !change.after().equals(change.before())) {
                     changes.add(change);
                 }
@@ -127,10 +133,11 @@ public class RecipeExecutionEngine {
             for (Touched file : deleted) {
                 changes.add(new FileChange(
                         file.original().getSourcePath(),
-                        file.original().printAll(),
+                        FileContent.describe(file.original()),
                         null,
                         null,
-                        List.copyOf(file.recipeNames())));
+                        List.copyOf(file.recipeNames()),
+                        null));
             }
             return changes;
         }
@@ -140,12 +147,14 @@ public class RecipeExecutionEngine {
             SourceFile original = file.original();
             Path path = after.getSourcePath();
             boolean moved = original != null && !original.getSourcePath().equals(path);
+            FileContent content = FileContent.of(after);
             return new FileChange(
                     path,
-                    original != null ? original.printAll() : null,
-                    after.printAll(),
+                    original != null ? FileContent.describe(original) : null,
+                    content.text(),
                     moved ? original.getSourcePath() : null,
-                    List.copyOf(file.recipeNames()));
+                    List.copyOf(file.recipeNames()),
+                    content.raw());
         }
     }
 }

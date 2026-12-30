@@ -3,6 +3,7 @@ package io.github.atunkodev.core.project;
 import io.github.reqstool.annotations.Requirements;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.logging.Logger;
 
 /**
  * Application session state set once at startup before the UI launches. Shared by both the TUI and
@@ -10,6 +11,8 @@ import java.util.List;
  * workspace of size 1.
  */
 public final class SessionHolder {
+
+    private static final Logger LOG = Logger.getLogger(SessionHolder.class.getName());
 
     private static volatile List<ProjectEntry> entries = List.of();
     private static volatile Path workspaceRoot = null;
@@ -79,6 +82,9 @@ public final class SessionHolder {
         }
         ProjectScanner scanner = pendingScanner != null ? pendingScanner : ProjectScannerFactory.detect(dir);
         ProjectInfo info = scanner.scan(dir);
+        if (info.warning() != null) {
+            LOG.warning(info.warning());
+        }
         entries = List.of(new ProjectEntry(dir, info));
         clearPendingScan();
     }

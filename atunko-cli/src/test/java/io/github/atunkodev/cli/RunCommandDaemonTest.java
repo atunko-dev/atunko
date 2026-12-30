@@ -198,4 +198,77 @@ class RunCommandDaemonTest {
         assertThat(inProcess.stderr()).contains("oldFullyQualifiedTypeName");
         assertThat(sourceNow()).isEqualTo(original);
     }
+
+    @Test
+    @Timeout(600)
+    @SVCs({"atunko:SVC_CLI_0003.1", "atunko:SVC_CORE_0023.9"})
+    void changesBuildFilesTheSameWayWithAndWithoutTheDaemon() throws Exception {
+        Path pom = projectDir.resolve("pom.xml");
+        String original = """
+            <project>
+              <modelVersion>4.0.0</modelVersion>
+              <groupId>com.example</groupId>
+              <artifactId>sample</artifactId>
+              <version>1.0</version>
+              <dependencies>
+                <dependency>
+                  <groupId>commons-io</groupId>
+                  <artifactId>commons-io</artifactId>
+                  <version>2.11.0</version>
+                </dependency>
+                <dependency>
+                  <groupId>commons-io</groupId>
+                  <artifactId>commons-io</artifactId>
+                  <version>2.11.0</version>
+                </dependency>
+              </dependencies>
+            </project>
+            """;
+        String recipe = "org.openrewrite.maven.RemoveDuplicateDependencies";
+
+        Files.writeString(pom, original);
+        CommandLineFixture inProcess = CommandLineFixture.create();
+        inProcess.execute("run", "-r", recipe, "--project-dir", projectDir.toString(), "--no-daemon");
+        String afterInProcess = Files.readString(pom);
+
+        Files.writeString(pom, original);
+        CommandLineFixture viaDaemon = CommandLineFixture.create();
+        viaDaemon.execute("run", "-r", recipe, "--project-dir", projectDir.toString());
+
+        assertThat(inProcess.stdout()).contains("Changed: pom.xml");
+        assertThat(afterInProcess).containsOnlyOnce("<artifactId>commons-io</artifactId>");
+        assertThat(Files.readString(pom)).isEqualTo(afterInProcess);
+        assertThat(viaDaemon.stdout()).isEqualTo(inProcess.stdout());
+        assertThat(inProcess.stderr()).doesNotContain("Warning");
+    }
+
+    @Test
+    @Timeout(600)
+    @SVCs({"atunko:SVC_CLI_0003.1", "atunko:SVC_CORE_0023.9"})
+    void unreadableBuildIsWarnedAboutWithAndWithoutTheDaemon() throws Exception {
+        String original = sourceNow();
+        Files.writeString(
+                projectDir.resolve("pom.xml"),
+                "<project><modelVersion>4.0.0</modelVersion><parent>"
+                        + "<groupId>com.example.missing</groupId><artifactId>parent</artifactId><version>1</version>"
+                        + "</parent><artifactId>sample</artifactId></project>");
+
+        CommandLineFixture inProcess = CommandLineFixture.create();
+        int inProcessExit =
+                inProcess.execute("run", "-r", RECIPE, "--project-dir", projectDir.toString(), "--no-daemon");
+        assertThat(sourceNow()).doesNotContain("import java.util.List;");
+        Files.writeString(projectDir.resolve("Sample.java"), original);
+        CommandLineFixture viaDaemon = CommandLineFixture.create();
+        int daemonExit = viaDaemon.execute("run", "-r", RECIPE, "--project-dir", projectDir.toString());
+
+        assertThat(inProcessExit).isZero();
+        assertThat(daemonExit).isZero();
+        assertThat(inProcess.stderr())
+                .contains("Warning: Cannot read the build")
+                .contains("com.example.missing");
+        assertThat(viaDaemon.stderr())
+                .contains("Warning: Cannot read the build")
+                .contains("com.example.missing");
+        assertThat(sourceNow()).doesNotContain("import java.util.List;");
+    }
 }
