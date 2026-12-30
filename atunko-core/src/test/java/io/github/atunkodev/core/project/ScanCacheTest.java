@@ -40,6 +40,11 @@ class ScanCacheTest {
         root = Files.createDirectories(temp.resolve("project")).toRealPath();
         Files.writeString(root.resolve("build.gradle"), "plugins { id 'java' }");
         Files.createDirectories(root.resolve("src/main/java"));
+        // Older than any scan, however coarse the file system's clock is.
+        for (String dir : List.of("src/main/java", "src/main", "src")) {
+            Files.setLastModifiedTime(
+                    root.resolve(dir), FileTime.from(Instant.now().minusSeconds(60)));
+        }
         jar = Files.writeString(temp.resolve("library.jar"), "jar");
         buildFile = root.resolve("build.gradle");
     }

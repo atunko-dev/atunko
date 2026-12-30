@@ -132,13 +132,16 @@ public final class ScanCache {
 
     private void save(Path file, String before, FileTime started, ProjectInfo project) {
         try {
-            // A source directory that appeared during the scan may be missing from its result.
+            // A source directory that appeared during the scan may be missing from its result. Stamped before the
+            // check:
+            // one that appears in between is then either noticed here or not part of the stamp.
+            String after = resultStamp(project);
             if (started == null || directoriesChangedSince(started, project)) {
                 return;
             }
             Path temporary = Files.createTempFile(dir, "tmp", ".scan");
             try {
-                codec.writeValue(new Entry(clock.millis(), before, resultStamp(project), project), temporary);
+                codec.writeValue(new Entry(clock.millis(), before, after, project), temporary);
                 Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE);
             } finally {
                 Files.deleteIfExists(temporary);
@@ -214,7 +217,7 @@ public final class ScanCache {
                 List<Path> watched = new ArrayList<>(directories(dir));
                 watched.add(dir);
                 for (Path directory : watched) {
-                    if (Files.getLastModifiedTime(directory).compareTo(time) > 0) {
+                    if (Files.getLastModifiedTime(directory).compareTo(time) >= 0) {
                         return true;
                     }
                 }
