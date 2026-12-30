@@ -999,6 +999,8 @@ public class TuiController {
             List<String> subNames =
                     recipe.get().recipeList().stream().map(RecipeInfo::name).toList();
             runOrder.addAll(orderIndex, subNames);
+            // A sub-recipe with options of its own is already listed beside its composite.
+            runOrder = new ArrayList<>(new LinkedHashSet<>(runOrder));
             if (selectedRecipes.remove(name)) {
                 selectedRecipes.addAll(subNames);
             }

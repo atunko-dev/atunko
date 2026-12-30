@@ -915,6 +915,24 @@ class TuiControllerTest {
     }
 
     @Test
+    @SVCs({"atunko:SVC_TUI_0001.17.4"})
+    void flattenRunRecipeListsAConfiguredSubRecipeOnce() {
+        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        controller.moveDown(); // highlight Composite
+        controller.toggleSelection(); // select Composite
+        controller.setRecipeOption("org.test.Sub1", "targetVersion", "17");
+        controller.openConfirmRun();
+        // Sub1 stands beside Composite; highlight Composite wherever it is
+        for (int i = 0; i < controller.runOrder().indexOf("org.test.Composite"); i++) {
+            controller.moveRunHighlightDown();
+        }
+
+        controller.flattenRunRecipe();
+
+        assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Sub1", "org.test.Sub2");
+    }
+
+    @Test
     @SVCs({"atunko:SVC_TUI_0001.14"})
     void flattenRunRecipeNonCompositeDoesNothing() {
         TuiController controller = new TuiController(RECIPES);
