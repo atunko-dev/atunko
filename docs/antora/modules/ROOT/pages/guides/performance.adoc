@@ -23,7 +23,7 @@ Started an atunko daemon for . (stop it with `atunko daemon stop`, or use --no-d
 * There is one daemon for each project, and at most three in total. A fourth replaces the one that has been idle longest.
 * A daemon stops after 30 minutes without work.
 * If a daemon can't be used, atunko says so and runs the recipe without it. The result is the same.
-* After an update of atunko, old daemons are replaced.
+* A daemon from another version of atunko is replaced. A build from source keeps its version number, so run `atunko daemon stop --all` after you xref:installation.adoc[update] it.
 
 xref:cli/daemon.adoc[`atunko daemon`] shows and stops them.
 
@@ -43,10 +43,11 @@ You don't need to do anything after editing files, switching branches or changin
 
 == Configure it
 
-These are Java system properties, so they go before `-jar`:
+These are Java system properties, so they go before `-jar`. A daemon keeps the settings it was started with, so stop it first:
 
 [source,bash]
 ----
+atunko daemon stop
 java -Datunko.daemon.max-heap=2g -jar atunko.jar run -r <recipe> --project-dir .
 ----
 
@@ -72,7 +73,7 @@ java -Datunko.daemon.max-heap=2g -jar atunko.jar run -r <recipe> --project-dir .
 
 | `atunko.lst.cache.disabled`
 | `false`
-| `true` parses the project on every run, also in the terminal and web UI.
+| `true` makes the terminal and web UI parse the project on every run. It has no effect on a daemon. Use `--no-daemon` for that.
 |===
 
 xref:reference/system-properties.adoc[] lists all properties.

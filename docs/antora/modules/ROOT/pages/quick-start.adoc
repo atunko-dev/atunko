@@ -46,11 +46,11 @@ Press `Enter` on a file to see it before and after.
 .One file, before and after
 image::tui-diff.png[Two panes with the same Java file before and after the run. Two imports are gone on the right,role=shot]
 
-Press `Esc` to go back.
+Press `Esc` to go back to the list of files, and `Esc` again for the recipe browser.
 
 == 3. Run it
 
-Press `r` in the run dialog to write the changes. Or leave the terminal UI and run the recipe by name:
+The recipe is still selected. Press `r` to open the run dialog, and `r` again to write the changes. Or leave the terminal UI and run the recipe by name:
 
 [source,bash]
 ----

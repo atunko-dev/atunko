@@ -13,7 +13,14 @@
 Every file is an SVG with a PNG next to it, except the small icon, which is an SVG here and an ICO file on the site. The
 PNG files are transparent, apart from the icon and the social preview.
 
-The SVG files are the masters. After changing one, run `npm ci && npm run brand` in `docs/site` to render the PNG and
-ICO files again, including the site's copies in `docs/site/supplemental-ui/img/`.
+The SVG files are the masters. After changing one, render the PNG and ICO files again, including the site's copies in
+`docs/site/supplemental-ui/img/`:
+
+```bash
+cd docs/site
+npm ci
+npx playwright install chromium   # once. On Linux, add --with-deps if system libraries are missing
+npm run brand
+```
 
 See [BRAND.md](BRAND.md) for colours and rules.

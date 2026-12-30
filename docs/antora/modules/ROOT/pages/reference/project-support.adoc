@@ -22,8 +22,10 @@ If Gradle can't reach Maven Central, set `atunko.gradle.model-repository` to a m
 
 [source,bash]
 ----
-java -Datunko.gradle.model-repository=https://repo.example.com/maven -jar atunko.jar run ...
+java -Datunko.gradle.model-repository=https://repo.example.com/maven -jar atunko.jar run --no-daemon ...
 ----
+
+A daemon doesn't get this setting, hence `--no-daemon`.
 
 Without the plugin, atunko prints a warning, and recipes that need Gradle's dependency information find less.
 

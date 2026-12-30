@@ -34,7 +34,7 @@ Press `/`, type a word and press `Enter`. The search looks at names, description
 
 === Filter by tag
 
-Press `t` for the tag browser. Select one or more tags with `Space`, press `/` to filter a long list of tags, and `Esc` to go back to the recipes that have them.
+Press `t` for the tag browser. Select one or more tags with `Space`, and press `Enter` to see the recipes that have them. `/` filters a long list of tags, and `Esc` clears the selected ones.
 
 image::tui-tags.png[List of tags with a check box for each,role=shot]
 
@@ -57,7 +57,7 @@ Both lists are kept between sessions, in xref:reference/files.adoc#config[your c
 
 == Read about a recipe
 
-The right-hand pane shows the highlighted recipe: its full name, description and tags, and which larger recipes include it. Press `Enter` for a full-screen view that also lists options and sub-recipes.
+The right-hand pane shows the highlighted recipe: its full name, description and tags, and which larger recipes include it. Press `Enter` for a full-screen view that also lists sub-recipes, or `o` to see its options.
 
 === Recipes made of other recipes
 
@@ -113,7 +113,7 @@ The result lists the files that changed or would change. Press `Enter` on one to
 
 image::tui-diff.png[A Java file before and after the run,role=shot]
 
-If a recipe can't run, for example because an option is missing, or fails on any file, you get a message and nothing is written. What a recipe only warns about is listed below the changed files.
+If a recipe can't run, for example because an option is missing, or fails on any file, you get a message and nothing is written to that project. In a workspace, the other projects are still changed. What a recipe only warns about is listed below the changed files.
 
 == Keep a selection for later
 

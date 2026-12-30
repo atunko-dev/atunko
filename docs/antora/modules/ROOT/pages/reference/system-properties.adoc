@@ -12,7 +12,7 @@ To set one for every run, add it to the xref:installation.adoc#command[wrapper] 
 
 == Daemon and cache
 
-See xref:guides/performance.adoc[].
+See xref:guides/performance.adoc[]. A daemon keeps the settings it was started with. Stop it with xref:cli/daemon.adoc[`atunko daemon stop`] before you change them.
 
 [cols="2,1,3"]
 |===
@@ -22,7 +22,7 @@ See xref:guides/performance.adoc[].
 | `atunko.daemon.idle-timeout` | `PT30M` | How long an idle daemon stays, in seconds or as a duration
 | `atunko.daemon.max` | `3` | How many daemons to keep
 | `atunko.daemon.max-heap` | Java's default | The most memory for each daemon, such as `2g`
-| `atunko.lst.cache.disabled` | `false` | `true` parses the project on every run
+| `atunko.lst.cache.disabled` | `false` | `true` makes the terminal and web UI parse the project on every run. For the command line, use `--no-daemon`
 |===
 
 == Gradle

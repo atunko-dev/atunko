@@ -11,7 +11,7 @@ image::architecture.svg[Three front ends (terminal UI, web UI, command line) sha
 . *Scan.* atunko asks Maven or Gradle about the project: modules, source directories and dependencies. See xref:reference/project-support.adoc[].
 . *Parse.* OpenRewrite turns every source file into a _lossless semantic tree_ (LST). It knows the type of each expression, and keeps every space and comment, so an unchanged line is written back exactly as it was.
 . *Run.* The selected recipes run in order, each on the result of the one before it.
-. *Show or write.* A dry run shows the difference. A real run writes the changed files, and moves the ones that a recipe renames. If any recipe can't run, nothing is written.
+. *Show or write.* A dry run shows the difference. A real run writes the changed files, and moves the ones that a recipe renames. If a recipe fails, the terminal UI and the command line write nothing to that project.
 
 Parsing takes most of the time, so atunko keeps the parsed trees in memory between runs. See xref:guides/performance.adoc[].
 

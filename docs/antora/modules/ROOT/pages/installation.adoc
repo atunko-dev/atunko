@@ -5,7 +5,7 @@ atunko is a single runnable JAR.
 
 == Requirements
 
-* Java 25 or later.
+* JDK 25 to build atunko. To run the JAR, Java 25 or later.
 * Git, to clone the repository.
 * Network access on first use, to download the libraries of the project you work on.
 
@@ -45,6 +45,13 @@ exec java --sun-misc-unsafe-memory-access=allow -jar "$HOME/.local/lib/atunko.ja
 EOF
 chmod +x ~/.local/bin/atunko
 ----
++
+If your shell doesn't find `atunko` afterwards, add the directory to your `PATH`, for example in `~/.zshrc` or `~/.bashrc`:
++
+[source,bash]
+----
+export PATH="$HOME/.local/bin:$PATH"
+----
 
 Windows::
 +
@@ -75,16 +82,16 @@ org.openrewrite.java.RemoveUnusedImports - Remove imports for types that are not
 
 == Update
 
-Pull, build and replace the JAR:
+Pull, build, replace the JAR, and stop the xref:cli/daemon.adoc[daemons] that still run the old one:
 
 [source,bash]
 ----
 git pull
+rm -f atunko-cli/build/libs/*.jar
 ./gradlew :atunko-cli:shadowJar
 cp atunko-cli/build/libs/atunko-[0-9]*.jar ~/.local/lib/atunko.jar
+atunko daemon stop --all
 ----
-
-A xref:cli/daemon.adoc[daemon] that an older version started is replaced the next time you run a recipe.
 
 == Next step
 

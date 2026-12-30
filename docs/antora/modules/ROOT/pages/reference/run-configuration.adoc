@@ -32,7 +32,7 @@ recipes:
 
 | `recipes`
 | list, required
-| The recipes, in the order they run.
+| The recipes, in the order they run. The web UI sorts them by name when it loads the file, so check the order in its run dialog.
 
 | `workspace`
 | object

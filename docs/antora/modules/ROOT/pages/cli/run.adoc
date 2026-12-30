@@ -12,7 +12,7 @@ atunko run -r <recipe> (--project-dir <path> | --workspace <path>)
            [--recipe-jar <path>]... [--recipes-file <path>]...
 ----
 
-WARNING: `run` changes files directly and has no preview. Commit your work first, use `--git-checkpoint`, or make a dry run in the xref:tui/index.adoc#run[terminal UI].
+WARNING: `run` changes files directly and has no preview. Commit your work first, use `--git-checkpoint`, or make a dry run in the xref:tui/index.adoc#run[terminal UI]. A checkpoint doesn't cover files that Git doesn't track.
 
 == Examples
 
@@ -144,7 +144,7 @@ One of these is required:
 | Option | Description
 
 | `--git-checkpoint`
-| Save the state of the files in Git before writing changes.
+| Save the state of the tracked files in Git before writing changes. See xref:guides/undo.adoc#checkpoint[what it doesn't cover].
 
 | `--no-daemon`
 | Don't use the xref:cli/daemon.adoc[daemon], and don't start one.

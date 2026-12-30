@@ -37,11 +37,13 @@ Changed: src/main/java/com/example/shop/Cart.java
 1 file(s) changed.
 ----
 
-To undo the run, copy the command after `Restore with:`. Your files are then as they were before the run, including your uncommitted work.
+To undo the run, go to the project directory and run the command after `Restore with:`. Your tracked files are then as they were before the run, including your uncommitted work.
+
+In a workspace, each project gets its own checkpoint. Run each command in the directory of its project.
 
 === What a checkpoint is
 
-It is an entry in `git stash list`, made without touching your files. Remove it with `git stash drop` when you don't need it.
+It is an entry in `git stash list`, made without touching your files. Its message starts with `atunko: pre-recipe`. When you don't need it any more, find its number in that list and remove it, for example with `+git stash drop stash@{0}+`.
 
 NOTE: Use the printed `git restore` command, not `git stash apply`. The latter merges the old changes into the new files instead of going back.
 

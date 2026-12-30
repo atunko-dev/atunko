@@ -4,6 +4,13 @@
   var config = (document.currentScript || {}).dataset || {}
   var forEach = Array.prototype.forEach
 
+  // atunko: without access to storage, tabs still work but are not remembered. Keep this when updating the file.
+  try {
+    window[(config.syncStorageScope || 'local') + 'Storage'].getItem(config.syncStorageKey)
+  } catch (e) {
+    config = {}
+  }
+
   init(document.querySelectorAll('.tabs'))
 
   function init (tabsBlocks) {
