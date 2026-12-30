@@ -245,11 +245,7 @@ public class RunCommand implements Runnable {
                 out.flush();
                 return;
             }
-<<<<<<< HEAD
             ExecutionResult result = effectiveEngine().execute(entries, sources).orThrow();
-=======
-            ExecutionResult result = effectiveEngine().execute(recipe, sources);
->>>>>>> origin/main
             result.warnings().forEach(this::warn);
             changes = result.changes();
         }

@@ -2234,8 +2234,6 @@ requirements:
       requirement_ids: ["CORE_0024", "CORE_0024.8"]
     categories: [functional-suitability]
     revision: 0.1.0
-<<<<<<< HEAD
-=======
 
   # LST on-disk serialization spike (#11)
   - id: CORE_0026
@@ -2265,4 +2263,4 @@ requirements:
       requirement_ids: ["CORE_0026"]
     categories: [performance-efficiency]
     revision: 0.1.0
->>>>>>> origin/main
+

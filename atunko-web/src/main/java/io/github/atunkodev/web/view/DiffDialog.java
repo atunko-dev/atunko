@@ -21,13 +21,8 @@ import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
-<<<<<<< HEAD
 import io.github.atunkodev.core.engine.UnifiedDiff;
 import io.github.reqstool.annotations.Requirements;
-=======
-import io.github.reqstool.annotations.Requirements;
-import java.util.Arrays;
->>>>>>> origin/main
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
