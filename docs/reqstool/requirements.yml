@@ -406,7 +406,8 @@ requirements:
     description: >-
       The TUI shall support cascade-both-ways checkbox selection for composite
       recipes: selecting a composite selects all transitive sub-recipes; selecting
-      all sub-recipes of a composite auto-selects the composite; deselecting any
+      all sub-recipes under a composite auto-selects that composite and no other;
+      deselecting any
       sub-recipe without deselecting all puts the composite in an indeterminate
       (partial) visual state
     references:
