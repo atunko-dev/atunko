@@ -3,6 +3,7 @@ package io.github.atunkodev.core.project;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -204,8 +205,10 @@ public record ProjectInfo(
                 @Override
                 public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
                     boolean skip = !dir.equals(root)
-                            && !CONFIGURATION_DIRS.contains(dir.getFileName().toString())
-                            && (isSkipped(root.relativize(dir)) || isOtherProject(dir, moduleDirs));
+                            && (isOtherProject(dir, moduleDirs)
+                                    || (!CONFIGURATION_DIRS.contains(
+                                                    dir.getFileName().toString())
+                                            && isSkipped(root.relativize(dir))));
                     return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
                 }
 
@@ -216,10 +219,20 @@ public record ProjectInfo(
                     // Not a link: it may lead out of the project, and a recipe would write through it.
                     if (attrs.isRegularFile()
                             && attrs.size() <= MAX_CONFIGURATION_BYTES
-                            && CONFIGURATION_EXTENSIONS.contains(extension)) {
+                            && CONFIGURATION_EXTENSIONS.contains(extension)
+                            && Files.isReadable(file)) {
                         files.add(file);
                     }
                     return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException e) throws IOException {
+                    // Outside the source sets, something we may not read is left alone, not a reason to stop.
+                    if (e instanceof AccessDeniedException) {
+                        return FileVisitResult.CONTINUE;
+                    }
+                    throw e;
                 }
             });
         } catch (IOException e) {

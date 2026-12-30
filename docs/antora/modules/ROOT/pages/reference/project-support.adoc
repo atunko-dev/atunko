@@ -31,7 +31,7 @@ Without the plugin, atunko prints a warning, and recipes that need Gradle's depe
 
 == Configuration files
 
-In both kinds of project, YAML, JSON, XML, properties and TOML files outside the source sets are parsed too, such as `.github/workflows`. Left out are build output, `node_modules`, hidden directories other than `.github` and `.mvn`, directories that are a project or repository of their own, and files over 10 MB. `.gitignore` isn't consulted.
+In both kinds of project, YAML, JSON, XML, properties and TOML files outside the source sets are parsed too, such as `.github/workflows`. Left out are build output, `node_modules`, hidden directories other than `.github` and `.mvn`, directories that are a project or repository of their own, symbolic links, files over 10 MB, and anything atunko has no permission to read. `.gitignore` isn't consulted.
 
 [#no-build]
 == Directories without a build

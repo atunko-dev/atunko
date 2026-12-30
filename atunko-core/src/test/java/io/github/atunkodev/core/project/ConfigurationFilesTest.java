@@ -1,6 +1,7 @@
 package io.github.atunkodev.core.project;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
@@ -56,5 +57,41 @@ class ConfigurationFilesTest {
         assertThat(parsed)
                 .containsExactlyInAnyOrder(
                         "pom.xml", ".github/workflows/ci.yml", "docker-compose.yaml", "src/main/java/A.java");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0025.5"})
+    void repositoryInsideAConfigurationDirectoryIsLeftAlone() throws IOException {
+        file("pom.xml", pom("app"));
+        file(".github/.git", "gitdir: elsewhere\n");
+        file(".github/settings.yml", "a: 1\n");
+
+        assertThat(scannedFiles()).containsExactly("pom.xml");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0025.5"})
+    void unreadableDirectoryDoesNotStopTheScan() throws IOException {
+        file("pom.xml", pom("app"));
+        file(".idea/workspace.xml", "<a/>\n");
+        file("data/state.json", "{}\n");
+        List<Path> locked = List.of(project.resolve(".idea"), project.resolve("data"));
+        locked.forEach(dir -> dir.toFile().setReadable(false, false));
+        try {
+            // Permissions do not bind a superuser.
+            assumeFalse(Files.isReadable(locked.getFirst()));
+
+            assertThat(scannedFiles()).containsExactly("pom.xml");
+        } finally {
+            locked.forEach(dir -> dir.toFile().setReadable(true, false));
+        }
+    }
+
+    private List<String> scannedFiles() {
+        Path root = ProjectInfo.realPath(project);
+        return new MavenProjectScanner()
+                .scan(project).files().stream()
+                        .map(path -> root.relativize(path).toString().replace('\\', '/'))
+                        .toList();
     }
 }
