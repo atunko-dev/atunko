@@ -768,7 +768,23 @@ java -Datunko.gradle.model-repository=https://repo.example.com/maven -jar atunko
 == Performance — LST caching
 
 Parsing dominates recipe-execution cost, so atunko avoids re-parsing whenever it can.
-There are two mechanisms, one for long-lived sessions and one for the command line.
+It keeps parsed
+sources on disk between processes, in memory during long-lived sessions, and in a daemon for the
+command line.
+
+[#disk-cache]
+=== Parsed sources on disk
+
+Every parse is saved under `~/.cache/atunko/lst` (`$XDG_CACHE_HOME/atunko/lst`), and the next
+process that finds the project unchanged loads it instead of parsing: `run` with or without a
+daemon, a restarted daemon, workspace runs, the TUI and the Web UI. The build is still scanned first.
+
+A saved parse is used only when nothing the parse read has changed: the content of every file, the
+classpath, and the atunko, OpenRewrite and Java versions. Each project keeps one. Nothing is saved
+when a `pom.xml` of the build does not resolve, because it may resolve next time.
+
+The entries contain your source code. Only your user can access the directory, and you can delete
+it at any time. Entries of projects you no longer use stay until you do.
 
 === In-process cache (TUI and Web UI)
 
@@ -785,10 +801,9 @@ source directories — discards the cached entry and re-parses the whole project
 file has changed, for example because a recipe upgraded a dependency, the project is also
 scanned again.
 
-The cache is per-session and in-memory only; nothing is written to disk, and cached
-entries are released automatically under memory pressure.
+Cached entries are released automatically under memory pressure.
 
-To disable it, set the system property `atunko.lst.cache.disabled=true`:
+To disable both this cache and <<disk-cache>>, set the system property `atunko.lst.cache.disabled=true`:
 
 [source,bash]
 ----
@@ -800,11 +815,8 @@ java -Datunko.lst.cache.disabled=true -jar atunko.jar tui
 
 `atunko run` exits after every invocation, so an in-process cache cannot help it. Instead
 the run is executed by a long-lived daemon that holds the parsed sources between
-invocations. The first run pays the usual parse cost; subsequent runs against an
-unchanged project skip it.
-
-LSTs are never written to disk — OpenRewrite trees cannot be serialized — so keeping
-them alive in a process is the only way to reuse them across runs.
+invocations. The first run parses, or loads what was saved on disk; subsequent runs against an
+unchanged project find the trees in memory.
 
 How it behaves:
 

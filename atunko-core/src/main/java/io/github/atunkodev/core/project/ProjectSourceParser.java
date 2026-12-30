@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -51,6 +52,22 @@ public class ProjectSourceParser {
     private static final Set<String> PROPERTIES_EXTENSIONS = Set.of("properties");
     private static final Set<String> TOML_EXTENSIONS = Set.of("toml");
 
+    private final @Nullable LstStore store;
+
+    /** A parser that keeps its results on disk, unless the cache is disabled. */
+    public ProjectSourceParser() {
+        this(Boolean.getBoolean(ParsedSourcesCache.DISABLE_PROPERTY) ? null : LstStore.inCacheDir());
+    }
+
+    private ProjectSourceParser(@Nullable LstStore store) {
+        this.store = store;
+    }
+
+    /** A parser that parses every time, and reads and writes nothing but the project. */
+    public static ProjectSourceParser uncached() {
+        return new ProjectSourceParser((LstStore) null);
+    }
+
     @Requirements({"atunko:CORE_0003", "atunko:CORE_0003.1"})
     public List<SourceFile> parse(Path projectDir, ProjectInfo projectInfo) {
         return parseWithCapabilities(projectDir, projectInfo).sources();
@@ -77,6 +94,41 @@ public class ProjectSourceParser {
     public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo projectInfo) {
         // Real paths on both sides: a build tool may report canonical paths for a project opened through a symlink.
         Path root = ProjectInfo.realPath(projectDir);
+        ParsedSources parsed = savedOrParsed(root, projectInfo);
+
+        // Markers are never saved: they describe the build and the checkout, which change without any file parsed.
+        List<SourceFile> marked = new SourceMarkers(root, projectInfo).addTo(parsed.sources());
+        Set<SourceCapability> capabilities = EnumSet.noneOf(SourceCapability.class);
+        capabilities.addAll(parsed.capabilities());
+        if (anyMarked(marked, GradleProject.class)) {
+            capabilities.add(SourceCapability.GRADLE);
+        }
+        return new ParsedSources(marked, capabilities);
+    }
+
+    @Requirements({"atunko:CORE_0028", "atunko:CORE_0028.3"})
+    private ParsedSources savedOrParsed(Path root, ProjectInfo projectInfo) {
+        if (store == null) {
+            return parseFiles(root, projectInfo).sources();
+        }
+        Optional<String> key = store.key(root, projectInfo);
+        Optional<ParsedSources> saved = key.flatMap(k -> store.load(root, k));
+        if (saved.isPresent()) {
+            return saved.get();
+        }
+        Parsed result = parseFiles(root, projectInfo);
+        ParsedSources parsed = result.sources();
+        // A pom that did not resolve may do so next time, without any file having changed.
+        if (key.isPresent() && result.pomsResolved()) {
+            store.save(root, key.get(), parsed);
+        }
+        return parsed;
+    }
+
+    /** @param pomsResolved whether every pom of the build got its Maven model */
+    private record Parsed(ParsedSources sources, boolean pomsResolved) {}
+
+    private static Parsed parseFiles(Path root, ProjectInfo projectInfo) {
         FilesByParser files = FilesByParser.of(projectInfo);
         Set<SourceCapability> capabilities = EnumSet.noneOf(SourceCapability.class);
         List<SourceFile> sources = new ArrayList<>();
@@ -116,11 +168,13 @@ public class ProjectSourceParser {
         add(parse(PlainTextParser.builder(), files.scripts(), root, ctx), null, sources, capabilities);
         add(parse(QuarkParser.builder(), files.binaries(), root, ctx), null, sources, capabilities);
 
-        List<SourceFile> marked = new SourceMarkers(root, projectInfo).addTo(sources);
-        if (anyMarked(marked, GradleProject.class)) {
-            capabilities.add(SourceCapability.GRADLE);
-        }
-        return new ParsedSources(marked, capabilities);
+        boolean pomsResolved = poms.stream()
+                        .filter(p -> p.getMarkers()
+                                .findFirst(MavenResolutionResult.class)
+                                .isPresent())
+                        .count()
+                == files.poms().size();
+        return new Parsed(new ParsedSources(sources, capabilities), pomsResolved);
     }
 
     private static void add(
