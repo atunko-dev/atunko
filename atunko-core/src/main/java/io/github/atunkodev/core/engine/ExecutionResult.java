@@ -7,17 +7,19 @@ import java.util.List;
  * Outcome of running one or more recipes over a project.
  *
  * @param changes net change per file
- * @param failures recipes that could not be run; they contributed nothing to {@code changes}
+ * @param failures recipes that could not be run or failed on a file; they contributed nothing to {@code changes}
+ * @param warnings what the recipes warned about, each with the recipe, the file and the reason
  */
-public record ExecutionResult(List<FileChange> changes, List<RecipeFailure> failures) {
+public record ExecutionResult(List<FileChange> changes, List<RecipeFailure> failures, List<String> warnings) {
 
     public ExecutionResult {
         changes = List.copyOf(changes);
         failures = List.copyOf(failures);
+        warnings = List.copyOf(warnings);
     }
 
     public ExecutionResult(List<FileChange> changes) {
-        this(changes, List.of());
+        this(changes, List.of(), List.of());
     }
 
     /**

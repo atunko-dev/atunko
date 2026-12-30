@@ -9,9 +9,12 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.dependency.NpmPackage;
+import com.vaadin.flow.component.details.Details;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -21,6 +24,7 @@ import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
+import io.github.reqstool.annotations.Requirements;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,12 +61,20 @@ public class DiffDialog extends Dialog {
         setWidth("90vw");
         setHeight("85vh");
 
+        VerticalLayout content = new VerticalLayout();
+        content.setPadding(false);
+        content.setSizeFull();
+        add(content);
+        if (!result.warnings().isEmpty()) {
+            content.add(buildWarnings(result.warnings()));
+        }
         if (changes.isEmpty()) {
-            add(new Span("No changes produced."));
+            content.add(new Span("No changes produced."));
         } else {
             HorizontalLayout body = buildBody();
-            body.setSizeFull();
-            add(body);
+            body.setWidthFull();
+            body.setMinHeight("0");
+            content.addAndExpand(body);
             selectChange(changes.get(0));
         }
 
@@ -72,6 +84,18 @@ public class DiffDialog extends Dialog {
     }
 
     // --- Layout ---
+
+    /** What the recipes warned about; collapsible, because a run can have many. */
+    @Requirements({"atunko:CORE_0024.9"})
+    private static Details buildWarnings(List<String> warnings) {
+        UnorderedList list = new UnorderedList();
+        warnings.forEach(warning -> list.add(new ListItem(warning)));
+        list.getStyle().set("max-height", "20vh").set("overflow", "auto").set("margin", "0");
+        Details details = new Details(warnings.size() + " warning(s)", list);
+        details.setOpened(true);
+        details.setWidthFull();
+        return details;
+    }
 
     private HorizontalLayout buildBody() {
         HorizontalLayout body = new HorizontalLayout();

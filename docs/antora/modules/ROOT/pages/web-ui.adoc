@@ -30,7 +30,7 @@ image::web-browser.png[Recipe table with a search for import and two selected re
 
 image::web-run-order.png[Dialog with two recipes in the order they will run,role=shot]
 
-The result lists the changed files on the left and shows the selected one before and after. *Viewed* helps you to keep track in a long list.
+The result lists the changed files on the left and shows the selected one before and after. *Viewed* helps you to keep track in a long list. Warnings from the recipes are listed at the top.
 
 image::web-diff.png[Side-by-side comparison of a Java file with two removed imports marked in red,role=shot]
 

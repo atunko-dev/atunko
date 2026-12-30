@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.PrintOutputCapture;
 import org.openrewrite.SourceFile;
 import org.openrewrite.binary.Binary;
 import org.openrewrite.quark.Quark;
@@ -36,7 +37,7 @@ record FileContent(String text, @Nullable String raw) {
         if (file instanceof Binary binary) {
             return binary(binary.getBytes());
         }
-        String text = file.printAll();
+        String text = print(file);
         Charset charset = file.getCharset() != null ? file.getCharset() : StandardCharsets.UTF_8;
         if (charset.equals(StandardCharsets.UTF_8) && !file.isCharsetBomMarked()) {
             return new FileContent(text, null);
@@ -50,7 +51,13 @@ record FileContent(String text, @Nullable String raw) {
     static String describe(SourceFile file) {
         return file instanceof Quark || file instanceof Binary || file instanceof Remote
                 ? "Binary file\n"
-                : file.printAll();
+                : print(file);
+    }
+
+    /** Prints search results, which are the output of a search recipe, but not the warnings of a recipe. */
+    @Requirements({"atunko:CORE_0024.8"})
+    private static String print(SourceFile file) {
+        return file.printAll(new PrintOutputCapture<>(0, PrintOutputCapture.MarkerPrinter.SEARCH_MARKERS_ONLY));
     }
 
     private static FileContent binary(byte[] bytes) {

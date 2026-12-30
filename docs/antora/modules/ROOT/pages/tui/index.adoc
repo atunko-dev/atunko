@@ -113,7 +113,7 @@ The result lists the files that changed or would change. Press `Enter` on one to
 
 image::tui-diff.png[A Java file before and after the run,role=shot]
 
-If a recipe can't run, for example because an option is missing, you get a message and nothing is written.
+If a recipe can't run, for example because an option is missing, or fails on any file, you get a message and nothing is written. What a recipe only warns about is listed below the changed files.
 
 == Keep a selection for later
 
