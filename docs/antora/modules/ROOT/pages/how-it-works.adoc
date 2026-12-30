@@ -1,0 +1,41 @@
+= How it works
+:description: What happens between choosing a recipe and seeing a changed file.
+
+atunko is a front end for https://docs.openrewrite.org[OpenRewrite], a library that changes source code with _recipes_. A recipe is a program that finds a pattern and rewrites it, for example "remove unused imports" or "upgrade Spring Boot". atunko finds recipes, runs them on your project and shows you what changed, without any change to your build files.
+
+[.diagram]
+image::architecture.svg[Three front ends (terminal UI, web UI, command line) share one engine. The command line reaches it through a daemon. The engine reads your project and recipes and gives back changed files,opts=inline]
+
+== From recipe to changed file
+
+. *Scan.* atunko asks Maven or Gradle about the project: modules, source directories and dependencies. See xref:reference/project-support.adoc[].
+. *Parse.* OpenRewrite turns every source file into a _lossless semantic tree_ (LST). It knows the type of each expression, and keeps every space and comment, so an unchanged line is written back exactly as it was.
+. *Run.* The selected recipes run in order, each on the result of the one before it.
+. *Show or write.* A dry run shows the difference. A real run writes the changed files, and moves the ones that a recipe renames. If any recipe can't run, nothing is written.
+
+Parsing takes most of the time, so atunko keeps the parsed trees in memory between runs. See xref:guides/performance.adoc[].
+
+== One engine, three interfaces
+
+All interfaces use the same engine and read a project the same way, so a recipe gives the same result in each of them. Choose the one that fits the task:
+
+[cols="2,1,1,1"]
+|===
+| | Terminal UI | Web UI | Command line
+
+| Browse and search recipes | Yes | Yes | Yes
+| Select several recipes and set their order | Yes | Yes | With a xref:recipes/your-own.adoc#yaml[recipe file]
+| Set recipe options | Yes | From a saved run | With a xref:recipes/your-own.adoc#yaml[recipe file]
+| Preview without writing | Yes | Yes | No
+| Run on every project in a workspace | Yes | Yes | Yes
+| Save and load run configurations | Yes | Yes | No
+| Export to Maven or Gradle | Yes | Yes | Yes
+| Git checkpoint before the run | No | No | Yes
+| Works in scripts and CI | No | No | Yes
+|===
+
+== atunko and the OpenRewrite build plugins
+
+OpenRewrite has its own https://docs.openrewrite.org/reference/rewrite-maven-plugin[Maven] and https://docs.openrewrite.org/reference/gradle-plugin-configuration[Gradle] plugins. They suit a recipe that belongs to the build and runs the same way every time.
+
+atunko suits the work before that: finding the right recipe, trying it, and running something once on one or many projects. When a set of recipes should become part of the build, xref:guides/build-plugins.adoc[export it] to either plugin.

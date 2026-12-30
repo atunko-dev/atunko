@@ -1,0 +1,22 @@
+= About atunko
+:description: The name, the licence, and how atunko relates to OpenRewrite.
+
+== The name
+
+*atunkọ* is Yoruba for the act of rewriting or rebuilding, from _atun_ (again) and _kọ_ (to write, to build).
+
+The icon is the last letter, _ọ_, drawn as an arrow that goes around again. The colour is a nod to _adire_, indigo-dyed Yoruba cloth. You find the logo files in https://github.com/atunko-dev/atunko/tree/main/docs/brand[`docs/brand`].
+
+== Licence
+
+atunko is open source under the https://github.com/atunko-dev/atunko/blob/main/LICENSE[Apache License 2.0], and so are the recipes that come with it. xref:recipes/modules.adoc[Recipe modules] that you add have their own licences.
+
+== OpenRewrite and Moderne
+
+atunko uses https://docs.openrewrite.org[OpenRewrite] to do the work. "OpenRewrite" is a registered trademark of Moderne, Inc. atunko is not affiliated with or endorsed by Moderne.
+
+== Take part
+
+* https://github.com/atunko-dev/atunko/issues[Report a problem or suggest something]
+* https://github.com/atunko-dev/atunko/blob/main/CONTRIBUTING.md[Build atunko and contribute a change]
+* https://github.com/atunko-dev/atunko/tree/main/docs/antora[Improve this documentation]

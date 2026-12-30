@@ -22,9 +22,13 @@ content:
 
 asciidoc:
   attributes:
+    experimental: ""
     idprefix: ""
     idseparator: "-"
     page-pagination: ""
+    tabs-sync-option: ""
+  extensions:
+    - '@asciidoctor/tabs'
 
 ui:
   bundle:

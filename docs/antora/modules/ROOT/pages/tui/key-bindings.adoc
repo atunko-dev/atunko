@@ -1,0 +1,133 @@
+= Key bindings
+:description: Every key in the atunko terminal UI, screen by screen.
+
+Press `?` in atunko to see the keys of the current screen. Any key closes the help, and still does its own job: pressing `r` while reading the help opens the run dialog.
+
+NOTE: There are no vim- or emacs-style keys. `j` and `k` do nothing.
+
+== Browser
+
+=== Move
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `↑` `↓` | Move in the list
+| `Tab` `Shift+Tab` | Switch between the list and the detail pane
+| `→` `e` `>` | Open a composite recipe
+| `←` `<` | Close a composite recipe
+| `E` | Open all composite recipes
+| `W` | Close all composite recipes
+| `Enter` | Show the recipe in full
+|===
+
+=== Search and filter
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `/` | Search. `Enter` applies, `Esc` cancels
+| `n` `N` | Next and previous match
+| `t` | Tag browser
+| `s` | Sort order: name, tags, recent
+| `u` | Source: all, bundled, user
+| `F` | Favorites only, on and off
+| `Esc` | Clear search, filters, selection and options
+|===
+
+=== Select and run
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `Space` | Select or deselect
+| `a` | Select all
+| `A` | Deselect all
+| `o` | Edit the recipe's options
+| `f` | Favorite, on and off
+| `r` | Run dialog
+| `S` | Save the selection as a run configuration
+| `L` | Load a run configuration
+| `?` | Help
+| `q` | Quit
+|===
+
+== Run dialog
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `↑` `↓` | Move in the list
+| `Space` `Enter` | Turn a recipe on or off
+| `a` | Select all
+| `A` | Deselect all
+| `-` `Ctrl+↑` | Move the recipe up
+| `+` `Ctrl+↓` | Move the recipe down
+| `→` `e` `>` | Open a composite recipe
+| `←` `<` | Close a composite recipe
+| `l` | Replace the composite recipe with its sub-recipes
+| `L` | Do that for all composite recipes
+| `o` | Edit the recipe's options
+| `x` | Export as Maven or Gradle configuration
+| `d` | Dry run: preview without writing
+| `r` | Run and write the changes
+| `?` | Help
+| `Esc` `q` | Back
+|===
+
+== Other screens
+
+=== Recipe details
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `Space` | Select or deselect the recipe
+| `?` | Help
+| `Esc` `q` | Back
+|===
+
+=== Tag browser
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `↑` `↓` | Move in the list
+| `Space` | Select or deselect the tag
+| `/` | Filter the tags. `Enter` applies, `Esc` clears
+| `?` | Help
+| `Esc` | Back
+|===
+
+=== Recipe options
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `↑` `↓` | Move between options
+| `Enter` | Edit, and keep the edited value. Switches a yes/no option
+| `Delete` | Clear the value
+| `Esc` `q` | Back
+|===
+
+=== Results and file comparison
+
+[.keys,cols="1,3"]
+|===
+| Key | Action
+
+| `↑` `↓` | Move between files, or scroll
+| `Enter` | Compare the file before and after
+| `Esc` `q` | Back
+|===
+
+=== Export
+
+The letters `g` (Gradle) and `m` (Maven) choose the format, `Tab` switches between a snippet and a complete build file, and `Esc` closes.

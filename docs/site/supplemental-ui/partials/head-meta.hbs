@@ -1,1 +1,18 @@
 <script>!function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}()</script>
+<link rel="icon" href="{{{uiRootPath}}}/img/favicon.ico" sizes="48x48">
+<link rel="icon" href="{{{uiRootPath}}}/img/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="{{{uiRootPath}}}/img/apple-touch-icon.png">
+<meta name="theme-color" content="#1b2347">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{site.title}}">
+<meta property="og:title" content="{{{detag (or page.title site.title)}}}">
+{{#with page.description}}
+<meta property="og:description" content="{{{detag this attribute=true}}}">
+{{/with}}
+{{#with site.url}}
+<meta property="og:image" content="{{{this}}}/_/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="atunko: browse, run and share OpenRewrite recipes">
+<meta name="twitter:card" content="summary_large_image">
+{{/with}}

@@ -1,0 +1,46 @@
+= Save and share a run
+:description: Keep a selection of recipes and their options in a file that you can load, share and export.
+
+A _run configuration_ is a small YAML file with the recipes you selected and their options. Save one when you want to run the same thing again, on another branch or by someone else.
+
+== Save
+
+In the xref:tui/index.adoc[terminal UI], select recipes, set their options, press `S` and type a name. In the xref:web-ui.adoc[web UI], select *Save*.
+
+The file ends up in the project, or in the workspace directory when you work on a workspace:
+
+[source,text]
+----
+<project>/atunko/runs/<name>.yml
+----
+
+[source,yaml]
+.atunko/runs/cleanup.yml
+----
+version: 1
+recipes:
+  - name: org.openrewrite.java.RemoveUnusedImports
+  - name: org.openrewrite.java.ChangePackage
+    options:
+      oldPackageName: com.example.shop
+      newPackageName: com.example.store
+----
+
+See xref:reference/run-configuration.adoc[] for all fields.
+
+== Load
+
+Press `L` in the terminal UI and choose a file, or select *Load* in the web UI. Loading replaces the current selection and all options.
+
+NOTE: The terminal UI saves and lists `.yml` files, and the web UI `.yaml` files. To open a file in the other one, rename it.
+
+== Share
+
+Commit the `atunko/runs` directory. Everyone who opens the project in atunko can then load the same runs.
+
+== Run it without a UI
+
+`atunko run` can't read a run configuration. There are two ways to get the same result in a script:
+
+* xref:guides/build-plugins.adoc[Export it] to the Maven or Gradle plugin.
+* Write the recipes in a xref:recipes/your-own.adoc#yaml[recipe file], and use `atunko run --recipes-file`.

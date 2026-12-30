@@ -1,0 +1,89 @@
+= Troubleshooting
+:description: Solutions to common problems with atunko.
+
+== Installation and start
+
+[#unsafe]
+=== Warnings about `sun.misc.Unsafe`, or text on top of the terminal UI
+
+[source,text]
+----
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+----
+
+Java prints this about a library that atunko uses. It is harmless, but in the terminal UI it can end up on top of the screen. Tell Java not to print it:
+
+[source,bash]
+----
+java --sun-misc-unsafe-memory-access=allow -jar atunko.jar
+----
+
+The wrapper on the xref:installation.adoc#command[installation page] does this for you.
+
+=== `UnsupportedClassVersionError`
+
+Your `java` is older than 25. Check with `java -version`.
+
+=== The terminal UI shows question marks instead of lines
+
+The terminal doesn't use UTF-8. Set it before you start atunko, for example with `export LANG=en_US.UTF-8`.
+
+=== The terminal or web UI doesn't start in a directory
+
+Both need a Maven or Gradle project. Go to the project, use `--project-dir`, or use `--workspace` for a directory with several projects. `atunko run` works without a build.
+
+== Finding recipes
+
+=== I can't find the Spring, Java upgrade or JUnit recipes
+
+atunko can't ship them because of their licence. xref:recipes/modules.adoc[Add their modules].
+
+=== `Recipe(s) not found`
+
+* Use the full name from `atunko search`, not the display name.
+* If it is one of your own recipes, `run` needs the same `--recipe-jar` or `--recipes-file` that you used with `search` or `list`.
+* If it is in a recipe module, xref:recipes/modules.adoc[add the module].
+
+=== My own recipe file is ignored
+
+Look for a warning when atunko starts. A file with a mistake is skipped. Check it with `atunko list --source user --recipes-file <file>`.
+
+== Running recipes
+
+=== A recipe changes nothing
+
+* It may have nothing to do. Many recipes look for something very specific.
+* It may need types that are missing. Look for a warning that the build can't be read.
+* The files may not be parsed. See xref:reference/project-support.adoc[].
+* In the terminal UI, look at the run dialog. It shows what will really run.
+
+=== The run dialog shows another recipe than the one I selected
+
+If you select every recipe that a composite recipe consists of, atunko selects the composite recipe as well, and the run dialog shows that one instead. This happens for example with _Rename package name_, because _Update Jackson package names from 2.x to 3.x_ consists only of package renames.
+
+Search for something that shows your recipe but not the composite recipe _before_ you select it, or use a xref:recipes/your-own.adoc#yaml[recipe file].
+
+=== `missing required option`
+
+Set the option. See xref:recipes/options.adoc[]. On the command line, that takes a recipe file.
+
+=== A project is missing from a workspace run
+
+Its build can't be read. Run a recipe on it with `--project-dir` to see the reason.
+
+=== Warning: `Cannot read the build of ...`
+
+Maven or Gradle can't load the project. Check that the build works by itself, for example with `./gradlew tasks`. For Maven, check the repositories and credentials in `~/.m2/settings.xml`.
+
+=== atunko uses a lot of memory
+
+Large projects have large syntax trees. Limit each daemon with `atunko.daemon.max-heap`, or stop them with `atunko daemon stop --all`. See xref:guides/performance.adoc[].
+
+== Report a problem
+
+https://github.com/atunko-dev/atunko/issues/new/choose[Open an issue] with:
+
+* the output of `atunko --version` and `java -version`
+* the recipe, and the command or the keys you pressed
+* for the terminal UI, the file from `atunko tui --log-file atunko.log`
+* for the daemon, the log file next to its xref:reference/files.adoc#state[registry entry]

@@ -1,7 +1,7 @@
 <header class="header" role="banner">
   <nav class="navbar">
     <div class="navbar-brand">
-      <a class="navbar-item brand" href="{{{or site.url siteRootPath}}}"><span>{{site.title}}</span></a>
+      <a class="navbar-item brand" href="{{{or site.url siteRootPath}}}"><img class="brand-logo" src="{{{uiRootPath}}}/img/logo.png" alt="" width="28" height="28"><span>{{site.title}}</span></a>
       {{#if env.SITE_SEARCH_PROVIDER}}
       <div class="navbar-item search hide-for-print">
         <div id="search-field" class="field">
@@ -17,8 +17,10 @@
     </div>
     <div id="topbar-nav" class="navbar-menu">
       <div class="navbar-end">
-        <a class="navbar-item" href="{{{relativize '/atunko/0.1/index.html'}}}">Overview</a>
-        <a class="navbar-item" href="{{{relativize '/atunko/0.1/cli.html'}}}">CLI usage</a>
+        <a class="navbar-item" href="{{{relativize '/atunko/0.1/quick-start.html'}}}">Get started</a>
+        <a class="navbar-item" href="{{{relativize '/atunko/0.1/tui/index.html'}}}">Terminal UI</a>
+        <a class="navbar-item" href="{{{relativize '/atunko/0.1/cli/index.html'}}}">Commands</a>
+        <a class="navbar-item" href="{{{relativize '/atunko/0.1/recipes/index.html'}}}">Recipes</a>
         <a class="navbar-item" href="https://github.com/atunko-dev/atunko">GitHub</a>
         <button class="navbar-item theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode"><span aria-hidden="true"></span></button>
       </div>

@@ -1,0 +1,45 @@
+= Web UI
+:description: Browse, select and run recipes in the browser, with a side-by-side view of every change.
+
+The web UI does the same job as the xref:tui/index.adoc[terminal UI], in a browser. It is comfortable for reading larger changes, because it shows them side by side as GitHub does.
+
+[source,bash]
+----
+cd /path/to/project
+atunko webui
+----
+
+Open http://localhost:8080. Press `Ctrl+C` in the terminal to stop. The start-up options are described at xref:cli/webui.adoc[`atunko webui`].
+
+CAUTION: The web UI has no login, and it can change files in your project. Run it on your own machine, and don't open the port to others.
+
+== Find and select recipes
+
+image::web-browser.png[Recipe table with a search for import and two selected recipes. Details of one recipe on the right,role=shot]
+
+* Type in the search field to filter by text, and use *Filter by tag* in the table header to filter by tag.
+* Select a recipe to read about it on the right.
+* Open a composite recipe with the arrow in front of its name. If you select it, its sub-recipes are selected too.
+* A greyed-out recipe can't do anything in this project, for example a Gradle recipe in a Maven project. Point at it to see why.
+
+== Preview and run
+
+. Select *Dry Run* to preview, or *Execute* to write the changes.
+. Check the order. Move a recipe with the arrows, or select *Flatten composites* to see the sub-recipes one by one.
+. Select *Confirm*.
+
+image::web-run-order.png[Dialog with two recipes in the order they will run,role=shot]
+
+The result lists the changed files on the left and shows the selected one before and after. *Viewed* helps you to keep track in a long list.
+
+image::web-diff.png[Side-by-side comparison of a Java file with two removed imports marked in red,role=shot]
+
+== Save, load and export
+
+*Save*, *Load* and *Export* work with xref:guides/run-configurations.adoc[run configurations], as in the terminal UI.
+
+== Differences from the terminal UI
+
+* You can't edit xref:recipes/options.adoc[recipe options]. The web UI uses the options in a run configuration that you load.
+* There are no favorites, and no sorting by recent use.
+* You can't add recipes on the command line. Recipes and modules from xref:reference/files.adoc#config[your configuration directory] are included.

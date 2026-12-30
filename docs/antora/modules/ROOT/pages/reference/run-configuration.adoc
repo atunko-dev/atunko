@@ -1,0 +1,65 @@
+= Run configuration file
+:description: All fields in the YAML files that atunko saves in atunko/runs.
+
+xref:guides/run-configurations.adoc[] explains what these files are for. This page describes the format.
+
+[source,yaml]
+.atunko/runs/cleanup.yml
+----
+version: 1
+description: Import clean-up and package rename
+recipes:
+  - name: org.openrewrite.java.RemoveUnusedImports
+  - name: org.openrewrite.java.ChangePackage
+    options:
+      oldPackageName: com.example.shop
+      newPackageName: com.example.store
+----
+
+== Fields
+
+[cols="1,1,3"]
+|===
+| Field | Type | Content
+
+| `version`
+| number, required
+| The version of the format. Always `1`.
+
+| `description`
+| text
+| What the run is for. atunko never sets this. Add it by hand if you like.
+
+| `recipes`
+| list, required
+| The recipes, in the order they run.
+
+| `workspace`
+| object
+| Written by the web UI for a workspace. `root` is the workspace directory.
+|===
+
+=== Fields of a recipe
+
+[cols="1,1,3"]
+|===
+| Field | Type | Content
+
+| `name`
+| text, required
+| The full name of the recipe.
+
+| `options`
+| object
+| Option names and values. See xref:recipes/options.adoc[].
+
+| `exclude`
+| list
+| Sub-recipes to leave out. *Not used yet:* atunko reads the field but runs the whole recipe, and refuses to export the file.
+|===
+
+To leave out parts of a composite recipe today, press `l` in the run dialog and deselect them.
+
+== Schema
+
+There is a https://github.com/atunko-dev/atunko/blob/main/atunko-core/src/main/resources/run.schema.json[JSON Schema] for editors. It doesn't have the `workspace` field yet.

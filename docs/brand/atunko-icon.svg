@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 130 130" role="img" aria-labelledby="title desc">
+<title id="title">atunko icon</title>
+<desc id="desc">A circular arrow, for doing something again, above a dot. Together they form the Yoruba letter o with dot below, the last letter of atunkọ.</desc>
+<rect width="130" height="130" rx="28" fill="#1B2347"/>
+<path d="M94.71 59.18 A30 30 0 1 1 80.00 29.02" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+<path d="M85.39 15.68 L94.32 37.28 L71.14 40.36 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="65" cy="109.5" r="9" fill="#F5A623"/>
+</svg>

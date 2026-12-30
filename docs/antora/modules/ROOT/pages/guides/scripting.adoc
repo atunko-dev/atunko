@@ -1,0 +1,60 @@
+= Scripts and CI
+:description: Use atunko commands in shell scripts and CI jobs.
+
+`list`, `search`, `run` and `config export` don't ask questions, so they work in scripts and CI.
+
+== What to use when
+
+If a recipe should run on every build of one project, OpenRewrite's own plugin is the better tool, since the build then has everything it needs. xref:guides/build-plugins.adoc[Export your run] to it.
+
+atunko fits when one job works on many repositories, or when you don't want to change the build.
+
+== Run without a daemon
+
+In CI, each job usually starts on a new machine, so a daemon doesn't save time. Switch it off:
+
+[source,bash]
+----
+atunko run -r org.openrewrite.java.RemoveUnusedImports --project-dir . --no-daemon
+----
+
+== Fail when a recipe finds something
+
+`atunko run` exits with `0` both when it changed files and when it didn't. Let Git tell the difference:
+
+[source,bash]
+----
+atunko run -r com.example.TidyJava --recipes-file team-recipes.yml --project-dir . --no-daemon
+git diff --exit-code # <1>
+----
+<1> Exits with `1` if tracked files changed, and shows the difference in the log.
+
+See xref:cli/index.adoc#exit-codes[Exit codes] for the codes of atunko itself.
+
+== Run on many repositories
+
+[source,bash]
+----
+atunko run -r org.openrewrite.java.RemoveUnusedImports --workspace ~/projects
+
+for repo in ~/projects/*/; do
+  git -C "$repo" diff --quiet || echo "changed: $repo"
+done
+----
+
+== Work with JSON
+
+`list` and `search` print JSON with `--format json`. Send standard error elsewhere to leave out hints and warnings:
+
+[source,bash]
+----
+# Name and description of every Maven recipe
+atunko search org.openrewrite.maven --field name --format json 2>/dev/null \
+  | jq -r '.[] | [.name, .description] | @tsv'
+----
+
+The fields are described at xref:cli/list.adoc#json[JSON output].
+
+== Keep downloads between CI jobs
+
+Cache `~/.cache/atunko` and `~/.m2/repository`, and `~/.gradle` for Gradle projects. See xref:reference/files.adoc[].

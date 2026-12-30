@@ -1,0 +1,51 @@
+= atunko config export
+:description: Reference for the config export command, which turns a saved run into Maven or Gradle configuration.
+:navtitle: config export
+
+Turns a xref:guides/run-configurations.adoc[saved run] into configuration for OpenRewrite's Maven or Gradle plugin, and prints it.
+
+[.synopsis]
+[source,text]
+----
+atunko config export -f <file> (--gradle | --maven) [--full] [--rewrite-yml <path>]
+----
+
+This page lists the options. xref:guides/build-plugins.adoc[] explains how to use the result.
+
+== Examples
+
+[source,bash]
+----
+# A snippet to paste into an existing build
+atunko config export -f atunko/runs/cleanup.yml --gradle
+
+# A complete, separate pom.xml
+atunko config export -f atunko/runs/cleanup.yml --maven --full > rewrite-pom.xml
+
+# Recipes with options: write rewrite.yml to its own file
+atunko config export -f atunko/runs/cleanup.yml --gradle --rewrite-yml rewrite.yml
+----
+
+== Options
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `-f`, `--file <path>`
+| The saved run. Required.
+
+| `--gradle`
+| Print Gradle configuration (Groovy). Use either `--gradle` or `--maven`.
+
+| `--maven`
+| Print Maven configuration.
+
+| `--full`
+| Print a complete build file instead of a snippet.
+
+| `--rewrite-yml <path>`
+| Write the recipe options to this file instead of printing them after the build configuration. An existing file is not overwritten.
+|===
+
+A run configuration with `exclude` can't be exported, because the build plugins can't leave out sub-recipes.
