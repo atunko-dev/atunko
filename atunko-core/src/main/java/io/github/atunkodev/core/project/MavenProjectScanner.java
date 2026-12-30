@@ -74,7 +74,7 @@ public class MavenProjectScanner implements ProjectScanner {
             }
             modules.add(module(pom.getParent(), resolution, byPath, jars));
         }
-        return new ProjectInfo(modules, poms, Map.of(), List.of(), inputs, false, null);
+        return new ProjectInfo(modules, poms, Map.of(), List.of(), inputs, false, null, projectDir);
     }
 
     private static String reason(List<Throwable> problems) {

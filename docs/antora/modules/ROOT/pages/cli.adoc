@@ -751,8 +751,12 @@ through the Gradle Tooling API.
 directories and `node_modules`, without a classpath. Recipes that depend on types may find less.
 |===
 
-Kotlin and Groovy sources, and other files outside the source sets such as `.github/workflows`,
-are not parsed.
+For Maven and Gradle projects, YAML, JSON, XML, properties and TOML files outside the source sets
+are parsed too, such as `.github/workflows`. Left out are build output, `node_modules`, hidden
+directories other than `.github` and `.mvn`, directories that are a project or repository of their
+own, and files over 10 MB. `.gitignore` is not consulted.
+
+Kotlin and Groovy sources, and Java files outside the source sets, are not parsed.
 
 If the build cannot be read, `atunko run` prints a warning with the cause and continues as for
 a directory without a build.
