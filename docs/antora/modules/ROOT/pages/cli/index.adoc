@@ -69,7 +69,7 @@ Results go to standard output. Warnings, hints and errors go to standard error, 
 atunko list --format json 2>/dev/null | jq -r '.[].name'
 ----
 
-The messages of `run --git-checkpoint` go to standard output, also when no checkpoint could be made. The run then continues without one.
+The messages of `run --git-checkpoint` go to standard error, also when no checkpoint could be made. The run then continues without one.
 
 [#exit-codes]
 === Exit codes
