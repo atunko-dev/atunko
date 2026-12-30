@@ -95,9 +95,13 @@ final class PilotTestSupport implements AutoCloseable {
     }
 
     static PilotTestSupport launch(TuiController controller) throws Exception {
+        return launch(controller, WIDTH);
+    }
+
+    static PilotTestSupport launch(TuiController controller, int width) throws Exception {
         AtunkoTui app = new AtunkoTui(controller);
 
-        TestBackend backend = new TestBackend(WIDTH, HEIGHT);
+        TestBackend backend = new TestBackend(width, HEIGHT);
         // Same test tuning as TamboUI's own ToolkitTestRunner: headless backend, no raw mode, event-driven rendering
         TuiConfig config = TuiConfig.builder()
                 .rawMode(false)
