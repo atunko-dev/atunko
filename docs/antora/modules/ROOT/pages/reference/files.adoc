@@ -1,0 +1,84 @@
+= Files and directories
+:description: Where atunko keeps configuration, downloads and state.
+
+== In a project
+
+[cols="2,3"]
+|===
+| File | Content
+
+| `atunko/runs/*.yml`, `*.yaml`
+| xref:guides/run-configurations.adoc[Run configurations]. Commit them if you want to share them.
+
+| `.atunkoignore`
+| Keeps a directory out of a xref:guides/workspaces.adoc#discovery[workspace]. The content doesn't matter.
+|===
+
+[#config]
+== Your configuration
+
+In `~/.config/atunko`, or `$XDG_CONFIG_HOME/atunko` if that variable is set:
+
+[cols="2,3"]
+|===
+| File | Content
+
+| `recipe-modules.yml`
+| xref:recipes/modules.adoc[Recipe modules] to download
+
+| `recipes/*.yml`, `recipes/*.yaml`
+| xref:recipes/your-own.adoc#yaml[Your own recipes], loaded every time
+
+| `theme.tcss`
+| xref:tui/themes.adoc[Your own theme] for the terminal UI. Always in `~/.config/atunko`, also when `XDG_CONFIG_HOME` is set
+
+| `favorites.yml`
+| Your xref:tui/index.adoc#favorites[favorite recipes]
+
+| `recent.yml`
+| The last 20 recipes you ran in the terminal UI
+|===
+
+atunko writes `favorites.yml` and `recent.yml` itself. You can delete them to start over.
+
+== Downloads and saved parses
+
+In `~/.cache/atunko`, or `$XDG_CACHE_HOME/atunko` if that variable is set:
+
+[cols="2,3"]
+|===
+| Directory | Content
+
+| `recipe-modules`
+| Downloaded recipe modules
+
+| `maven/repository`
+| Libraries of your projects that weren't in your local Maven repository
+
+| `lst`
+| xref:guides/performance.adoc#disk-cache[Saved parses] of your projects. They contain your source code
+|===
+
+It is safe to delete this directory. atunko downloads and parses what it needs again.
+
+[#state]
+== Daemon state
+
+In `~/.local/state/atunko/daemons`, or `$XDG_STATE_HOME/atunko/daemons` if that variable is set: one entry for each running xref:cli/daemon.adoc[daemon], and its log file.
+
+== Files that atunko reads
+
+[cols="2,3"]
+|===
+| File | Used for
+
+| `~/.m2/settings.xml`
+| Maven repositories, mirrors and credentials
+
+| `.mvn/maven.config`
+| The Maven options of a project
+|===
+
+== Move the directories
+
+The system properties `atunko.config.dir`, `atunko.cache.dir` and `atunko.daemon.registry.dir` set other locations. See xref:reference/system-properties.adoc[].

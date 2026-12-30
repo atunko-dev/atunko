@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/atunko-lockup-dark.svg">
+  <img src="docs/brand/atunko-lockup-light.svg" alt="atunko" height="80">
+</picture>
+
 # atunko
 
 **atunkọ** (Yoruba) — _the act of rewriting/rebuilding_, from *atun* (again) + *kọ* (to write/build)
@@ -50,7 +55,7 @@ modules:
   - org.openrewrite.recipe:rewrite-static-analysis:2.41.1
 ```
 
-See [Recipe modules not shipped with atunko](docs/antora/modules/ROOT/pages/cli.adoc) for the full list.
+See [Add recipe modules](https://atunko-dev.github.io/atunko/atunko/0.1/recipes/modules.html) for the full list.
 
 ## Usage
 
@@ -183,7 +188,7 @@ Options:
 - `--workspace` — Run against every project found under a workspace root
 - `--git-checkpoint` — Create a git checkpoint before applying changes
 
-See the [CLI reference](docs/antora/modules/ROOT/pages/cli.adoc) for all commands and options.
+See the [command reference](https://atunko-dev.github.io/atunko/atunko/0.1/cli/index.html) for all commands and options.
 
 ### Web UI
 

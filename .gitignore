@@ -263,3 +263,4 @@ atunko-web/src/main/bundles/
 !docs/site/ui/ui-bundle.zip
 docs/site/node_modules/
 docs/site/.cache/
+docs/site/test-results/

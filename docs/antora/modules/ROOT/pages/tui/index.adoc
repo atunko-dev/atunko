@@ -1,0 +1,121 @@
+= Terminal UI
+:description: Browse, select, configure and run recipes from a full-screen terminal interface.
+
+The terminal UI is the main way to use atunko. Start it in a project, search for recipes, select a few, preview the result and run them.
+
+[source,bash]
+----
+atunko                                   # the current directory
+atunko tui --project-dir /path/to/project
+atunko tui --workspace /path/to/projects # every project below a directory
+----
+
+.The recipe browser with a search for "import" and two selected recipes
+image::tui-browser.png[Recipe list on the left and the details of the highlighted recipe on the right,role=shot]
+
+The start-up options are described at xref:cli/tui.adoc[`atunko tui`]. This page follows the screens.
+
+== Find your way around
+
+Every screen has the same parts:
+
+Header:: The name of the screen, the tabs *Recipes*, *Tags* and *Run* with a count for each, and the search field.
+Content:: The list you work with. The browser also shows details of the highlighted recipe on the right.
+Status line:: How many recipes match and are selected, the sort order (`sort:`) and the active filters (`src:` and `fav:`).
+Key hints:: The most useful keys on this screen.
+
+Press `?` on any screen for all its keys, or see xref:tui/key-bindings.adoc[]. The mouse works too.
+
+== Find recipes
+
+=== Search
+
+Press `/`, type a word and press `Enter`. The search looks at names, descriptions and tags. `n` and `N` jump to the next and previous match, and `Esc` cancels.
+
+=== Filter by tag
+
+Press `t` for the tag browser. Select one or more tags with `Space`, and press `Enter` to see the recipes that have them. `/` filters a long list of tags, and `Esc` clears the selected ones.
+
+image::tui-tags.png[List of tags with a check box for each,role=shot]
+
+=== Filter by source
+
+Press `u` to switch between all recipes, the ones bundled with atunko, and xref:recipes/your-own.adoc[your own]. The status line shows the choice as `src:`.
+
+=== Sort
+
+Press `s` to switch between sorting by name, by tag and by most recent use.
+
+[#favorites]
+=== Favorites and recently used
+
+Press `f` to mark the highlighted recipe as a favorite. It gets a `*` after its name. Press `F` to show only favorites.
+
+atunko also remembers the last 20 recipes you ran from the terminal UI. Sort by `recent` to get them first.
+
+Both lists are kept between sessions, in xref:reference/files.adoc#config[your configuration directory].
+
+== Read about a recipe
+
+The right-hand pane shows the highlighted recipe: its full name, description and tags, and which larger recipes include it. Press `Enter` for a full-screen view that also lists sub-recipes, or `o` to see its options.
+
+=== Recipes made of other recipes
+
+A `▶` marks a _composite_ recipe, one that runs a list of others. Press `→` to open it in the list and `←` to close it.
+
+=== Markers in the list
+
+[cols="1,4"]
+|===
+| Marker | Meaning
+
+| `[x]` | Selected, or included in a selected composite recipe.
+| `[~]` | Some of its sub-recipes are selected.
+| `[2/7]` | That many of its sub-recipes are selected.
+| `*` | Favorite.
+| `⊘ needs Gradle` | The recipe can't do anything in this project, here because it isn't a Gradle project. You can still select it.
+|===
+
+== Select recipes
+
+`Space` selects or deselects the highlighted recipe, `a` selects all recipes in the list and `A` deselects them. The selection stays when you change the search.
+
+`Esc` in the browser clears everything: search, filters, selection and options.
+
+== Set options
+
+Some recipes need to know more, such as which package to rename. Press `o` on the recipe.
+
+image::tui-options.png[Option editor for Rename package name with values for the old and the new package,role=shot]
+
+A `*` after the type means that the option is required. Press `Enter` to edit the highlighted option, `Enter` again to keep the value and `Delete` to clear it. Read more in xref:recipes/options.adoc[].
+
+[#run]
+== Run
+
+Press `r` in the browser to open the run dialog. It shows the project and the selected recipes in the order they will run.
+
+image::tui-run-dialog.png[Run dialog with two recipes in order,role=shot]
+
+=== Change the order
+
+Each recipe works on the result of the one before it, so the order can matter. Move the highlighted recipe with `+` and `-`.
+
+=== Leave out part of a composite recipe
+
+Press `l` to replace the highlighted composite recipe with its sub-recipes, or `L` to do that for all of them. Then deselect the ones you don't want with `Space`.
+
+=== Preview, then run
+
+Press `d` for a dry run, which writes nothing, or `r` to run and write the changes. The first run in a session takes longest, because atunko has to read the project.
+
+The result lists the files that changed or would change. Press `Enter` on one to compare it before and after. In a workspace, the result lists the projects with their number of changes instead.
+
+image::tui-diff.png[A Java file before and after the run,role=shot]
+
+If a recipe can't run, for example because an option is missing, or fails on any file, you get a message and nothing is written to that project. In a workspace, the other projects are still changed. Warnings from the recipes are listed below the result, also when the run failed. Scroll them with `PgUp` and `PgDn`.
+
+== Keep a selection for later
+
+* `S` in the browser saves the selected recipes and their options to a file in the project. `L` loads one. See xref:guides/run-configurations.adoc[].
+* `x` in the run dialog shows the same selection as Maven or Gradle configuration. See xref:guides/build-plugins.adoc[].

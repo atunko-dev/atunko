@@ -42,7 +42,9 @@ class DocumentedKeysMatchRegistryTest {
         Path root = repoRoot();
         return root == null
                 ? Stream.of()
-                : Stream.of(root.resolve("README.md"), root.resolve("docs/antora/modules/ROOT/pages/cli.adoc"));
+                : Stream.of(
+                        root.resolve("README.md"),
+                        root.resolve("docs/antora/modules/ROOT/pages/tui/key-bindings.adoc"));
     }
 
     /** Keys the framework's standard binding set owns; atunko's registry does not redeclare them. */

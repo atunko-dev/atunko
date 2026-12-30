@@ -1,0 +1,52 @@
+= Themes
+:description: Switch between the dark and light theme, or write your own.
+
+atunko has a dark theme, which is the default, and a light one:
+
+[source,bash]
+----
+atunko tui --theme light
+----
+
+== Write your own theme
+
+A theme is a TCSS file, a small CSS dialect for terminals from https://tamboui.dev[TamboUI]. Start from a copy of one of the bundled themes:
+
+* https://github.com/atunko-dev/atunko/blob/main/atunko-tui/src/main/resources/themes/dark.tcss[`dark.tcss`]
+* https://github.com/atunko-dev/atunko/blob/main/atunko-tui/src/main/resources/themes/light.tcss[`light.tcss`]
+
+Your file replaces the bundled theme completely, so keep the rules you don't want to change. The colours are variables at the top:
+
+[source,css]
+----
+$bg-primary: indexed(236);
+$fg-primary: white;
+$fg-accent: light-cyan;
+$bg-highlight: blue;
+
+.screen-title {
+    color: white;
+    background: $bg-title;
+    text-style: bold;
+}
+----
+
+Try it with `--css-file`:
+
+[source,bash]
+----
+atunko tui --css-file mytheme.tcss
+----
+
+When you like it, save it as `~/.config/atunko/theme.tcss`. atunko then uses it every time.
+
+== Which theme is used
+
+The first one that applies wins:
+
+. the file given with `--css-file`
+. `~/.config/atunko/theme.tcss`, if it exists
+. the theme given with `--theme`
+. the dark theme
+
+So `--theme` has no effect while you have a `theme.tcss`.

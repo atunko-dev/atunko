@@ -1,0 +1,89 @@
+= Add recipe modules
+:description: Add the Spring, Java upgrade, testing and static analysis recipes that atunko can't ship.
+
+Many well-known OpenRewrite recipes are under the https://docs.openrewrite.org/licensing/openrewrite-licensing[Moderne Source Available License]. atunko may not redistribute them, so it downloads the modules you list from Maven Central or your own repository.
+
+IMPORTANT: Check that the licence covers how you use the recipes.
+
+== Set it up
+
+. Create the file `~/.config/atunko/recipe-modules.yml`:
++
+[source,yaml]
+----
+modules:
+  - org.openrewrite.recipe:rewrite-spring:6.37.1
+  - org.openrewrite.recipe:rewrite-static-analysis:2.41.1
+----
+
+. Check that the recipes are there. This downloads the modules, so the first time takes longer:
++
+[source,bash]
+----
+atunko list --source user
+----
+
+That's all. The recipes are now in the terminal UI, the web UI and every command. Later runs use the downloaded files and work offline.
+
+== Available modules
+
+These are the versions that atunko is tested with. Together they have about 2,800 recipes.
+
+[cols="2,2,1"]
+|===
+| Recipes for | Module | Version
+
+| Spring and Spring Boot | `rewrite-spring` | 6.37.1
+| Java upgrades | `rewrite-migrate-java` | 3.42.1
+| JUnit, Mockito, AssertJ | `rewrite-testing-frameworks` | 3.44.0
+| Static analysis and clean-up | `rewrite-static-analysis` | 2.41.1
+| Logging | `rewrite-logging-frameworks` | 3.32.0
+| Hibernate | `rewrite-hibernate` | 2.25.0
+| Apache libraries | `rewrite-apache` | 2.30.0
+| Joda-Time | `rewrite-joda` | 0.10.1
+| Micrometer | `rewrite-micrometer` | 0.30.1
+| GitHub Actions | `rewrite-github-actions` | 3.29.0
+| Jenkins | `rewrite-jenkins` | 0.37.1
+|===
+
+.The complete list, ready to copy
+[%collapsible]
+====
+[source,yaml]
+----
+modules:
+  - org.openrewrite.recipe:rewrite-apache:2.30.0
+  - org.openrewrite.recipe:rewrite-github-actions:3.29.0
+  - org.openrewrite.recipe:rewrite-hibernate:2.25.0
+  - org.openrewrite.recipe:rewrite-jenkins:0.37.1
+  - org.openrewrite.recipe:rewrite-joda:0.10.1
+  - org.openrewrite.recipe:rewrite-logging-frameworks:3.32.0
+  - org.openrewrite.recipe:rewrite-micrometer:0.30.1
+  - org.openrewrite.recipe:rewrite-migrate-java:3.42.1
+  - org.openrewrite.recipe:rewrite-spring:6.37.1
+  - org.openrewrite.recipe:rewrite-static-analysis:2.41.1
+  - org.openrewrite.recipe:rewrite-testing-frameworks:3.44.0
+----
+====
+
+== Use your own Maven repository
+
+atunko uses the repositories, mirrors and credentials in `~/.m2/settings.xml`. To add another one only for recipes:
+
+[source,yaml]
+----
+repositories:
+  - https://repo.example.com/maven
+  - id: private
+    url: https://repo.example.com/private
+modules:
+  - com.example:team-recipes:1.4.0
+----
+
+For a repository that needs credentials, use the `id` of a `<server>` in `settings.xml`. Don't put passwords in this file.
+
+== When a module doesn't load
+
+atunko prints a warning for that module and loads the others. The usual reasons are a wrong version, or a repository that needs credentials.
+
+To download everything again, delete `~/.cache/atunko/recipe-modules`.
