@@ -13,9 +13,25 @@ import java.nio.file.Path;
  *     cached LSTs were parsed by that version's OpenRewrite
  * @param token shared secret every request must present
  * @param lastUsedEpochMillis last time a client used this daemon, for least-recently-used eviction
+ * @param recipeModules fingerprint of the recipe module configuration the daemon started with
  */
 public record DaemonEntry(
-        Path projectRoot, int port, long pid, String atunkoVersion, String token, long lastUsedEpochMillis) {
+        Path projectRoot,
+        int port,
+        long pid,
+        String atunkoVersion,
+        String token,
+        long lastUsedEpochMillis,
+        String recipeModules) {
+
+    public DaemonEntry {
+        recipeModules = recipeModules == null ? "" : recipeModules;
+    }
+
+    public DaemonEntry(
+            Path projectRoot, int port, long pid, String atunkoVersion, String token, long lastUsedEpochMillis) {
+        this(projectRoot, port, pid, atunkoVersion, token, lastUsedEpochMillis, "");
+    }
 
     /**
      * Whether the recorded process is still around. A dead pid means the entry is stale and must be discarded.

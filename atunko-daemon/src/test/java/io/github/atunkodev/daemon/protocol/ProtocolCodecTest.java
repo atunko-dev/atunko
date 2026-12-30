@@ -31,7 +31,7 @@ class ProtocolCodecTest {
                 new DaemonMessage.RecipeFailed("no such recipe"),
                 new DaemonMessage.ExecuteResult(
                         List.of(new DaemonMessage.ChangedFile(
-                                "src/A.java", "class A {}", "class B {}", "src/Old.java", List.of("recipe"))),
+                                "src/A.java", "class A {}", "class B {}", "src/Old.java", List.of("recipe"), "AAE=")),
                         List.of("a warning"),
                         true),
                 new DaemonMessage.StatusResult("/tmp/project", "0.1.0-SNAPSHOT", 1234L, 42L));
@@ -61,7 +61,7 @@ class ProtocolCodecTest {
     void diffContainingNewlinesStaysOnOneLine() throws Exception {
         DaemonMessage.ExecuteResult result = new DaemonMessage.ExecuteResult(
                 List.of(new DaemonMessage.ChangedFile(
-                        "A.java", "line1\nline2", "line1\nline2\nline3", null, List.of("r"))),
+                        "A.java", "line1\nline2", "line1\nline2\nline3", null, List.of("r"), null)),
                 List.of(),
                 false);
 

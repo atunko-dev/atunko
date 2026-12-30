@@ -27,8 +27,7 @@ atunko        # same as above — tui is the default
 | Option | Description
 
 | `--project-dir <path>`
-| Project directory for recipe execution (default: `.`). Uses the Gradle Tooling API to
-resolve source dirs, resource dirs, test dirs, and compile classpath for each module.
+| Project directory for recipe execution (default: `.`). See <<parsed-files>>.
 Mutually exclusive with `--workspace`.
 
 | `--workspace <path>`
@@ -630,6 +629,42 @@ atunko tui --recipe-jar ~/recipes/my-recipes.jar
 atunko run -r io.example.MyTeamRecipe --recipe-jar ~/recipes/my-recipes.jar --project-dir .
 ----
 
+[#recipe-modules]
+=== Recipe modules not shipped with atunko
+
+atunko ships only Apache-licensed OpenRewrite modules, about 480 recipes. The modules under the
+https://docs.openrewrite.org/licensing/openrewrite-licensing[Moderne Source Available License]
+(among them Spring, Java migration, static analysis and testing) may not be redistributed, so atunko
+downloads the ones you list from your own repositories. Check that the licence covers your use.
+
+Create `recipe-modules.yml` in the atunko config directory (`~/.config/atunko`). These are the versions
+atunko is tested with, about 2,800 further recipes:
+
+[source,yaml]
+----
+repositories:            # optional, besides Maven Central and those in ~/.m2/settings.xml
+  - https://repo.maven.apache.org/maven2/
+modules:
+  - org.openrewrite.recipe:rewrite-apache:2.30.0
+  - org.openrewrite.recipe:rewrite-github-actions:3.29.0
+  - org.openrewrite.recipe:rewrite-hibernate:2.25.0
+  - org.openrewrite.recipe:rewrite-jenkins:0.37.1
+  - org.openrewrite.recipe:rewrite-joda:0.10.1
+  - org.openrewrite.recipe:rewrite-logging-frameworks:3.32.0
+  - org.openrewrite.recipe:rewrite-micrometer:0.30.1
+  - org.openrewrite.recipe:rewrite-migrate-java:3.42.1
+  - org.openrewrite.recipe:rewrite-spring:6.37.1
+  - org.openrewrite.recipe:rewrite-static-analysis:2.41.1
+  - org.openrewrite.recipe:rewrite-testing-frameworks:3.44.0
+----
+
+* The first run downloads the jars to `~/.cache/atunko`. Later runs work offline.
+* Repositories, mirrors and credentials come from `~/.m2/settings.xml`. To use credentials for a
+repository listed here, give it an id that matches a `<server>`: `- {id: private, url: ...}`.
+* The recipes are classified as user recipes (`--source user`), in the CLI, TUI, web UI and daemon.
+* A module that cannot be loaded is reported as a warning; the others still load.
+* Delete `~/.cache/atunko/recipe-modules` to force a new resolution.
+
 [#user-recipe-yaml]
 === User recipe YAML files
 
@@ -686,6 +721,50 @@ name order.
 NOTE: `list` and `search` also accept `--sort recent` for parity, but without a TUI
 session's recent context it currently falls back to name order.
 
+[#parsed-files]
+== What is parsed
+
+`run`, the TUI, the Web UI and the daemon read a project in the same way, so a recipe gives
+the same result from each of them.
+
+[cols="1,3"]
+|===
+| Project | Parsed
+
+| Maven
+| The poms, and the main and test sources and resources of every module. Classpaths come from
+OpenRewrite's own dependency resolution, using your `settings.xml` and `.mvn/maven.config`.
+Neither an installed Maven nor a previous build is needed.
+
+| Gradle
+| `build.gradle(.kts)`, `settings.gradle(.kts)`, `gradle.properties`, version catalogs and the
+wrapper, and the Java source sets and resources of every module. The Gradle build is evaluated
+through the Gradle Tooling API.
+
+| Neither
+| Only `atunko run`: all supported files below the directory, except build output, hidden
+directories and `node_modules`, without a classpath. Recipes that depend on types may find less.
+|===
+
+Kotlin and Groovy sources, and other files outside the source sets such as `.github/workflows`,
+are not parsed.
+
+If the build cannot be read, `atunko run` prints a warning with the cause and continues as for
+a directory without a build.
+
+Libraries that are missing from your local Maven repository are downloaded to
+`~/.cache/atunko/maven/repository`.
+
+For Gradle projects, atunko loads OpenRewrite's build model plugin from Maven Central into
+Gradle's own cache. The project is not changed. If the plugin can't be loaded, a warning is
+printed and recipes that need Gradle's dependency information find less. To load it from a mirror,
+set the system property `atunko.gradle.model-repository` to the mirror's URL:
+
+[source,bash]
+----
+java -Datunko.gradle.model-repository=https://repo.example.com/maven -jar atunko.jar run ...
+----
+
 == Performance — LST caching
 
 Parsing dominates recipe-execution cost, so atunko avoids re-parsing whenever it can.
@@ -702,7 +781,9 @@ and resource directories plus its build files are fingerprinted (file size, modi
 time, and a content checksum), and classpath entries such as dependency jars are
 fingerprinted by size and modification time. Any difference — a modified, added, or
 removed file, a rebuilt dependency, or a project re-scan that changes the classpath or
-source directories — discards the cached entry and re-parses the whole project.
+source directories — discards the cached entry and re-parses the whole project. When a build
+file has changed, for example because a recipe upgraded a dependency, the project is also
+scanned again.
 
 The cache is per-session and in-memory only; nothing is written to disk, and cached
 entries are released automatically under memory pressure.
@@ -733,8 +814,9 @@ How it behaves:
 * **At most three daemons** are kept. Starting a fourth stops the least recently used
   idle one; a daemon currently serving a request is never stopped.
 * **Idle daemons exit after 30 minutes**, releasing the memory their cached trees held.
-* **Invalidation** works exactly as for the in-process cache: the project's `.java`
-  files are fingerprinted before each run, and any change re-parses the project.
+* **Invalidation** works exactly as for the in-process cache: the project's
+  sources, resources and build files are fingerprinted before each run, and any change
+  re-parses the project.
 * **A daemon is never reused across atunko versions.** A daemon started by a different
   version is stopped and replaced, so trees parsed by another OpenRewrite are never
   served.

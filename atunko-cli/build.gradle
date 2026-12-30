@@ -1,6 +1,83 @@
+import com.github.jengelman.gradle.plugins.shadow.transformers.ResourceTransformer
+import com.github.jengelman.gradle.plugins.shadow.transformers.TransformerContext
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import org.apache.tools.zip.ZipEntry
+import org.apache.tools.zip.ZipOutputStream
+import org.gradle.api.file.FileTreeElement
+
 plugins {
     id 'application'
     id 'com.gradleup.shadow' version '9.6.1'
+}
+
+/** Merges OpenRewrite's declarative YAML files and type tables, which many recipe libraries provide. */
+class RewriteResourceTransformer implements ResourceTransformer {
+
+    private static final String TYPE_TABLE = 'META-INF/rewrite/classpath.tsv.gz'
+
+    private final Map<String, ByteArrayOutputStream> yamlFiles = new TreeMap<>()
+    private ByteArrayOutputStream typeTable
+    private OutputStream typeTableRows
+
+    @Override
+    boolean canTransformResource(FileTreeElement element) {
+        element.path == TYPE_TABLE || element.path ==~ 'META-INF/rewrite/[^/]+\\.yml'
+    }
+
+    @Override
+    void transform(TransformerContext context) {
+        if (context.path == TYPE_TABLE) {
+            addTypeTable(context.inputStream)
+        } else {
+            def yaml = yamlFiles.computeIfAbsent(context.path) { new ByteArrayOutputStream() }
+            if (yaml.size() > 0) {
+                yaml.write('\n...\n'.bytes) // ends the previous YAML document
+            }
+            context.inputStream.transferTo(yaml)
+        }
+    }
+
+    /** OpenRewrite skips only the first row of the file, so the header may occur just once. */
+    private void addTypeTable(InputStream compressed) {
+        def rows = new BufferedInputStream(new GZIPInputStream(compressed))
+        def header = new ByteArrayOutputStream()
+        int next
+        while ((next = rows.read()) != -1) {
+            header.write(next)
+            if (next == ('\n' as char) as int) {
+                break
+            }
+        }
+        if (typeTable == null) {
+            typeTable = new ByteArrayOutputStream()
+            typeTableRows = new GZIPOutputStream(typeTable)
+            header.writeTo(typeTableRows)
+        }
+        rows.transferTo(typeTableRows)
+    }
+
+    @Override
+    boolean hasTransformedResource() {
+        typeTable != null || !yamlFiles.isEmpty()
+    }
+
+    @Override
+    void modifyOutputStream(ZipOutputStream out, boolean preserveFileTimestamps) {
+        yamlFiles.each { path, content -> write(out, path, content) }
+        if (typeTable != null) {
+            typeTableRows.close()
+            write(out, TYPE_TABLE, typeTable)
+        }
+    }
+
+    private static void write(ZipOutputStream out, String path, ByteArrayOutputStream content) {
+        def entry = new ZipEntry(path)
+        entry.time = 315532800000L // 1980-01-01, the earliest ZIP time, so that builds are repeatable
+        out.putNextEntry(entry)
+        content.writeTo(out)
+        out.closeEntry()
+    }
 }
 
 application {
@@ -10,13 +87,43 @@ application {
 shadowJar {
     archiveBaseName.set('atunko')
     archiveClassifier.set('')
+    // Files that several libraries provide must all reach the merge; Shadow drops copies by default
+    filesMatching(['META-INF/services/**', 'META-INF/rewrite/*.yml', 'META-INF/rewrite/classpath.tsv.gz']) {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
     mergeServiceFiles()
+    transform(RewriteResourceTransformer)
     zip64 = true // Vaadin + OpenRewrite exceed the 65535-entry ZIP limit
     dependsOn ':atunko-web:vaadinBuildFrontend'
 }
 
+def distributionTests = 'io.github.atunkodev.distribution.*'
+
 tasks.named('test') {
     maxHeapSize = '2g'
+    filter { excludeTestsMatching distributionTests }
+}
+
+// Checks the released JAR itself; the unit tests run with the separate libraries
+def distributionTest = tasks.register('distributionTest', Test) {
+    description = 'Compares the shadow JAR with the libraries it is built from.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching distributionTests }
+    def shadowJarFile = tasks.named('shadowJar').flatMap { it.archiveFile }
+    def libraries = configurations.runtimeClasspath
+    inputs.file(shadowJarFile)
+    inputs.files(libraries)
+    doFirst {
+        systemProperty 'atunko.shadow-jar', shadowJarFile.get().asFile.absolutePath
+        systemProperty 'atunko.libraries', libraries.asPath
+    }
+}
+
+tasks.named('check') {
+    dependsOn distributionTest
 }
 
 dependencies {
@@ -33,4 +140,35 @@ dependencies {
 
     // SLF4J → JUL bridge so Vaadin/Jetty logs go to java.util.logging
     runtimeOnly 'org.slf4j:slf4j-jdk14:2.0.20'
+}
+
+// Fails when a module that may not be redistributed reaches the distributed jar (CORE_0027).
+def licenceCheck = tasks.register('checkRuntimeLicences') {
+    group = 'verification'
+    description = 'Rejects Moderne Source Available License artifacts on the runtime classpath'
+    def poms = provider {
+        def ids = configurations.runtimeClasspath.incoming.resolutionResult.allComponents
+                .collect { it.id }
+                .findAll { it instanceof ModuleComponentIdentifier }
+        dependencies.createArtifactResolutionQuery()
+                .forComponents(ids)
+                .withArtifacts(MavenModule, MavenPomArtifact)
+                .execute()
+                .resolvedComponents
+                .collectEntries { component ->
+                    [component.id.displayName, component.getArtifacts(MavenPomArtifact)*.file]
+                }
+    }
+    doLast {
+        def restricted = poms.get().findAll { id, files ->
+            files.any { it.getText('UTF-8').contains('Moderne Source Available') }
+        }.keySet()
+        if (restricted) {
+            throw new GradleException("Must not be distributed (Moderne Source Available License): ${restricted.sort()}")
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn licenceCheck
 }

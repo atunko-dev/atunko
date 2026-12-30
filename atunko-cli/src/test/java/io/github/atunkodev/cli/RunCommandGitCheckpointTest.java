@@ -6,7 +6,7 @@ import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.git.GitCheckpointService;
 import io.github.atunkodev.core.git.GitService;
-import io.github.atunkodev.core.project.JavaSourceParser;
+import io.github.atunkodev.core.project.ProjectSourceParser;
 import io.github.atunkodev.testing.CommandLineFixture;
 import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
@@ -151,7 +151,7 @@ class RunCommandGitCheckpointTest {
             public <K> K create(Class<K> cls) throws Exception {
                 if (cls == RunCommand.class) {
                     return cls.cast(new RunCommand(
-                            new RecipeExecutionEngine(), new JavaSourceParser(), new ChangeApplier(), service));
+                            new RecipeExecutionEngine(), new ProjectSourceParser(), new ChangeApplier(), service));
                 }
                 return defaults.create(cls);
             }

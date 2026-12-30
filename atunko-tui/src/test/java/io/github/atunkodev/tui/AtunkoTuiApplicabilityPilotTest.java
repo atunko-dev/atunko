@@ -10,7 +10,6 @@ import io.github.atunkodev.core.project.SourceCapability;
 import io.github.reqstool.annotations.SVCs;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,10 +22,17 @@ import org.junit.jupiter.api.io.TempDir;
 @SVCs({"atunko:SVC_TUI_0004"})
 class AtunkoTuiApplicabilityPilotTest {
 
+    /** Starts without any capability; the controller would otherwise take a hint from this module's Gradle build. */
+    private static PilotTestSupport launch() throws Exception {
+        TuiController controller = new TuiController(PilotTestSupport.APPLICABILITY_RECIPES);
+        controller.setSourceCapabilities(Set.of());
+        return PilotTestSupport.launch(controller);
+    }
+
     @Test
     @SVCs({"atunko:SVC_TUI_0004"})
     void browserBadgesMavenAndGradleRecipesButNotJavaRecipes() throws Exception {
-        try (PilotTestSupport tui = PilotTestSupport.launch(PilotTestSupport.APPLICABILITY_RECIPES)) {
+        try (PilotTestSupport tui = launch()) {
             String screen = tui.screen();
 
             assertThat(screen).contains("⊘ needs Maven");
@@ -40,7 +46,7 @@ class AtunkoTuiApplicabilityPilotTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0004"})
     void badgesDisappearWhenTheSourceSetProvidesTheCapability() throws Exception {
-        try (PilotTestSupport tui = PilotTestSupport.launch(PilotTestSupport.APPLICABILITY_RECIPES)) {
+        try (PilotTestSupport tui = launch()) {
             assertThat(tui.screen()).contains("⊘ needs Maven");
 
             tui.controller().setSourceCapabilities(Set.of(SourceCapability.JAVA, SourceCapability.MAVEN));
@@ -68,11 +74,11 @@ class AtunkoTuiApplicabilityPilotTest {
                 <version>1.0.0</version>
             </project>
             """);
-        ParsedSources parsed = new ProjectSourceParser()
-                .parseWithCapabilities(projectDir, new ProjectInfo(List.of(), List.of(projectDir)));
+        ParsedSources parsed =
+                new ProjectSourceParser().parseWithCapabilities(projectDir, ProjectInfo.ofDirectory(projectDir, null));
         assertThat(parsed.capabilities()).contains(SourceCapability.MAVEN);
 
-        try (PilotTestSupport tui = PilotTestSupport.launch(PilotTestSupport.APPLICABILITY_RECIPES)) {
+        try (PilotTestSupport tui = launch()) {
             assertThat(tui.screen()).contains("⊘ needs Maven");
 
             tui.controller().setSourceCapabilities(parsed.capabilities());
@@ -86,7 +92,7 @@ class AtunkoTuiApplicabilityPilotTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0004"})
     void badgingDoesNotChangeSelectionBehaviour() throws Exception {
-        try (PilotTestSupport tui = PilotTestSupport.launch(PilotTestSupport.APPLICABILITY_RECIPES)) {
+        try (PilotTestSupport tui = launch()) {
             highlight(tui, "org.openrewrite.maven.ChangePropertyValue");
             tui.pilot().press(' ');
 
@@ -98,7 +104,7 @@ class AtunkoTuiApplicabilityPilotTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0004.1"})
     void detailViewShowsTheApplicabilityReasonForAnInapplicableRecipe() throws Exception {
-        try (PilotTestSupport tui = PilotTestSupport.launch(PilotTestSupport.APPLICABILITY_RECIPES)) {
+        try (PilotTestSupport tui = launch()) {
             highlight(tui, "org.openrewrite.maven.ChangePropertyValue");
             tui.pilot().press(KeyCode.ENTER);
 
@@ -112,7 +118,7 @@ class AtunkoTuiApplicabilityPilotTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0004.1"})
     void detailViewOmitsTheApplicabilityLineForAnApplicableRecipe() throws Exception {
-        try (PilotTestSupport tui = PilotTestSupport.launch(PilotTestSupport.APPLICABILITY_RECIPES)) {
+        try (PilotTestSupport tui = launch()) {
             highlight(tui, "org.openrewrite.java.RemoveUnusedImports");
             tui.pilot().press(KeyCode.ENTER);
 

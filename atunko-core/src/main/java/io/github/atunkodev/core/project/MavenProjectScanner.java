@@ -1,138 +1,234 @@
 package io.github.atunkodev.core.project;
 
 import io.github.reqstool.annotations.Requirements;
-import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
+import org.openrewrite.ExecutionContext;
+import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.SourceFile;
+import org.openrewrite.Tree;
+import org.openrewrite.java.marker.JavaProject;
+import org.openrewrite.java.marker.JavaVersion;
+import org.openrewrite.marker.Marker;
+import org.openrewrite.maven.MavenExecutionContextView;
+import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.maven.tree.ResolvedDependency;
+import org.openrewrite.maven.tree.ResolvedPom;
+import org.openrewrite.maven.tree.Scope;
+import org.openrewrite.maven.utilities.MavenArtifactDownloader;
+import org.openrewrite.xml.tree.Xml;
 
+/**
+ * Reads a Maven project from its poms, resolving dependencies with OpenRewrite's resolver. Maven itself is not run, so
+ * it need not be installed and the project need not have been built.
+ */
+@Requirements({"atunko:CORE_MAVEN_0001", "atunko:CORE_0025.1"})
 public class MavenProjectScanner implements ProjectScanner {
 
-    private static final int TIMEOUT_MINUTES = 5;
+    private static final String COMPILER_PLUGIN = "maven-compiler-plugin";
 
-    /** Directory names never searched for module poms — build output and VCS/tooling metadata. */
-    private static final Set<String> IGNORED_DIRECTORY_NAMES = Set.of("target", "build", ".git", "node_modules");
-
+    @Override
     @Requirements({"atunko:CORE_MAVEN_0001"})
     public ProjectInfo scan(Path projectDir) {
-        Path absoluteDir = projectDir.toAbsolutePath().normalize();
-        Path pomFile = absoluteDir.resolve("pom.xml");
-
-        if (!Files.exists(pomFile)) {
-            throw new IllegalArgumentException("No pom.xml found in " + absoluteDir);
+        Path root = ProjectInfo.realPath(projectDir);
+        Path rootPom = root.resolve(MavenPoms.POM);
+        if (!Files.exists(rootPom)) {
+            throw new IllegalArgumentException("No pom.xml found in " + root);
         }
 
-        List<Path> classpath = resolveClasspath(absoluteDir);
-        List<Path> sourceDirs = resolveSourceDirs(absoluteDir);
-        List<Path> poms = resolvePomFiles(absoluteDir);
+        List<Path> poms = MavenPoms.ofBuild(rootPom);
+        ScanInputs inputs = ScanInputs.of(Stream.of(
+                        MavenPoms.withParents(poms).stream(),
+                        Stream.of(
+                                root.resolve(".mvn/maven.config"),
+                                Path.of(System.getProperty("user.home"), ".m2", "settings.xml")))
+                .flatMap(s -> s)
+                .toList());
 
-        return new ProjectInfo(classpath, sourceDirs, List.of(), List.of(), List.of(), poms);
-    }
+        List<Throwable> problems = new ArrayList<>();
+        ExecutionContext ctx = new InMemoryExecutionContext(problems::add);
+        List<SourceFile> documents = MavenPoms.parse(poms, root, ctx);
 
-    /**
-     * Every {@code pom.xml} of the build — the root one plus any module poms. They live above the source directories,
-     * so they are reported separately; {@link ProjectSourceParser} parses them all in one {@code MavenParser} call so
-     * that parent/child relationships resolve.
-     */
-    @Requirements({"atunko:CORE_0016.1"})
-    private List<Path> resolvePomFiles(Path projectDir) {
-        try (Stream<Path> walk = Files.walk(projectDir)) {
-            return walk.filter(p -> "pom.xml".equals(p.getFileName().toString()))
-                    .filter(Files::isRegularFile)
-                    .filter(p -> !isInIgnoredDirectory(projectDir, p))
-                    .sorted()
-                    .toList();
-        } catch (IOException e) {
-            // A pom that cannot be listed simply is not parsed as Maven; scanning must not fail because of it.
-            return List.of(projectDir.resolve("pom.xml"));
-        }
-    }
-
-    private boolean isInIgnoredDirectory(Path projectDir, Path pom) {
-        Path relative = projectDir.relativize(pom);
-        for (Path segment : relative) {
-            if (IGNORED_DIRECTORY_NAMES.contains(segment.toString())) {
-                return true;
+        Jars jars = new Jars(ctx);
+        Map<Path, SourceFile> byPath = new HashMap<>();
+        documents.forEach(d -> byPath.put(d.getSourcePath(), d));
+        List<ProjectModule> modules = new ArrayList<>();
+        for (Path pom : poms) {
+            SourceFile document = byPath.get(root.relativize(pom));
+            MavenResolutionResult resolution = document == null
+                    ? null
+                    : document.getMarkers()
+                            .findFirst(MavenResolutionResult.class)
+                            .orElse(null);
+            if (resolution == null) {
+                throw new IllegalStateException("Cannot resolve " + pom + reason(problems));
             }
+            modules.add(module(pom.getParent(), resolution, byPath, jars));
         }
-        return false;
+        return new ProjectInfo(modules, poms, Map.of(), List.of(), inputs, false, null);
     }
 
-    private List<Path> resolveClasspath(Path projectDir) {
-        try {
-            Path outputFile = Files.createTempFile("maven-classpath-", ".txt");
-            try {
-                String mvn = findMavenExecutable(projectDir);
+    private static String reason(List<Throwable> problems) {
+        return problems.stream()
+                .map(Throwable::getMessage)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .map(m -> ": " + m)
+                .orElse("");
+    }
 
-                ProcessBuilder pb = new ProcessBuilder(
-                        mvn,
-                        "dependency:build-classpath",
-                        "-DincludeScope=compile",
-                        "-Dmdep.outputFile=" + outputFile.toAbsolutePath(),
-                        "-q",
-                        "-B",
-                        "-f",
-                        projectDir.resolve("pom.xml").toAbsolutePath().toString());
+    private static ProjectModule module(
+            Path dir, MavenResolutionResult resolution, Map<Path, SourceFile> documents, Jars jars) {
+        BuildSection build = new BuildSection(dir, resolution, documents);
+        SourceSet main = new SourceSet(
+                SourceSet.MAIN,
+                build.dirs("sourceDirectory", "src/main/java"),
+                subdirectories(dir.resolve("target/generated-sources")),
+                build.resources("resources", "resource", "src/main/resources"),
+                jars.of(resolution, Scope.Compile, Scope.Provided));
+        SourceSet test = new SourceSet(
+                SourceSet.TEST,
+                build.dirs("testSourceDirectory", "src/test/java"),
+                subdirectories(dir.resolve("target/generated-test-sources")),
+                build.resources("testResources", "testResource", "src/test/resources"),
+                jars.of(resolution, Scope.Compile, Scope.Provided, Scope.Runtime, Scope.Test));
 
-                pb.directory(projectDir.toFile());
-                pb.redirectErrorStream(true);
+        ResolvedPom pom = resolution.getPom();
+        List<Marker> markers = new ArrayList<>();
+        markers.add(new JavaProject(
+                Tree.randomId(),
+                pom.getArtifactId(),
+                new JavaProject.Publication(pom.getGroupId(), pom.getArtifactId(), pom.getVersion())));
+        javaVersion(pom).ifPresent(markers::add);
+        return new ProjectModule(dir, SourceSetConvention.complete(dir, List.of(main, test)), markers);
+    }
 
-                Process process = pb.start();
-                try {
-                    process.getInputStream().transferTo(OutputStream.nullOutputStream());
-                    boolean finished = process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES);
+    /** The Java version the module is compiled for, when the pom or a parent of it says so. */
+    private static Optional<JavaVersion> javaVersion(ResolvedPom pom) {
+        String release = compilerSetting(pom, "release");
+        String source = release != null ? release : compilerSetting(pom, "source");
+        String target = release != null ? release : compilerSetting(pom, "target");
+        if (source == null && target == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new JavaVersion(
+                Tree.randomId(),
+                System.getProperty("java.runtime.version"),
+                System.getProperty("java.vm.vendor"),
+                source != null ? source : target,
+                target != null ? target : source));
+    }
 
-                    if (!finished) {
-                        throw new RuntimeException(
-                                "Maven dependency:build-classpath timed out after " + TIMEOUT_MINUTES + " minutes");
+    private static @Nullable String compilerSetting(ResolvedPom pom, String name) {
+        return Stream.of(pom.getPlugins(), pom.getPluginManagement())
+                .flatMap(Collection::stream)
+                .filter(p -> COMPILER_PLUGIN.equals(p.getArtifactId()))
+                .map(p -> pom.getValue(p.getConfigurationStringValue(name)))
+                .filter(MavenProjectScanner::isKnown)
+                .findFirst()
+                .orElseGet(() -> {
+                    String value = pom.getValue("${maven.compiler." + name + "}");
+                    return isKnown(value) ? value : null;
+                });
+    }
+
+    private static boolean isKnown(@Nullable String value) {
+        return value != null && !value.isBlank() && !value.contains("${");
+    }
+
+    /** Annotation processors and generators each write to a directory of their own below the given one. */
+    private static List<Path> subdirectories(Path dir) {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> children = Files.list(dir)) {
+            return children.filter(Files::isDirectory).sorted().toList();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** The {@code <build>} section of a module, including what it inherits from parents within the project. */
+    private record BuildSection(Path dir, MavenResolutionResult resolution, Map<Path, SourceFile> documents) {
+
+        List<Path> dirs(String element, String convention) {
+            return find(element)
+                    .flatMap(Xml.Tag::getValue)
+                    .map(this::resolve)
+                    .map(List::of)
+                    .orElseGet(() -> List.of(dir.resolve(convention)));
+        }
+
+        List<Path> resources(String container, String element, String convention) {
+            return find(container)
+                    .map(c -> c.getChildren(element).stream()
+                            .flatMap(r -> r.getChildValue("directory").stream())
+                            .map(this::resolve)
+                            .distinct()
+                            .toList())
+                    .orElseGet(() -> List.of(dir.resolve(convention)));
+        }
+
+        private Optional<Xml.Tag> find(String element) {
+            for (MavenResolutionResult pom = resolution; pom != null; pom = pom.getParent()) {
+                SourceFile document = documents.get(pom.getPom().getRequested().getSourcePath());
+                if (document instanceof Xml.Document xml) {
+                    Optional<Xml.Tag> tag = xml.getRoot().getChild("build").flatMap(b -> b.getChild(element));
+                    if (tag.isPresent()) {
+                        return tag;
                     }
-
-                    int exitCode = process.exitValue();
-                    if (exitCode != 0) {
-                        throw new RuntimeException(
-                                "Maven dependency:build-classpath failed with exit code " + exitCode);
-                    }
-
-                    String classpathStr = Files.readString(outputFile).strip();
-                    if (classpathStr.isEmpty()) {
-                        return List.of();
-                    }
-
-                    return Arrays.stream(classpathStr.split(System.getProperty("path.separator")))
-                            .map(Path::of)
-                            .toList();
-                } finally {
-                    process.destroyForcibly();
                 }
-            } finally {
-                Files.deleteIfExists(outputFile);
             }
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to resolve Maven classpath", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Maven classpath resolution was interrupted", e);
+            return Optional.empty();
+        }
+
+        private Path resolve(String value) {
+            String path =
+                    value.strip().replace("${project.basedir}", dir.toString()).replace("${basedir}", dir.toString());
+            return dir.resolve(Objects.requireNonNullElse(resolution.getPom().getValue(path), path))
+                    .normalize();
         }
     }
 
-    private List<Path> resolveSourceDirs(Path projectDir) {
-        Path srcMainJava = projectDir.resolve("src/main/java");
-        if (Files.isDirectory(srcMainJava)) {
-            return List.of(srcMainJava);
-        }
-        return List.of();
-    }
+    /** Jars of resolved dependencies. */
+    private static final class Jars {
 
-    private String findMavenExecutable(Path projectDir) {
-        Path wrapper = projectDir.resolve("mvnw");
-        if (Files.isExecutable(wrapper)) {
-            return wrapper.toAbsolutePath().toString();
+        private final MavenArtifactDownloader downloader;
+
+        Jars(ExecutionContext ctx) {
+            MavenExecutionContextView maven = MavenExecutionContextView.view(ctx);
+            Path localRepository =
+                    Path.of(java.net.URI.create(maven.getLocalRepository().getUri()));
+            // A jar that cannot be fetched is left out: types from it are unknown, but the project is parsed.
+            this.downloader =
+                    new MavenArtifactDownloader(new MavenJars(localRepository), maven.getSettings(), e -> {}, ctx);
         }
-        return "mvn";
+
+        List<Path> of(MavenResolutionResult resolution, Scope... scopes) {
+            return Stream.of(scopes)
+                    .flatMap(s -> resolution.getDependencies().getOrDefault(s, List.of()).stream())
+                    // Without a repository it is a module of this project, whose sources are parsed.
+                    .filter(d -> d.getRepository() != null)
+                    .distinct()
+                    .toList()
+                    .parallelStream()
+                    .map(this::download)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+        }
+
+        private @Nullable Path download(ResolvedDependency dependency) {
+            return downloader.downloadArtifact(dependency);
+        }
     }
 }

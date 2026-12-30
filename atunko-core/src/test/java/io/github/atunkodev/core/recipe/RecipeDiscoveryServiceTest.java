@@ -69,12 +69,12 @@ class RecipeDiscoveryServiceTest {
         // Match against description — search for a common word in recipe descriptions
         assertThat(service.search("import")).isNotEmpty();
 
-        // Match against tags — "java" is a common tag
-        List<RecipeInfo> tagResults = service.search("java");
+        // Match against tags — "openapi" is a tag of bundled recipes
+        List<RecipeInfo> tagResults = service.search("openapi");
         assertThat(tagResults).isNotEmpty();
         assertThat(tagResults)
                 .anyMatch(recipe -> recipe.tags().stream()
-                        .anyMatch(tag -> tag.toLowerCase(Locale.ROOT).contains("java")));
+                        .anyMatch(tag -> tag.toLowerCase(Locale.ROOT).contains("openapi")));
     }
 
     @Test

@@ -25,14 +25,15 @@ dependencies {
     implementation libs.openrewrite.yaml
     implementation libs.openrewrite.json
     implementation libs.openrewrite.properties
+    implementation libs.openrewrite.toml
     implementation libs.openrewrite.maven
     implementation libs.openrewrite.gradle
+    implementation libs.openrewrite.gradle.tooling.model
 
     // OpenRewrite recipe modules
-    implementation libs.openrewrite.migrate.java
-    implementation libs.openrewrite.spring
-    implementation libs.openrewrite.static.analysis
-    implementation libs.openrewrite.testing.frameworks
+    implementation libs.openrewrite.jackson
+    implementation libs.openrewrite.java.dependencies
+    implementation libs.openrewrite.openapi
 
     // Jackson YAML for run configuration (explicit — also available transitively via OpenRewrite)
     implementation 'com.fasterxml.jackson.core:jackson-databind'
@@ -48,6 +49,15 @@ dependencies {
 tasks.named('test') {
     // Gradle Tooling API's native-platform requires native access
     jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+// The Gradle scanner fetches OpenRewrite's Gradle plugin in the version Atunko is built with
+tasks.named('processResources') {
+    def openrewriteVersion = rootProject.libs.versions.openrewrite.core.get()
+    inputs.property('openrewriteVersion', openrewriteVersion)
+    filesMatching('io/github/atunkodev/core/openrewrite.properties') {
+        expand(openrewriteVersion: openrewriteVersion)
+    }
 }
 
 def exportResources = layout.buildDirectory.dir('generated/resources/export')

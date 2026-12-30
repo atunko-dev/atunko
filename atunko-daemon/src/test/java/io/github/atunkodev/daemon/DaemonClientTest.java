@@ -2,8 +2,10 @@ package io.github.atunkodev.daemon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.recipe.EnvironmentProvider;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.reqstool.annotations.SVCs;
 import java.nio.file.Files;
@@ -16,6 +18,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DaemonClientTest {
 
@@ -99,6 +103,62 @@ class DaemonClientTest {
         assertThat(registry.find(projectRoot))
                 .as("the mismatched daemon is stopped and deregistered")
                 .isEmpty();
+    }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0027.3"})
+    void replacesDaemonWhenTheRecipeModuleFileChanged(@TempDir Path configDir) throws Exception {
+        String previous = System.getProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+        System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, configDir.toString());
+        try {
+            startServer(VERSION);
+            Files.writeString(ConfigDirs.recipeModulesFile(), "modules: []\n");
+            DaemonClient client = new DaemonClient(registry, refusingLauncher(), VERSION);
+
+            assertThat(client.usableEntry(projectRoot)).isEmpty();
+            assertThat(registry.find(projectRoot)).isEmpty();
+        } finally {
+            if (previous == null) {
+                System.clearProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+            } else {
+                System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, previous);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {RECIPE, "org.example.NotInTheLoadedModules"})
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0027.3"})
+    void refusesARunWhenTheEngineLoadedAnotherModuleFile(String recipe, @TempDir Path configDir) throws Exception {
+        String previous = System.getProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+        System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, configDir.toString());
+        try {
+            EnvironmentProvider provider = new EnvironmentProvider();
+            server = new DaemonServer(
+                    projectRoot, VERSION, Duration.ofMinutes(5), new RecipeExecutionEngine(provider), registry);
+            server.register();
+            serverThread = new Thread(server::serve, "daemon-client-test");
+            serverThread.setDaemon(true);
+            serverThread.start();
+            // The file changes, the engine loads it, and it changes back before the next client looks.
+            Files.writeString(ConfigDirs.recipeModulesFile(), "modules: []\n");
+            provider.get();
+            Files.delete(ConfigDirs.recipeModulesFile());
+
+            DaemonClient.Attempt attempt = new DaemonClient(registry, refusingLauncher(), VERSION)
+                    .execute(projectRoot, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe)), false));
+
+            assertThat(attempt.result()).isEmpty();
+            assertThat(attempt.fallbackReason()).contains("module configuration changed");
+        } finally {
+            if (previous == null) {
+                System.clearProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+            } else {
+                System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, previous);
+            }
+        }
     }
 
     @Test

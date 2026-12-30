@@ -10,8 +10,9 @@ import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.git.GitCheckpointService;
-import io.github.atunkodev.core.project.JavaSourceParser;
 import io.github.atunkodev.core.project.ParsedSourcesCache;
+import io.github.atunkodev.core.project.ProjectInfo;
+import io.github.atunkodev.core.project.ProjectLoader;
 import io.github.atunkodev.core.project.ProjectSourceParser;
 import io.github.atunkodev.core.project.Workspace;
 import io.github.atunkodev.core.project.WorkspaceScanner;
@@ -73,22 +74,22 @@ public class RunCommand implements Runnable {
     private CommandSpec spec;
 
     private final RecipeExecutionEngine engine;
-    private final JavaSourceParser sourceParser;
+    private final ProjectSourceParser sourceParser;
     private final ChangeApplier changeApplier;
     private final GitCheckpointService checkpointService;
     private final DaemonClient daemonClient;
 
     public RunCommand() {
-        this(new RecipeExecutionEngine(), new JavaSourceParser(), new ChangeApplier());
+        this(new RecipeExecutionEngine(), new ProjectSourceParser(), new ChangeApplier());
     }
 
-    public RunCommand(RecipeExecutionEngine engine, JavaSourceParser sourceParser, ChangeApplier changeApplier) {
+    public RunCommand(RecipeExecutionEngine engine, ProjectSourceParser sourceParser, ChangeApplier changeApplier) {
         this(engine, sourceParser, changeApplier, new GitCheckpointService());
     }
 
     public RunCommand(
             RecipeExecutionEngine engine,
-            JavaSourceParser sourceParser,
+            ProjectSourceParser sourceParser,
             ChangeApplier changeApplier,
             GitCheckpointService checkpointService) {
         this(engine, sourceParser, changeApplier, checkpointService, new DaemonClient(AtunkoVersion.current()));
@@ -96,7 +97,7 @@ public class RunCommand implements Runnable {
 
     public RunCommand(
             RecipeExecutionEngine engine,
-            JavaSourceParser sourceParser,
+            ProjectSourceParser sourceParser,
             ChangeApplier changeApplier,
             GitCheckpointService checkpointService,
             DaemonClient daemonClient) {
@@ -165,14 +166,19 @@ public class RunCommand implements Runnable {
         return RecipeToolchain.resolve(null, engine, recipeJars, recipeFiles).engine();
     }
 
+    @Requirements({"atunko:CLI_0003.1"})
     private void runSingleProject() {
         PrintWriter out = spec.commandLine().getOut();
 
         List<FileChange> changes = daemonChanges();
         if (changes == null) {
-            List<SourceFile> sources = sourceParser.parse(projectDir);
+            ProjectInfo project = ProjectLoader.load(projectDir);
+            if (project.warning() != null) {
+                warn(project.warning());
+            }
+            List<SourceFile> sources = sourceParser.parse(projectDir, project);
             if (sources.isEmpty()) {
-                out.println("No Java source files found in " + projectDir);
+                out.println("No source files found in " + projectDir);
                 out.flush();
                 return;
             }
@@ -180,6 +186,10 @@ public class RunCommand implements Runnable {
         }
 
         reportAndApply(out, changes);
+    }
+
+    private void warn(String warning) {
+        spec.commandLine().getErr().println("Warning: " + warning);
     }
 
     private void reportAndApply(PrintWriter out, List<FileChange> changes) {
@@ -228,6 +238,7 @@ public class RunCommand implements Runnable {
                     .println("Started an atunko daemon for " + projectDir
                             + " (stop it with `atunko daemon stop`, or use --no-daemon)");
         }
+        attempt.result().get().warnings().forEach(this::warn);
         return attempt.result().get().changedFiles().stream()
                 .map(DaemonMessage.ChangedFile::toFileChange)
                 .toList();

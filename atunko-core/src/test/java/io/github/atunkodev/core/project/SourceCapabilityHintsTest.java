@@ -20,17 +20,17 @@ class SourceCapabilityHintsTest {
 
     @Test
     @SVCs({"atunko:SVC_CORE_0016.3"})
-    void hintsNothingForADirectoryWithoutAPom(@TempDir Path dir) {
+    void hintsNothingForADirectoryWithoutABuildFile(@TempDir Path dir) {
         assertThat(SourceCapabilityHints.forProjectDir(dir)).isEmpty();
     }
 
     @Test
     @SVCs({"atunko:SVC_CORE_0016.3"})
-    void neverHintsGradleEvenForAGradleBuild(@TempDir Path dir) throws Exception {
+    void hintsGradleForADirectoryWithAGradleBuild(@TempDir Path dir) throws Exception {
         Files.writeString(dir.resolve("build.gradle"), "plugins { id 'java' }\n");
         Files.writeString(dir.resolve("settings.gradle"), "rootProject.name = 'x'\n");
 
-        assertThat(SourceCapabilityHints.forProjectDir(dir)).isEmpty();
+        assertThat(SourceCapabilityHints.forProjectDir(dir)).containsExactly(SourceCapability.GRADLE);
     }
 
     @Test

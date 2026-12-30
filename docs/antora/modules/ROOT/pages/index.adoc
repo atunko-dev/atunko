@@ -20,7 +20,7 @@ with or endorsed by Moderne.
 * **Run Configurations** — Save and load recipe setups as portable YAML files, and
   export them as Maven/Gradle plugin configuration
 * **User Recipes** — Add your own recipe jars and declarative recipe YAML files
-* **Project Scanning** — Gradle and Maven project support for classpath resolution
+* **Project Scanning** — complete Gradle and Maven projects: sources, tests, resources and build files of every module
 
 == Quick Start
 

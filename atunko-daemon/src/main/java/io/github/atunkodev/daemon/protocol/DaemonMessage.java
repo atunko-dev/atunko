@@ -71,7 +71,8 @@ public sealed interface DaemonMessage {
             @Nullable String before,
             @Nullable String after,
             @Nullable String previousPath,
-            List<String> recipeNames) {
+            List<String> recipeNames,
+            @Nullable String rawContent) {
 
         public static ChangedFile of(FileChange change) {
             return new ChangedFile(
@@ -79,12 +80,18 @@ public sealed interface DaemonMessage {
                     change.before(),
                     change.after(),
                     change.previousPath() == null ? null : change.previousPath().toString(),
-                    change.recipeNames());
+                    change.recipeNames(),
+                    change.rawContent());
         }
 
         public FileChange toFileChange() {
             return new FileChange(
-                    Path.of(path), before, after, previousPath == null ? null : Path.of(previousPath), recipeNames);
+                    Path.of(path),
+                    before,
+                    after,
+                    previousPath == null ? null : Path.of(previousPath),
+                    recipeNames,
+                    rawContent);
         }
     }
 

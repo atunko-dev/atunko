@@ -207,4 +207,41 @@ class ParsedSourcesCacheTest {
 
         assertThat(parser.parses).hasValue(1);
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0025.4"})
+    void changedBuildFileCausesANewScanAndASourceFileDoesNot() throws IOException {
+        AtomicInteger scans = new AtomicInteger();
+        ProjectScanner scanner = dir -> {
+            scans.incrementAndGet();
+            return scannedInfo();
+        };
+        ParsedSourcesCache scanning = new ParsedSourcesCache(parser, true, scanner);
+        ProjectInfo startedWith = scannedInfo();
+
+        scanning.get(projectDir, startedWith);
+        Files.writeString(srcDir.resolve("A.java"), "class A { int changed; }");
+        scanning.get(projectDir, startedWith);
+        assertThat(scans).as("a source file is no input of the scan").hasValue(0);
+
+        Files.writeString(buildFile, "<project><!-- changed --></project>");
+        scanning.get(projectDir, startedWith);
+        scanning.get(projectDir, startedWith);
+        assertThat(scans)
+                .as("the new scan replaces the one the session started with")
+                .hasValue(1);
+        assertThat(parser.parses).hasValue(3);
+    }
+
+    private ProjectInfo scannedInfo() {
+        ProjectInfo info = info();
+        return new ProjectInfo(
+                info.modules(),
+                info.buildFiles(),
+                info.buildFileMarkers(),
+                info.markers(),
+                ScanInputs.of(List.of(buildFile)),
+                false,
+                null);
+    }
 }

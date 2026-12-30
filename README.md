@@ -37,6 +37,21 @@ cp atunko-cli/build/libs/atunko-[0-9]*.jar atunko.jar
 java -jar atunko.jar --help
 ```
 
+## Recipe modules
+
+atunko ships only Apache-licensed OpenRewrite modules (about 480 recipes). Spring, Java migration,
+static analysis, testing and other modules are under the Moderne Source Available License, so atunko
+does not redistribute them. List the ones you want in `~/.config/atunko/recipe-modules.yml` and they
+are downloaded from your own Maven repositories:
+
+```yaml
+modules:
+  - org.openrewrite.recipe:rewrite-spring:6.37.1
+  - org.openrewrite.recipe:rewrite-static-analysis:2.41.1
+```
+
+See [Recipe modules not shipped with atunko](docs/antora/modules/ROOT/pages/cli.adoc) for the full list.
+
 ## Usage
 
 ### Interactive TUI
@@ -163,9 +178,8 @@ java -jar atunko.jar run -r org.openrewrite.java.RemoveUnusedImports --project-d
 Options:
 
 - `-r`, `--recipe` — Fully qualified recipe name (required)
-- `--project-dir` — Path to the project directory (this or `--workspace` is required). Uses the Gradle Tooling
-  API to resolve source dirs, resource dirs, test dirs, and compile classpath for each
-  module. Supports `build.gradle`, `build.gradle.kts`, and multi-module projects.
+- `--project-dir` — Path to the project directory (this or `--workspace` is required). Parses the
+  sources, tests, resources and build files of every module, for Maven and Gradle (Groovy and Kotlin DSL).
 - `--workspace` — Run against every project found under a workspace root
 - `--git-checkpoint` — Create a git checkpoint before applying changes
 

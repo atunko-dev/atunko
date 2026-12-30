@@ -116,7 +116,7 @@ class ConfigExportServiceTest {
         assertThat(output).contains("<groupId>org.openrewrite.maven</groupId>");
     }
 
-    private static final String JAVA_21 = "org.openrewrite.java.migrate.UpgradeToJava21";
+    private static final String JACKSON_3 = "org.openrewrite.java.jackson.UpgradeJackson_2_3";
     private static final String CHANGE_METHOD = "org.openrewrite.java.ChangeMethodName";
 
     @Test
@@ -132,15 +132,15 @@ class ConfigExportServiceTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0009.2"})
     void exportDeclaresTheRecipeModules() {
-        RunConfig config = new RunConfig(List.of(new RecipeEntry(JAVA_21), new RecipeEntry(CHANGE_METHOD)));
+        RunConfig config = new RunConfig(List.of(new RecipeEntry(JACKSON_3), new RecipeEntry(CHANGE_METHOD)));
 
         for (ExportMode mode : ExportMode.values()) {
             assertThat(service.exportToGradle(config, mode))
-                    .containsPattern("rewrite\\(\"org.openrewrite.recipe:rewrite-migrate-java:[0-9.]+\"\\)")
+                    .containsPattern("rewrite\\(\"org.openrewrite.recipe:rewrite-jackson:[0-9.]+\"\\)")
                     .doesNotContain("by hand");
             assertThat(service.exportToMaven(config, mode))
                     .contains("<dependencies>")
-                    .contains("<artifactId>rewrite-migrate-java</artifactId>")
+                    .contains("<artifactId>rewrite-jackson</artifactId>")
                     .doesNotContain("by hand");
         }
     }
@@ -167,20 +167,20 @@ class ConfigExportServiceTest {
     @SVCs({"atunko:SVC_CORE_0009.1"})
     void exportWithOptionsActivatesADeclarativeRecipeKeepingOrder() throws Exception {
         RunConfig config = new RunConfig(List.of(
-                new RecipeEntry(JAVA_21),
+                new RecipeEntry(JACKSON_3),
                 new RecipeEntry(CHANGE_METHOD, Map.of("methodPattern", "a.B c(..)", "newMethodName", "d: #e"), null)));
 
         ConfigExportService.Export export = service.export(config, Format.GRADLE, ExportMode.MINIMAL);
 
         assertThat(export.build())
                 .contains("activeRecipe(\"io.github.atunkodev.ExportedRecipes\")")
-                .contains("rewrite-migrate-java");
+                .contains("rewrite-jackson");
         Map<?, ?> yaml = YamlMappers.configMapper().readValue(export.rewriteYml(), Map.class);
         assertThat(yaml.get("type")).isEqualTo("specs.openrewrite.org/v1beta/recipe");
         assertThat(yaml.get("name")).isEqualTo("io.github.atunkodev.ExportedRecipes");
         assertThat(yaml.get("recipeList"))
                 .isEqualTo(List.of(
-                        JAVA_21,
+                        JACKSON_3,
                         Map.of(CHANGE_METHOD, Map.of("methodPattern", "a.B c(..)", "newMethodName", "d: #e"))));
         assertThat(service.exportToGradle(config)).contains("rewrite.yml").contains("recipeList:");
         assertThat(service.export(config, Format.MAVEN, ExportMode.MINIMAL).build())
@@ -200,10 +200,10 @@ class ConfigExportServiceTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0009.1"})
     void exportRejectsExclusions() {
-        RunConfig config = new RunConfig(List.of(new RecipeEntry(JAVA_21, null, List.of("a.Sub"))));
+        RunConfig config = new RunConfig(List.of(new RecipeEntry(JACKSON_3, null, List.of("a.Sub"))));
 
         assertThatThrownBy(() -> service.exportToGradle(config))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(JAVA_21);
+                .hasMessageContaining(JACKSON_3);
     }
 }

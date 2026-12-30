@@ -3,38 +3,53 @@ package io.github.atunkodev.core.project;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.Parser;
 import org.openrewrite.SourceFile;
+import org.openrewrite.gradle.GradleParser;
+import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.json.JsonParser;
-import org.openrewrite.maven.MavenParser;
+import org.openrewrite.marker.Marker;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.properties.PropertiesParser;
+import org.openrewrite.quark.QuarkParser;
+import org.openrewrite.text.PlainTextParser;
+import org.openrewrite.toml.TomlParser;
+import org.openrewrite.tree.ParseError;
 import org.openrewrite.xml.XmlParser;
 import org.openrewrite.yaml.YamlParser;
 
 public class ProjectSourceParser {
 
-    /** Files with this exact name are parsed by {@link MavenParser} rather than {@link XmlParser}. */
+    /** Build files with this exact name are parsed by {@code MavenParser}, not {@link XmlParser}. */
     private static final String POM_FILE_NAME = "pom.xml";
+
+    private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
 
     private static final Set<String> JAVA_EXTENSIONS = Set.of("java");
     private static final Set<String> XML_EXTENSIONS = Set.of("xml", "xsd", "xsl", "xslt", "wsdl", "tld");
     private static final Set<String> YAML_EXTENSIONS = Set.of("yml", "yaml");
     private static final Set<String> JSON_EXTENSIONS = Set.of("json");
     private static final Set<String> PROPERTIES_EXTENSIONS = Set.of("properties");
+    private static final Set<String> TOML_EXTENSIONS = Set.of("toml");
 
     @Requirements({"atunko:CORE_0003", "atunko:CORE_0003.1"})
     public List<SourceFile> parse(Path projectDir, ProjectInfo projectInfo) {
@@ -45,9 +60,8 @@ public class ProjectSourceParser {
      * Parses the project and additionally reports which {@link SourceCapability} the parsed source set provides.
      *
      * <p>A capability is reported only when the corresponding parser actually produced at least one source file.
-     * {@link SourceCapability#MAVEN} is reported when at least one {@code pom.xml} was parsed by {@link MavenParser}
-     * into a document carrying a {@code MavenResolutionResult} marker — never merely because a {@code pom.xml} exists.
-     * {@link SourceCapability#GRADLE} is never reported: Gradle build files are not parsed at all.
+     * {@link SourceCapability#MAVEN} and {@link SourceCapability#GRADLE} additionally need the build model that the
+     * recipes of these build tools work on: a build file alone is not enough.
      *
      * @param projectDir directory every source path is made relative to, which is also where changes are applied; a
      *     source directory outside it yields {@code ../} paths
@@ -57,248 +71,223 @@ public class ProjectSourceParser {
         "atunko:CORE_0003.1",
         "atunko:CORE_0015.1",
         "atunko:CORE_0016",
-        "atunko:CORE_0024.1"
+        "atunko:CORE_0024.1",
+        "atunko:CORE_0025"
     })
     public ParsedSources parseWithCapabilities(Path projectDir, ProjectInfo projectInfo) {
         // Real paths on both sides: a build tool may report canonical paths for a project opened through a symlink.
-        Path relativeTo = realPath(projectDir);
-        List<Path> allDirs = projectInfo.parseRoots().stream()
-                .map(ProjectSourceParser::realPath)
-                .distinct()
-                .toList();
-        List<Path> buildFiles = projectInfo.buildFiles().stream()
-                .map(ProjectSourceParser::realPath)
-                .toList();
-
-        Map<String, List<Path>> filesByExtension = collectFilesByExtension(allDirs);
-        List<Path> pomFiles = collectPomFiles(filesByExtension, buildFiles);
-        ExecutionContext ctx = new InMemoryExecutionContext();
-        List<SourceFile> allSources = new ArrayList<>();
+        Path root = ProjectInfo.realPath(projectDir);
+        FilesByParser files = FilesByParser.of(projectInfo);
         Set<SourceCapability> capabilities = EnumSet.noneOf(SourceCapability.class);
+        List<SourceFile> sources = new ArrayList<>();
+        ExecutionContext ctx = new InMemoryExecutionContext();
 
-        if (parseJavaFiles(filesByExtension, projectInfo.classpath(), relativeTo, ctx, allSources)) {
-            capabilities.add(SourceCapability.JAVA);
-        }
-        boolean pomsParsed = !pomFiles.isEmpty();
-        if (parsePomFiles(pomFiles, relativeTo, ctx, allSources)) {
+        List<SourceFile> java = parseJavaFiles(files.with(JAVA_EXTENSIONS), projectInfo.classpath(), root, ctx);
+        add(java, SourceCapability.JAVA, sources, capabilities);
+
+        List<SourceFile> poms = parsePomFiles(files.poms(), root, ctx);
+        add(poms, SourceCapability.XML, sources, capabilities);
+        if (anyMarked(poms, MavenResolutionResult.class)) {
             capabilities.add(SourceCapability.MAVEN);
         }
-        boolean otherXmlParsed = parseWithBuilder(
-                filesByExtension, XML_EXTENSIONS, pomFiles, XmlParser.builder(), relativeTo, ctx, allSources);
-        // A pom.xml is an XML document whichever parser produced it, so it counts towards the XML capability.
-        addCapabilityIfParsed(capabilities, SourceCapability.XML, pomsParsed || otherXmlParsed);
-        addCapabilityIfParsed(
-                capabilities,
-                SourceCapability.YAML,
-                parseWithBuilder(
-                        filesByExtension,
-                        YAML_EXTENSIONS,
-                        List.of(),
-                        YamlParser.builder(),
-                        relativeTo,
-                        ctx,
-                        allSources));
-        addCapabilityIfParsed(
-                capabilities,
-                SourceCapability.JSON,
-                parseWithBuilder(
-                        filesByExtension,
-                        JSON_EXTENSIONS,
-                        List.of(),
-                        JsonParser.builder(),
-                        relativeTo,
-                        ctx,
-                        allSources));
-        addCapabilityIfParsed(
-                capabilities,
-                SourceCapability.PROPERTIES,
-                parseWithBuilder(
-                        filesByExtension,
-                        PROPERTIES_EXTENSIONS,
-                        List.of(),
-                        PropertiesParser.builder(),
-                        relativeTo,
-                        ctx,
-                        allSources));
 
-        return new ParsedSources(allSources, capabilities);
+        add(parse(GradleParser.builder(), files.gradle(), root, ctx), null, sources, capabilities);
+        add(
+                parse(XmlParser.builder(), files.with(XML_EXTENSIONS), root, ctx),
+                SourceCapability.XML,
+                sources,
+                capabilities);
+        add(
+                parse(YamlParser.builder(), files.with(YAML_EXTENSIONS), root, ctx),
+                SourceCapability.YAML,
+                sources,
+                capabilities);
+        add(
+                parse(JsonParser.builder(), files.with(JSON_EXTENSIONS), root, ctx),
+                SourceCapability.JSON,
+                sources,
+                capabilities);
+        add(
+                parse(PropertiesParser.builder(), files.with(PROPERTIES_EXTENSIONS), root, ctx),
+                SourceCapability.PROPERTIES,
+                sources,
+                capabilities);
+        add(parse(TomlParser.builder(), files.with(TOML_EXTENSIONS), root, ctx), null, sources, capabilities);
+        add(parse(PlainTextParser.builder(), files.scripts(), root, ctx), null, sources, capabilities);
+        add(parse(QuarkParser.builder(), files.binaries(), root, ctx), null, sources, capabilities);
+
+        List<SourceFile> marked = new SourceMarkers(root, projectInfo).addTo(sources);
+        if (anyMarked(marked, GradleProject.class)) {
+            capabilities.add(SourceCapability.GRADLE);
+        }
+        return new ParsedSources(marked, capabilities);
     }
 
-    private static void addCapabilityIfParsed(
-            Set<SourceCapability> capabilities, SourceCapability capability, boolean parsed) {
-        if (parsed) {
+    private static void add(
+            List<SourceFile> parsed,
+            @Nullable SourceCapability capability,
+            List<SourceFile> sources,
+            Set<SourceCapability> capabilities) {
+        sources.addAll(parsed);
+        if (capability != null && !parsed.isEmpty()) {
             capabilities.add(capability);
         }
     }
 
-    private Map<String, List<Path>> collectFilesByExtension(List<Path> dirs) {
-        Map<String, List<Path>> filesByExtension = new LinkedHashMap<>();
-        for (Path dir : dirs) {
-            if (!Files.isDirectory(dir)) {
-                continue;
-            }
-            try (Stream<Path> walk = Files.walk(dir)) {
-                walk.filter(Files::isRegularFile).forEach(p -> {
-                    String ext = extension(p);
-                    if (!ext.isEmpty()) {
-                        filesByExtension
-                                .computeIfAbsent(ext, k -> new ArrayList<>())
-                                .add(p);
-                    }
-                });
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-        return filesByExtension;
+    private static boolean anyMarked(List<SourceFile> sources, Class<? extends Marker> marker) {
+        return sources.stream()
+                .anyMatch(s -> !(s instanceof ParseError)
+                        && s.getMarkers().findFirst(marker).isPresent());
     }
 
-    /** @return {@code true} when at least one source file was produced */
-    private boolean parseJavaFiles(
-            Map<String, List<Path>> filesByExtension,
-            List<Path> classpath,
-            Path relativeTo,
-            ExecutionContext ctx,
-            List<SourceFile> allSources) {
-        List<Path> javaFiles = collectFiles(filesByExtension, JAVA_EXTENSIONS);
-        if (javaFiles.isEmpty()) {
-            return false;
+    /** The project's files, each assigned to the one parser that reads it. */
+    private record FilesByParser(
+            Map<String, List<Path>> byExtension,
+            List<Path> poms,
+            List<Path> gradle,
+            List<Path> scripts,
+            List<Path> binaries) {
+
+        /**
+         * A pom or Gradle script counts as a build file only when it is declared as one: the same file among the
+         * resources, such as a template or test fixture, is data of the project and not part of its build.
+         */
+        @Requirements({"atunko:CORE_0016.1", "atunko:CORE_0025.2"})
+        static FilesByParser of(ProjectInfo projectInfo) {
+            Set<Path> declared = new LinkedHashSet<>();
+            for (Path buildFile : projectInfo.buildFiles()) {
+                if (Files.isRegularFile(buildFile)) {
+                    declared.add(ProjectInfo.realPath(buildFile));
+                }
+            }
+            Set<Path> all = new LinkedHashSet<>(projectInfo.files());
+            all.addAll(declared);
+
+            FilesByParser result = new FilesByParser(
+                    new HashMap<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            for (Path file : all) {
+                String name = file.getFileName().toString();
+                boolean build = projectInfo.wholeDirectory() || declared.contains(file);
+                if (build && POM_FILE_NAME.equals(name)) {
+                    result.poms.add(file);
+                } else if (build && (name.endsWith(".gradle") || name.endsWith(".gradle.kts"))) {
+                    result.gradle.add(file);
+                } else if (declared.contains(file) && name.endsWith(".jar")) {
+                    result.binaries.add(file);
+                } else if (declared.contains(file) && name.startsWith("gradlew")) {
+                    result.scripts.add(file);
+                } else {
+                    result.byExtension
+                            .computeIfAbsent(extension(file), k -> new ArrayList<>())
+                            .add(file);
+                }
+            }
+            return result;
         }
+
+        List<Path> with(Set<String> extensions) {
+            return extensions.stream()
+                    .flatMap(e -> byExtension.getOrDefault(e, List.of()).stream())
+                    .sorted()
+                    .toList();
+        }
+    }
+
+    /**
+     * Parses all Java files together, so that types resolve across modules that were never compiled. The compiler
+     * accepts a class only once, though, while modules may well have classes of the same name. Each further one is
+     * parsed in another round, again together with everything else.
+     */
+    @Requirements({"atunko:CORE_0025"})
+    private static List<SourceFile> parseJavaFiles(
+            List<Path> files, List<Path> classpath, Path root, ExecutionContext ctx) {
+        Map<String, List<Path>> byClass = new LinkedHashMap<>();
+        for (Path file : files) {
+            byClass.computeIfAbsent(className(file), k -> new ArrayList<>()).add(file);
+        }
+        int rounds = byClass.values().stream().mapToInt(List::size).max().orElse(0);
+        List<SourceFile> parsed = new ArrayList<>();
+        for (int i = 0; i < rounds; i++) {
+            int round = i;
+            Set<Path> wanted = new HashSet<>();
+            List<Path> together = new ArrayList<>();
+            for (List<Path> sameClass : byClass.values()) {
+                together.add(sameClass.get(Math.min(round, sameClass.size() - 1)));
+                if (round < sameClass.size()) {
+                    wanted.add(root.relativize(sameClass.get(round)));
+                }
+            }
+            parseTogether(together, classpath, root, ctx).stream()
+                    .filter(s -> wanted.contains(s.getSourcePath()))
+                    .forEach(parsed::add);
+        }
+        return parsed;
+    }
+
+    private static String className(Path file) {
+        try {
+            // Package names are found in any encoding, and this decoding never fails.
+            Matcher declaration = PACKAGE.matcher(Files.readString(file, StandardCharsets.ISO_8859_1));
+            return (declaration.find() ? declaration.group(1) : "") + "." + file.getFileName();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static List<SourceFile> parseTogether(
+            List<Path> files, List<Path> classpath, Path root, ExecutionContext ctx) {
         JavaParser.Builder<?, ?> builder = JavaParser.fromJavaVersion();
-        if (classpath != null && !classpath.isEmpty()) {
+        if (!classpath.isEmpty()) {
             builder.classpath(classpath);
         }
-        List<SourceFile> parsed =
-                builder.build().parse(javaFiles, relativeTo, ctx).toList();
-        allSources.addAll(parsed);
-        return !parsed.isEmpty();
+        return parse(builder, files, root, ctx);
     }
 
     /**
-     * Collects the {@code pom.xml} files of the project: those found while walking the source and resource
-     * directories, plus any declared as {@link ProjectInfo#buildFiles()} (a Maven project's poms normally live above
-     * its source directories, so the scanner has to point at them explicitly). Duplicates are removed and order is
-     * stable so that the parent pom of a multi-module build is parsed alongside its modules.
-     */
-    @Requirements({"atunko:CORE_0016.1"})
-    private List<Path> collectPomFiles(Map<String, List<Path>> filesByExtension, List<Path> buildFiles) {
-        Set<Path> poms = new LinkedHashSet<>();
-        for (Path candidate : filesByExtension.getOrDefault("xml", List.of())) {
-            if (isPom(candidate)) {
-                poms.add(candidate.toAbsolutePath().normalize());
-            }
-        }
-        for (Path candidate : buildFiles) {
-            if (isPom(candidate) && Files.isRegularFile(candidate)) {
-                poms.add(candidate.toAbsolutePath().normalize());
-            }
-        }
-        return List.copyOf(poms);
-    }
-
-    private static boolean isPom(Path path) {
-        return POM_FILE_NAME.equals(path.getFileName().toString());
-    }
-
-    /**
-     * Parses every {@code pom.xml} of the project in a single {@link MavenParser} call so that parent/child
-     * relationships within a multi-module build resolve against each other rather than against a repository.
+     * Parses every {@code pom.xml} of the project in a single {@link org.openrewrite.maven.MavenParser} call so that
+     * parent/child relationships within a multi-module build resolve against each other rather than against a
+     * repository.
      *
      * <p>A pom only counts as Maven-parsed when the resulting document carries a {@link MavenResolutionResult}
      * marker — that marker is what every {@code org.openrewrite.maven.*} recipe requires. Poms that failed to resolve
      * (unresolvable parent, missing dependency, offline run) are re-parsed with {@link XmlParser} so that they are
      * still present as plain XML and carry no parse-failure markers.
-     *
-     * @return {@code true} when at least one pom was parsed into a Maven resolution model
      */
     @Requirements({"atunko:CORE_0016", "atunko:CORE_0016.1", "atunko:CORE_0016.2"})
-    private boolean parsePomFiles(
-            List<Path> pomFiles, Path relativeTo, ExecutionContext ctx, List<SourceFile> allSources) {
+    private static List<SourceFile> parsePomFiles(List<Path> pomFiles, Path root, ExecutionContext ctx) {
         if (pomFiles.isEmpty()) {
-            return false;
+            return List.of();
         }
         List<SourceFile> mavenParsed;
         try {
             // Swallow resolution errors: a failed pom is handled by falling back to XML, not by failing the parse.
-            ExecutionContext mavenCtx = new InMemoryExecutionContext(t -> {});
-            mavenParsed = MavenParser.builder()
-                    .build()
-                    .parse(pomFiles, relativeTo, mavenCtx)
-                    .toList();
+            mavenParsed = MavenPoms.parse(pomFiles, root, new InMemoryExecutionContext(t -> {}));
         } catch (RuntimeException e) {
-            parseAsPlainXml(pomFiles, relativeTo, ctx, allSources);
-            return false;
+            return parse(XmlParser.builder(), pomFiles, root, ctx);
         }
 
+        List<SourceFile> poms = new ArrayList<>();
         List<Path> unresolved = new ArrayList<>();
-        boolean anyResolved = false;
         for (SourceFile parsed : mavenParsed) {
             if (parsed.getMarkers().findFirst(MavenResolutionResult.class).isPresent()) {
-                allSources.add(parsed);
-                anyResolved = true;
+                poms.add(parsed);
             } else {
-                unresolved.add(relativeTo.resolve(parsed.getSourcePath()));
+                unresolved.add(root.resolve(parsed.getSourcePath()));
             }
         }
-        parseAsPlainXml(unresolved, relativeTo, ctx, allSources);
-        return anyResolved;
+        poms.addAll(parse(XmlParser.builder(), unresolved, root, ctx));
+        return poms;
     }
 
-    private void parseAsPlainXml(List<Path> files, Path relativeTo, ExecutionContext ctx, List<SourceFile> allSources) {
-        if (files.isEmpty()) {
-            return;
-        }
-        allSources.addAll(
-                XmlParser.builder().build().parse(files, relativeTo, ctx).toList());
-    }
-
-    /**
-     * @param excluded files that another parser has already claimed (the project's poms)
-     * @return {@code true} when at least one source file was produced
-     */
-    private boolean parseWithBuilder(
-            Map<String, List<Path>> filesByExtension,
-            Set<String> extensions,
-            List<Path> excluded,
-            Parser.Builder builder,
-            Path relativeTo,
-            ExecutionContext ctx,
-            List<SourceFile> allSources) {
-        List<Path> files = collectFiles(filesByExtension, extensions);
-        if (!excluded.isEmpty()) {
-            Set<Path> skip = Set.copyOf(excluded);
-            files = files.stream()
-                    .filter(f -> !skip.contains(f.toAbsolutePath().normalize()))
-                    .toList();
-        }
-        if (files.isEmpty()) {
-            return false;
-        }
-        List<SourceFile> parsed = builder.build().parse(files, relativeTo, ctx).toList();
-        allSources.addAll(parsed);
-        return !parsed.isEmpty();
-    }
-
-    private List<Path> collectFiles(Map<String, List<Path>> filesByExtension, Set<String> extensions) {
-        List<Path> files = new ArrayList<>();
-        for (String ext : extensions) {
-            files.addAll(filesByExtension.getOrDefault(ext, List.of()));
-        }
-        return files;
-    }
-
-    private static Path realPath(Path path) {
-        try {
-            return path.toRealPath();
-        } catch (IOException e) {
-            // Declared but absent, like a source set without files: nothing to resolve, nothing to parse.
-            return path.toAbsolutePath().normalize();
-        }
+    private static List<SourceFile> parse(Parser.Builder builder, List<Path> files, Path root, ExecutionContext ctx) {
+        return files.isEmpty()
+                ? List.of()
+                : builder.build().parse(files, root, ctx).toList();
     }
 
     private static String extension(Path path) {
         String name = path.getFileName().toString();
         int dot = name.lastIndexOf('.');
-        return dot >= 0 ? name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : "";
+        return dot >= 0 ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
     }
 }

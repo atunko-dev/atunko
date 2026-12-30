@@ -81,14 +81,14 @@ class RecipeActivatorTest {
     @Test
     @SVCs({"atunko:SVC_CORE_0024.5"})
     void namesTheMissingOptionWhenTheRecipesOwnValidationThrows() {
-        assertThatThrownBy(() -> activate("org.openrewrite.java.migrate.UpgradeJavaVersion", Map.of()))
+        assertThatThrownBy(() -> activate("io.github.atunkodev.core.testrecipes.ValidationThrows", Map.of()))
                 .hasMessage("missing required option version");
     }
 
     @Test
     @SVCs({"atunko:SVC_CORE_0024.5"})
     void acceptsARecipeThatDeclaresNothingRequiredButFailsItsOwnValidation() {
-        assertThatCode(() -> activate("org.openrewrite.java.migrate.AddJDeprScanPlugin", Map.of()))
+        assertThatCode(() -> activate("io.github.atunkodev.core.testrecipes.ValidationFails", Map.of()))
                 .doesNotThrowAnyException();
     }
 
