@@ -236,7 +236,8 @@ The run dialog opens when you press `r` from the browser with selected recipes.
 |===
 
 After `r` or `d`, the execution results view lists the changed files: `↑`/`↓`
-navigates, `Enter` opens the per-file diff, `q`/`Esc` goes back.
+navigates, `Enter` opens the per-file diff, `q`/`Esc` goes back. Recipe warnings are listed below, also
+when the run failed; `PgUp`/`PgDn` scrolls them.
 
 ==== Composite recipes
 

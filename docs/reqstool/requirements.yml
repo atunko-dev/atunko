@@ -2206,8 +2206,8 @@ requirements:
     significance: shall
     description: >-
       Warnings that a recipe attaches to files shall be part of the result, each once
-      with the recipe, the file and the reason, and the CLI, with or without a daemon,
-      the TUI and the Web UI shall show them
+      with the recipe, the file and the reason, also when the run fails, and the CLI, with
+      or without a daemon, the TUI and the Web UI shall show them
     references:
       requirement_ids: ["CORE_0024", "CORE_0024.8"]
     categories: [functional-suitability]

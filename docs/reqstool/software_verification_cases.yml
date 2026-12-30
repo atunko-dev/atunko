@@ -2498,6 +2498,8 @@ cases:
       THEN the result has the warning once, with the recipe, a file and the reason
       AND the CLI prints it with and without a daemon and for a workspace
       AND the TUI and the Web UI show it with the result
+      AND a failed run keeps the warnings, a later recipe's equal warning counts, and the
+      TUI can scroll to every warning
     revision: "0.1.0"
 
   - id: SVC_CORE_0026

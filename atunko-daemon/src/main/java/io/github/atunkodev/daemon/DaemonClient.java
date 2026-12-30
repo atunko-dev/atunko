@@ -13,6 +13,7 @@ import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -64,18 +65,19 @@ public class DaemonClient {
             Optional<DaemonMessage.ExecuteResult> result,
             String fallbackReason,
             String recipeFailure,
+            List<String> recipeWarnings,
             boolean startedDaemon) {
 
         static Attempt served(DaemonMessage.ExecuteResult result, boolean startedDaemon) {
-            return new Attempt(Optional.of(result), null, null, startedDaemon);
+            return new Attempt(Optional.of(result), null, null, List.of(), startedDaemon);
         }
 
         static Attempt fallback(String reason, boolean startedDaemon) {
-            return new Attempt(Optional.empty(), reason, null, startedDaemon);
+            return new Attempt(Optional.empty(), reason, null, List.of(), startedDaemon);
         }
 
-        static Attempt recipeFailed(String message, boolean startedDaemon) {
-            return new Attempt(Optional.empty(), null, message, startedDaemon);
+        static Attempt recipeFailed(String message, List<String> warnings, boolean startedDaemon) {
+            return new Attempt(Optional.empty(), null, message, warnings, startedDaemon);
         }
     }
 
@@ -115,7 +117,8 @@ public class DaemonClient {
             }
             if (response instanceof DaemonMessage.RecipeFailed failed) {
                 registry.touch(root);
-                return Attempt.recipeFailed(failed.message(), started);
+                return Attempt.recipeFailed(
+                        failed.message(), failed.warnings() == null ? List.of() : failed.warnings(), started);
             }
             String detail = response instanceof DaemonMessage.Failure failure ? failure.message() : "unexpected reply";
             return Attempt.fallback("daemon refused the request: " + detail, started);
