@@ -915,6 +915,24 @@ class TuiControllerTest {
     }
 
     @Test
+    @SVCs({"atunko:SVC_TUI_0001.17.4"})
+    void flattenRunRecipeListsAConfiguredSubRecipeOnce() {
+        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        controller.moveDown(); // highlight Composite
+        controller.toggleSelection(); // select Composite
+        controller.setRecipeOption("org.test.Sub1", "targetVersion", "17");
+        controller.openConfirmRun();
+        // Sub1 stands beside Composite; highlight Composite wherever it is
+        for (int i = 0; i < controller.runOrder().indexOf("org.test.Composite"); i++) {
+            controller.moveRunHighlightDown();
+        }
+
+        controller.flattenRunRecipe();
+
+        assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Sub1", "org.test.Sub2");
+    }
+
+    @Test
     @SVCs({"atunko:SVC_TUI_0001.14"})
     void flattenRunRecipeNonCompositeDoesNothing() {
         TuiController controller = new TuiController(RECIPES);
@@ -1691,6 +1709,43 @@ class TuiControllerTest {
         assertThat(controller.selectedRecipes())
                 .containsExactlyInAnyOrder("org.test.Sub1", "org.test.Sub2", "org.test.Composite");
         assertThat(controller.partialRecipes()).doesNotContain("org.test.Composite");
+    }
+
+    /** A composite that is one recipe twice, like the Jackson package upgrade and ChangePackage. */
+    private static TuiController controllerWithRepeatedRecipeComposite() {
+        RecipeInfo change = new RecipeInfo("org.test.Change", "Change", "Changes", Set.of());
+        RecipeInfo upgrade =
+                new RecipeInfo("org.test.Upgrade", "Upgrade", "Upgrades", Set.of(), List.of(change, change));
+        return new TuiController(List.of(change, upgrade));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.17.4"})
+    void selectingARecipeDoesNotSelectACompositeThatConsistsOfIt() {
+        TuiController controller = controllerWithRepeatedRecipeComposite();
+
+        controller.toggleSelection(); // Change, at the top level
+        controller.openConfirmRun();
+
+        assertThat(controller.selectedRecipes()).containsExactly("org.test.Change");
+        assertThat(controller.runDisplayRows())
+                .extracting(row -> row.recipe().name())
+                .containsExactly("org.test.Change");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.17.4"})
+    void aRecipeWithItsOwnOptionsRunsBesideACompositeThatContainsIt() {
+        TuiController controller = controllerWithRepeatedRecipeComposite();
+        controller.setRecipeOption("org.test.Change", "from", "a");
+        controller.moveDown(); // Upgrade
+        controller.toggleSelection();
+
+        controller.openConfirmRun();
+
+        assertThat(controller.runDisplayRows())
+                .extracting(row -> row.recipe().name())
+                .containsExactlyInAnyOrder("org.test.Change", "org.test.Upgrade");
     }
 
     @Test

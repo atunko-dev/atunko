@@ -138,7 +138,9 @@ public class TuiController {
                     }
                 }
                 if (cascade) {
-                    recomputePartialState();
+                    // The composites the toggled row is listed under; its path is composite/.../recipe.
+                    List<String> path = List.of(row.path().split("/"));
+                    recomputePartialState(Set.copyOf(path.subList(0, path.size() - 1)));
                 }
             });
         }
@@ -148,14 +150,14 @@ public class TuiController {
                     displayRows().stream().map(r -> r.recipe().name()).collect(Collectors.toSet());
             selectedRecipes.addAll(visibleNames);
             if (cascade) {
-                recomputePartialState();
+                recomputePartialState(Set.of());
             }
         }
 
         public void deselectAll() {
             selectedRecipes.clear();
             if (cascade) {
-                recomputePartialState();
+                recomputePartialState(Set.of());
             }
         }
 
@@ -182,7 +184,7 @@ public class TuiController {
                 selectedRecipes.addAll(visibleNames);
             }
             if (cascade) {
-                recomputePartialState();
+                recomputePartialState(Set.of());
             }
         }
 
@@ -195,19 +197,20 @@ public class TuiController {
             }
         }
 
-        private void recomputePartialState() {
+        /** @param toggledUnder composites that may become selected because all of their sub-recipes now are */
+        private void recomputePartialState(Set<String> toggledUnder) {
             partialRecipes.clear();
             for (RecipeInfo r : source.topLevelRecipes()) {
                 if (r.isComposite()) {
-                    recomputeForComposite(r);
+                    recomputeForComposite(r, toggledUnder);
                 }
             }
         }
 
-        private void recomputeForComposite(RecipeInfo composite) {
+        private void recomputeForComposite(RecipeInfo composite, Set<String> toggledUnder) {
             for (RecipeInfo sub : composite.recipeList()) {
                 if (sub.isComposite()) {
-                    recomputeForComposite(sub);
+                    recomputeForComposite(sub, toggledUnder);
                 }
             }
             Set<String> allSubs = new LinkedHashSet<>();
@@ -218,8 +221,11 @@ public class TuiController {
             long selectedCount =
                     allSubs.stream().filter(selectedRecipes::contains).count();
             if (selectedCount == allSubs.size()) {
-                // All sub-recipes selected → ensure composite is selected (cascade-up)
-                selectedRecipes.add(composite.name());
+                // Cascade-up only for the composites the user is working in. Another composite can consist of the
+                // same recipes, configured differently; selecting it would run it instead of what was picked.
+                if (toggledUnder.contains(composite.name())) {
+                    selectedRecipes.add(composite.name());
+                }
                 partialRecipes.remove(composite.name());
             } else if (selectedCount > 0) {
                 // Some but not all sub-recipes selected → partial/indeterminate
@@ -808,8 +814,9 @@ public class TuiController {
         // Deduplicate: omit sub-recipes whose parent composite is also selected,
         // since running the composite already executes its sub-recipes.
         Set<String> coveredBySelectedComposites = coveredRecipes();
+        // A recipe with options of its own is not the same run as the one inside a composite.
         runOrder = selectedRecipes.stream()
-                .filter(name -> !coveredBySelectedComposites.contains(name))
+                .filter(name -> !coveredBySelectedComposites.contains(name) || recipeOptions.containsKey(name))
                 .collect(Collectors.toCollection(ArrayList::new));
         runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
         currentScreen = Screen.CONFIRM_RUN;
@@ -995,6 +1002,8 @@ public class TuiController {
             List<String> subNames =
                     recipe.get().recipeList().stream().map(RecipeInfo::name).toList();
             runOrder.addAll(orderIndex, subNames);
+            // A sub-recipe with options of its own is already listed beside its composite.
+            runOrder = new ArrayList<>(new LinkedHashSet<>(runOrder));
             if (selectedRecipes.remove(name)) {
                 selectedRecipes.addAll(subNames);
             }
