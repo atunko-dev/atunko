@@ -1017,14 +1017,13 @@ public class TuiController {
         return Optional.ofNullable(executionResult);
     }
 
-    /** The message of the last run that could not produce a result, e.g. a failed project scan. */
-    @Requirements({"atunko:TUI_0005.1"})
     /** The warnings of a failed run. */
+    @Requirements({"atunko:CORE_0024.9"})
     public List<String> errorWarnings() {
         return errorWarnings;
     }
 
-    /** The index of the first warning shown. */
+    /** The index of the first warning row shown. */
     public int warningScroll() {
         return warningScroll;
     }
@@ -1034,6 +1033,8 @@ public class TuiController {
         warningScroll = Math.max(0, Math.min(last, warningScroll + count));
     }
 
+    /** The message of the last run that could not produce a result, e.g. a failed project scan. */
+    @Requirements({"atunko:TUI_0005.1"})
     public Optional<String> executionError() {
         return Optional.ofNullable(executionError);
     }
@@ -1175,7 +1176,7 @@ public class TuiController {
         }
 
         ProjectInfo projectInfo = SessionHolder.getProjectInfo();
-        ExecutionResult combined;
+        ExecutionResult combined = null;
         // Parse (or fingerprint-check) and execute inside a guard: a file vanishing mid-walk or a parse
         // failure must land on the error screen like a scan failure does, not escape into the event loop.
         try {
@@ -1190,9 +1191,12 @@ public class TuiController {
             }
         } catch (RuntimeException e) {
             LOG.warning(() -> "Recipe execution failed: " + e);
-            showExecutionError(
-                    "Execution failed: " + describe(e),
-                    e instanceof RecipeExecutionException failed ? failed.warnings() : List.of());
+            // A result here means the recipes ran and writing their changes failed.
+            List<String> warnings = combined != null ? combined.warnings() : List.of();
+            if (e instanceof RecipeExecutionException failed) {
+                warnings = failed.warnings();
+            }
+            showExecutionError("Execution failed: " + describe(e), warnings);
             return;
         }
         // Recorded only after the run actually executed — an aborted run must not surface under Sort:Recent.

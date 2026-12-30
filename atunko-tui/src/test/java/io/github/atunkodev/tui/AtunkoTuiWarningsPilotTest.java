@@ -101,6 +101,29 @@ class AtunkoTuiWarningsPilotTest {
         }
     }
 
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void pageDownReachesTheEndOfWarningsThatWrap() throws Exception {
+        TuiController controller = new TuiController(PilotTestSupport.RECIPES);
+        List<String> warnings = IntStream.rangeClosed(1, 8)
+                .mapToObj(i -> "warning " + i + " " + "word ".repeat(40) + "end" + i + ".")
+                .toList();
+
+        try (PilotTestSupport tui = PilotTestSupport.launch(controller)) {
+            controller.showExecutionResult(new ExecutionResult(List.of(), List.of(), warnings));
+            redraw(tui);
+            StringBuilder seen = new StringBuilder(tui.screen());
+            for (int i = 0; i < 8; i++) {
+                tui.dispatch(KeyEvent.ofKey(KeyCode.PAGE_DOWN));
+                seen.append(tui.screen());
+            }
+
+            for (int i = 1; i <= 8; i++) {
+                assertThat(seen).contains("end" + i + ".");
+            }
+        }
+    }
+
     private static void redraw(PilotTestSupport tui) {
         tui.dispatch(MouseEvent.scrollUp(5, 10));
     }

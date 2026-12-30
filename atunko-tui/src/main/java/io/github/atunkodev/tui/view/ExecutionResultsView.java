@@ -25,6 +25,8 @@ public final class ExecutionResultsView implements TuiView {
 
     private static final int MAX_WARNING_ROWS = 10;
     private static final int WARNING_PAGE = 5;
+    // Fits the panel on an 80 column terminal, so that one row here is one row on screen.
+    private static final int WARNING_WIDTH = 76;
 
     @Override
     public String id() {
@@ -103,16 +105,14 @@ public final class ExecutionResultsView implements TuiView {
         if (warnings.isEmpty()) {
             return outcome;
         }
-        int rows = Math.min(2 * warnings.size(), MAX_WARNING_ROWS) + 2;
-        // Scrolled by leaving warnings out: a text area rebuilt every frame cannot be told to scroll.
-        int first = Math.min(c.warningScroll(), warnings.size() - 1);
+        List<String> lines = wrap(warnings);
+        int rows = Math.min(lines.size(), MAX_WARNING_ROWS) + 2;
+        // Scrolled by leaving rows out: a text area rebuilt every frame cannot be told to scroll.
+        int first = Math.min(c.warningScroll(), lines.size() - 1);
         return column(
                 outcome.constraint(Constraint.fill()),
-                richTextArea(String.join("\n", warnings.subList(first, warnings.size())))
-                        .title(
-                                first == 0
-                                        ? "Warnings"
-                                        : "Warnings (from " + (first + 1) + " of " + warnings.size() + ")")
+                richTextArea(String.join("\n", lines.subList(first, lines.size())))
+                        .title(first == 0 ? "Warnings" : "Warnings (line " + (first + 1) + " of " + lines.size() + ")")
                         .addClass("panel", "warning")
                         .wrapWord()
                         .constraint(Constraint.length(rows)));
@@ -151,6 +151,22 @@ public final class ExecutionResultsView implements TuiView {
         return c.executionResult().stream().flatMap(r -> r.warnings().stream()).toList();
     }
 
+    /** The warnings as rows of the panel: wrapped between words, or inside a word longer than a row. */
+    private static List<String> wrap(List<String> warnings) {
+        List<String> lines = new ArrayList<>();
+        for (String line : warnings.stream().flatMap(String::lines).toList()) {
+            String rest = line;
+            while (rest.length() > WARNING_WIDTH) {
+                int space = rest.lastIndexOf(' ', WARNING_WIDTH);
+                int end = space > 0 ? space : WARNING_WIDTH;
+                lines.add(rest.substring(0, end));
+                rest = rest.substring(space > 0 ? end + 1 : end);
+            }
+            lines.add(rest);
+        }
+        return lines;
+    }
+
     private static String warningCount(TuiController c) {
         int count = warnings(c).size();
         return count > 0 ? ", " + count + " warning(s)" : "";
@@ -181,7 +197,8 @@ public final class ExecutionResultsView implements TuiView {
         boolean pageUp = event.code() == dev.tamboui.tui.event.KeyCode.PAGE_UP;
         if (pageUp || event.code() == dev.tamboui.tui.event.KeyCode.PAGE_DOWN) {
             controller.scrollWarnings(
-                    pageUp ? -WARNING_PAGE : WARNING_PAGE, warnings(controller).size() - 1);
+                    pageUp ? -WARNING_PAGE : WARNING_PAGE,
+                    wrap(warnings(controller)).size() - 1);
             return EventResult.HANDLED;
         }
         boolean hasChanges =
