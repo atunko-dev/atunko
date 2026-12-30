@@ -39,6 +39,9 @@ public final class ScanCache {
     /** Raise when the stored format changes in a way the jar stamps would not show. */
     private static final String FORMAT = "1";
 
+    /** The coarsest file times in common use, those of FAT. */
+    private static final Duration TIMESTAMP_PRECISION = Duration.ofSeconds(2);
+
     /** Where source directories are looked for by convention, relative to a module. */
     private static final List<String> SOURCE_PARENTS =
             List.of("src", "target/generated-sources", "target/generated-test-sources");
@@ -208,6 +211,8 @@ public final class ScanCache {
 
     /** Whether a directory was created in the places where a scan looks for source directories. */
     private static boolean directoriesChangedSince(FileTime time, ProjectInfo project) throws IOException {
+        // The project may be on a file system that keeps coarser times than the one the time was taken from.
+        FileTime earliest = FileTime.from(time.toInstant().minus(TIMESTAMP_PRECISION));
         for (ProjectModule module : project.modules()) {
             for (String parent : SOURCE_PARENTS) {
                 Path dir = module.dir().resolve(parent);
@@ -217,7 +222,7 @@ public final class ScanCache {
                 List<Path> watched = new ArrayList<>(directories(dir));
                 watched.add(dir);
                 for (Path directory : watched) {
-                    if (Files.getLastModifiedTime(directory).compareTo(time) >= 0) {
+                    if (Files.getLastModifiedTime(directory).compareTo(earliest) >= 0) {
                         return true;
                     }
                 }

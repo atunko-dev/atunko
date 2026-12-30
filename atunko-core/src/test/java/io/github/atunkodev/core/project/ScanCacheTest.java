@@ -165,6 +165,21 @@ class ScanCacheTest {
         assertThat(scans).hasValue(2);
     }
 
+    @Test
+    @SVCs({"atunko:SVC_CORE_0029.2"})
+    void givenSourceDirectoryWithACoarserTimeThanTheScanStartTheScanIsNotSaved() {
+        duringScan = () -> {
+            Path added = Files.createDirectories(root.resolve("src/added/java"));
+            Files.setLastModifiedTime(
+                    added.getParent(), FileTime.from(Instant.now().minusSeconds(1)));
+        };
+        scan(Duration.ZERO);
+        duringScan = () -> {};
+        scan(Duration.ZERO);
+
+        assertThat(scans).hasValue(2);
+    }
+
     private interface Change {
         void apply() throws IOException;
     }
