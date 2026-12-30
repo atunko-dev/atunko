@@ -6,6 +6,11 @@ import static dev.tamboui.toolkit.Toolkit.richTextArea;
 import static dev.tamboui.toolkit.Toolkit.text;
 
 import dev.tamboui.layout.Constraint;
+import dev.tamboui.layout.Rect;
+import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.element.Element;
+import dev.tamboui.toolkit.element.RenderContext;
+import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.tui.event.MouseEvent;
@@ -17,12 +22,14 @@ import io.github.atunkodev.tui.shell.AtunkoBindings;
 import io.github.atunkodev.tui.shell.KeyHint;
 import io.github.atunkodev.tui.shell.TuiView;
 import io.github.reqstool.annotations.Requirements;
+import java.util.ArrayList;
 import java.util.List;
 
 @Requirements({"atunko:TUI_0001.8", "atunko:TUI_0001.9", "atunko:TUI_0002.4"})
 public final class ExecutionResultsView implements TuiView {
 
     private static final int MAX_WARNING_ROWS = 10;
+    private static final int WARNING_PAGE = 5;
 
     @Override
     public String id() {
@@ -59,16 +66,26 @@ public final class ExecutionResultsView implements TuiView {
 
     @Override
     public List<KeyHint> keyHints(TuiController c) {
-        boolean hasChanges =
-                c.executionResult().map(r -> !r.changes().isEmpty()).orElse(false);
-        return hasChanges
-                ? AtunkoBindings.hintsFor(AtunkoBindings.MOVE, AtunkoBindings.OPEN_DIFF, AtunkoBindings.BACK)
-                : AtunkoBindings.hintsFor(AtunkoBindings.BACK);
+        return AtunkoBindings.hintsFor(actions(c));
     }
 
     @Override
     public List<HelpOverlay.Section> helpSections() {
-        return AtunkoBindings.helpSections(AtunkoBindings.MOVE, AtunkoBindings.OPEN_DIFF, AtunkoBindings.BACK);
+        return AtunkoBindings.helpSections(
+                AtunkoBindings.MOVE, AtunkoBindings.OPEN_DIFF, AtunkoBindings.SCROLL_WARNINGS, AtunkoBindings.BACK);
+    }
+
+    private static String[] actions(TuiController c) {
+        List<String> actions = new ArrayList<>();
+        if (c.executionResult().map(r -> !r.changes().isEmpty()).orElse(false)) {
+            actions.add(AtunkoBindings.MOVE);
+            actions.add(AtunkoBindings.OPEN_DIFF);
+        }
+        if (!warnings(c).isEmpty()) {
+            actions.add(AtunkoBindings.SCROLL_WARNINGS);
+        }
+        actions.add(AtunkoBindings.BACK);
+        return actions.toArray(String[]::new);
     }
 
     @Override
@@ -83,21 +100,41 @@ public final class ExecutionResultsView implements TuiView {
 
     @Override
     public StyledElement<?> renderContent(TuiController c) {
-        if (c.executionError().isPresent()) {
-            return list(List.of(c.executionError().get())).title("Error").addClass("panel", "error-message");
-        }
+        StyledElement<?> outcome = c.executionError()
+                .<StyledElement<?>>map(
+                        error -> list(List.of(error)).title("Error").addClass("panel", "error-message"))
+                .orElseGet(() -> renderResults(c));
         List<String> warnings = warnings(c);
         if (warnings.isEmpty()) {
-            return renderResults(c);
+            return outcome;
         }
-        int rows = Math.min(2 * warnings.size(), MAX_WARNING_ROWS) + 2;
-        return column(
-                renderResults(c).constraint(Constraint.fill()),
-                richTextArea(String.join("\n", warnings))
-                        .title("Warnings")
-                        .addClass("panel", "warning")
-                        .wrapWord()
-                        .constraint(Constraint.length(rows)));
+        int rows = Math.min(wrap(warnings, c.warningWidth()).size(), MAX_WARNING_ROWS) + 2;
+        return column(outcome.constraint(Constraint.fill()), new WarningsPanel(c, warnings, Constraint.length(rows)));
+    }
+
+    /** The warnings, wrapped to the width they are drawn at, so that paging moves by rows seen on screen. */
+    private record WarningsPanel(TuiController controller, List<String> warnings, Constraint constraint)
+            implements Element {
+
+        @Override
+        public void render(Frame frame, Rect area, RenderContext context) {
+            controller.warningWidth(area.width() - 2);
+            List<String> lines = wrap(warnings, controller.warningWidth());
+            // Scrolled by leaving rows out: a text area rebuilt every frame cannot be told to scroll.
+            int first = Math.min(controller.warningScroll(), lines.size() - 1);
+            String title = first == 0 ? "Warnings" : "Warnings (line " + (first + 1) + " of " + lines.size() + ")";
+            context.renderChild(
+                    richTextArea(String.join("\n", lines.subList(first, lines.size())))
+                            .title(title)
+                            .addClass("panel", "warning"),
+                    frame,
+                    area);
+        }
+
+        @Override
+        public Size preferredSize(int availableWidth, int availableHeight, RenderContext context) {
+            return Size.UNKNOWN;
+        }
     }
 
     private static StyledElement<?> renderResults(TuiController c) {
@@ -121,14 +158,32 @@ public final class ExecutionResultsView implements TuiView {
     /** The warnings of the run shown; in a workspace run each starts with the name of its project. */
     @Requirements({"atunko:CORE_0024.9"})
     private static List<String> warnings(TuiController c) {
+        if (c.executionError().isPresent()) {
+            return c.errorWarnings();
+        }
         if (c.lastWorkspaceResult() != null) {
             return c.lastWorkspaceResult().results().stream()
-                    .filter(r -> r.succeeded() && r.result() != null)
-                    .flatMap(r -> r.result().warnings().stream()
+                    .flatMap(r -> r.warnings().stream()
                             .map(warning -> r.entry().projectDir().getFileName() + ": " + warning))
                     .toList();
         }
         return c.executionResult().stream().flatMap(r -> r.warnings().stream()).toList();
+    }
+
+    /** The warnings as rows of the panel: wrapped between words, or inside a word longer than a row. */
+    private static List<String> wrap(List<String> warnings, int width) {
+        List<String> lines = new ArrayList<>();
+        for (String line : warnings.stream().flatMap(String::lines).toList()) {
+            String rest = line;
+            while (rest.length() > width) {
+                int space = rest.lastIndexOf(' ', width);
+                int end = space > 0 ? space : width;
+                lines.add(rest.substring(0, end));
+                rest = rest.substring(space > 0 ? end + 1 : end);
+            }
+            lines.add(rest);
+        }
+        return lines;
     }
 
     private static String warningCount(TuiController c) {
@@ -158,6 +213,13 @@ public final class ExecutionResultsView implements TuiView {
     }
 
     private static EventResult handleKeyEvent(TuiController controller, dev.tamboui.tui.event.KeyEvent event) {
+        boolean pageUp = event.code() == dev.tamboui.tui.event.KeyCode.PAGE_UP;
+        if (pageUp || event.code() == dev.tamboui.tui.event.KeyCode.PAGE_DOWN) {
+            controller.scrollWarnings(
+                    pageUp ? -WARNING_PAGE : WARNING_PAGE,
+                    wrap(warnings(controller), controller.warningWidth()).size() - 1);
+            return EventResult.HANDLED;
+        }
         boolean hasChanges =
                 controller.executionResult().map(r -> !r.changes().isEmpty()).orElse(false);
         if (hasChanges) {

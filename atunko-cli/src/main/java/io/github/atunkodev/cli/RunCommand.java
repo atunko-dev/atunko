@@ -296,7 +296,7 @@ public class RunCommand implements Runnable {
         DaemonClient.Attempt attempt = daemonClient.execute(projectDir, new DaemonMessage.Execute(entries, dryRun));
 
         if (attempt.recipeFailure() != null) {
-            throw new RecipeExecutionException(attempt.recipeFailure());
+            throw new RecipeExecutionException(attempt.recipeFailure(), attempt.recipeWarnings());
         }
         if (attempt.result().isEmpty()) {
             spec.commandLine()
@@ -359,11 +359,7 @@ public class RunCommand implements Runnable {
      */
     private void applyWorkspaceChanges(WorkspaceExecutionResult result) {
         for (ProjectExecutionResult pr : result.results()) {
-            if (pr.succeeded()) {
-                pr.result()
-                        .warnings()
-                        .forEach(warning -> warn(pr.entry().projectDir().getFileName() + ": " + warning));
-            }
+            pr.warnings().forEach(warning -> warn(pr.entry().projectDir().getFileName() + ": " + warning));
             if (pr.succeeded() && !pr.result().changes().isEmpty()) {
                 if (dryRun) {
                     PrintWriter out = spec.commandLine().getOut();
