@@ -107,12 +107,15 @@ final class LstStore {
     }
 
     /**
-     * The size and modification time of the project's files. A file edited and reverted while it was parsed has its old
-     * content again, but not its old time.
+     * The size and modification time of everything the key covers but the class path. A file edited and reverted while
+     * it was parsed has its old content again, but not its old time.
      */
     String stamp(ProjectInfo project) {
         StringBuilder stamp = new StringBuilder();
-        for (Path file : project.files()) {
+        Set<Path> files = new LinkedHashSet<>(project.files());
+        files.addAll(project.buildFiles());
+        files.addAll(project.scanInputs().files());
+        for (Path file : files) {
             try {
                 BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);
                 stamp.append(file)
@@ -122,7 +125,7 @@ final class LstStore {
                         .append(attributes.lastModifiedTime())
                         .append('\n');
             } catch (IOException e) {
-                stamp.append(file).append(" unreadable\n");
+                stamp.append(file).append(" absent\n");
             }
         }
         return stamp.toString();
