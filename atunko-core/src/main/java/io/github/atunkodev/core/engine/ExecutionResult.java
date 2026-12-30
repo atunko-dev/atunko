@@ -7,7 +7,7 @@ import java.util.List;
  * Outcome of running one or more recipes over a project.
  *
  * @param changes net change per file
- * @param failures recipes that could not be run; they contributed nothing to {@code changes}
+ * @param failures recipes that could not be run or failed on a file; they contributed nothing to {@code changes}
  */
 public record ExecutionResult(List<FileChange> changes, List<RecipeFailure> failures) {
 

@@ -427,7 +427,8 @@ atunko run -r org.openrewrite.java.RemoveUnusedImports --workspace /path/to/work
 
 Files a recipe renames are moved and listed as `Moved: <old path> -> <new path>`. A
 recipe that cannot be run, for example because it needs options, fails with a message
-and changes nothing.
+and changes nothing. The same goes for a recipe that fails on any file: the message
+names the file and the reason, and no file is changed.
 
 In workspace mode the recipe is executed against each discovered project, and a
 per-project summary table (project, change count, status) is printed at the end. If
