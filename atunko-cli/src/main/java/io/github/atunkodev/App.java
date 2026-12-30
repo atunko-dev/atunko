@@ -12,6 +12,7 @@ import io.github.atunkodev.web.WebUiCommand;
 import io.github.reqstool.annotations.Requirements;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.IVersionProvider;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Spec;
 
@@ -19,6 +20,7 @@ import picocli.CommandLine.Spec;
         name = "atunko",
         description = "OpenRewrite recipe browsing, execution, and configuration",
         mixinStandardHelpOptions = true,
+        versionProvider = App.Version.class,
         subcommands = {
             TuiCommand.class,
             WebUiCommand.class,
@@ -37,6 +39,17 @@ public class App implements Runnable {
     @Requirements({"atunko:CLI_0001"})
     public void run() {
         spec.commandLine().getSubcommands().get("tui").execute();
+    }
+
+    /** The version stamped into the JAR; a build run from class directories has none. */
+    @Requirements({"atunko:CLI_0013"})
+    static final class Version implements IVersionProvider {
+
+        @Override
+        public String[] getVersion() {
+            String version = App.class.getPackage().getImplementationVersion();
+            return new String[] {"atunko " + (version != null ? version : "(development build)")};
+        }
     }
 
     public static void main(String[] args) {

@@ -244,13 +244,9 @@ public class RecipeBrowserView extends AppLayout {
             }
             inCascadeUpdate = true;
             try {
-                Set<RecipeInfo> added =
-                        e.getAddedSelection().stream().map(TreeNode::recipe).collect(Collectors.toSet());
                 Set<RecipeInfo> removed =
                         e.getRemovedSelection().stream().map(TreeNode::recipe).collect(Collectors.toSet());
-                for (RecipeInfo recipe : added) {
-                    cascadeHandler.selectItem(recipe);
-                }
+                e.getAddedSelection().forEach(cascadeHandler::selectNode);
                 for (RecipeInfo recipe : removed) {
                     cascadeHandler.deselectItem(recipe);
                 }

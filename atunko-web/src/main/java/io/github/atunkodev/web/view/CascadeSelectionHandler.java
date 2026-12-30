@@ -13,7 +13,8 @@ import java.util.Set;
  *
  * <ul>
  *   <li>Selecting a parent selects all its descendants (follows recipeList recursively)
- *   <li>Selecting all visual children of a parent selects the parent
+ *   <li>Checking all visual children of a parent in the tree selects that parent and no other: another composite can
+ *       consist of the same recipes, configured differently, and would run instead of what was picked
  *   <li>Deselecting one child removes the parent from selection (indeterminate state)
  * </ul>
  *
@@ -44,11 +45,27 @@ public class CascadeSelectionHandler {
         this.childrenMap = childrenMap;
     }
 
-    /** Selects all tree nodes for this recipe and cascades down to all descendants. */
+    /**
+     * Selects a recipe by name of the run, e.g. from a saved run configuration: all its tree nodes and descendants,
+     * but no composite it is part of.
+     */
     public void selectItem(RecipeInfo recipe) {
+        select(recipe, Set.of());
+    }
+
+    /** Selects the recipe checked in the tree; the composites it was checked under may become selected too. */
+    public void selectNode(TreeNode checked) {
+        Set<RecipeInfo> under = new HashSet<>();
+        for (TreeNode parent = parentMap.get(checked); parent != null; parent = parentMap.get(parent)) {
+            under.add(parent.recipe());
+        }
+        select(checked.recipe(), under);
+    }
+
+    private void select(RecipeInfo recipe, Set<RecipeInfo> checkedUnder) {
         selectRecursive(recipe, new HashSet<>());
         for (TreeNode node : recipeToNodes.getOrDefault(recipe, List.of())) {
-            updateParentState(node);
+            updateParentState(node, checkedUnder);
         }
     }
 
@@ -56,7 +73,7 @@ public class CascadeSelectionHandler {
     public void deselectItem(RecipeInfo recipe) {
         deselectRecursive(recipe, new HashSet<>());
         for (TreeNode node : recipeToNodes.getOrDefault(recipe, List.of())) {
-            updateParentState(node);
+            updateParentState(node, Set.of());
         }
     }
 
@@ -101,13 +118,12 @@ public class CascadeSelectionHandler {
     /**
      * Updates the visual selection state of the parent of {@code changed}.
      *
-     * <p>When all siblings are selected, all tree nodes for the parent recipe are selected. This
-     * relies on the OpenRewrite data model guarantee that the same {@link RecipeInfo} object always
-     * has the same {@code recipeList()} regardless of where it appears in the tree — so if all
-     * children of one parent instance are selected, the children of every other instance of that
-     * parent are also selected.
+     * <p>When all siblings are selected and the parent is one of {@code checkedUnder}, all tree nodes for the parent
+     * recipe are selected. This relies on the OpenRewrite data model guarantee that the same {@link RecipeInfo} object
+     * always has the same {@code recipeList()} regardless of where it appears in the tree — so if all children of one
+     * parent instance are selected, the children of every other instance of that parent are also selected.
      */
-    private void updateParentState(TreeNode changed) {
+    private void updateParentState(TreeNode changed, Set<RecipeInfo> checkedUnder) {
         TreeNode parent = parentMap.get(changed);
         if (parent == null) {
             return;
@@ -118,7 +134,9 @@ public class CascadeSelectionHandler {
 
         if (selectedCount == siblings.size()) {
             for (TreeNode pn : recipeToNodes.getOrDefault(parent.recipe(), List.of())) {
-                grid.select(pn);
+                if (checkedUnder.contains(parent.recipe())) {
+                    grid.select(pn);
+                }
                 indeterminate.remove(pn);
             }
         } else if (selectedCount == 0) {
@@ -132,6 +150,6 @@ public class CascadeSelectionHandler {
                 indeterminate.add(pn);
             }
         }
-        updateParentState(parent);
+        updateParentState(parent, checkedUnder);
     }
 }
