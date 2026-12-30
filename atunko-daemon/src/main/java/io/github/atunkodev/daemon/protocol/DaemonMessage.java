@@ -53,7 +53,7 @@ public sealed interface DaemonMessage {
     record Failure(String message, boolean retryable) implements DaemonMessage {}
 
     /** The recipes themselves cannot be run, for example because an option is missing; in-process would fail too. */
-    record RecipeFailed(String message) implements DaemonMessage {}
+    record RecipeFailed(String message, List<String> warnings) implements DaemonMessage {}
 
     /**
      * Outcome of an {@link Execute}. Carries the resulting file contents rather than LSTs, since the point of the

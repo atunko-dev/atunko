@@ -28,7 +28,7 @@ class ProtocolCodecTest {
                 new DaemonMessage.Stop(),
                 new DaemonMessage.Ok(),
                 new DaemonMessage.Failure("boom", true),
-                new DaemonMessage.RecipeFailed("no such recipe"),
+                new DaemonMessage.RecipeFailed("no such recipe", List.of("warned")),
                 new DaemonMessage.ExecuteResult(
                         List.of(new DaemonMessage.ChangedFile(
                                 "src/A.java", "class A {}", "class B {}", "src/Old.java", List.of("recipe"), "AAE=")),

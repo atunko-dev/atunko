@@ -57,11 +57,11 @@ Look for a warning when atunko starts. A file with a mistake is skipped. Check i
 * The files may not be parsed. See xref:reference/project-support.adoc[].
 * In the terminal UI, look at the run dialog. It shows what will really run.
 
-=== The run dialog shows another recipe than the one I selected
+=== The web UI selects a recipe that I didn't choose
 
-If you select every recipe that a composite recipe consists of, atunko selects the composite recipe as well, and the run dialog shows that one instead. This happens for example with _Rename package name_, because _Update Jackson package names from 2.x to 3.x_ consists only of package renames.
+If you select every recipe that a composite recipe consists of, the web UI selects the composite recipe as well, and runs it. This happens for example with _Rename package name_, because _Update Jackson package names from 2.x to 3.x_ consists only of package renames.
 
-Search for something that shows your recipe but not the composite recipe _before_ you select it, or use a xref:recipes/your-own.adoc#yaml[recipe file].
+Deselecting the composite recipe also deselects its parts. Search for something that shows your recipe but not the composite recipe _before_ you select it, or use the terminal UI.
 
 === `missing required option`
 
@@ -69,7 +69,7 @@ Set the option. See xref:recipes/options.adoc[]. On the command line, that takes
 
 === A project is missing from a workspace run
 
-Its build can't be read. Run a recipe on it with `--project-dir` to see the reason.
+Its build can't be read. `atunko run --workspace` prints a warning with the reason, but the terminal UI and web UI don't. See xref:guides/workspaces.adoc#discovery[How projects are found].
 
 === Warning: `Cannot read the build of ...`
 

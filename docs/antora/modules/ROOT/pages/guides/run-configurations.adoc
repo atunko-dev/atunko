@@ -30,9 +30,7 @@ See xref:reference/run-configuration.adoc[] for all fields.
 
 == Load
 
-Press `L` in the terminal UI and choose a file, or select *Load* in the web UI. Loading replaces the current selection and all options.
-
-NOTE: The terminal UI saves and lists `.yml` files, and the web UI `.yaml` files. To open a file in the other one, rename it.
+Press `L` in the terminal UI and choose a file, or select *Load* in the web UI. Both list all `.yml` and `.yaml` files in `atunko/runs`, so a run saved in one can be loaded in the other. Loading replaces the current selection and all options.
 
 == Share
 

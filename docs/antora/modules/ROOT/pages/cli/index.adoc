@@ -47,15 +47,13 @@ Without a command, atunko opens the xref:tui/index.adoc[terminal UI] for the cur
 
 === Help
 
-`--help` (or `-h`) shows the options of a command, and `--version` (or `-V`) the version of atunko:
+Every command has `--help` (or `-h`), which shows its options. `atunko --version` (or `-V`) shows the version of atunko:
 
 [source,bash]
 ----
 atunko --help
 atunko run --help
 ----
-
-NOTE: `atunko tui` and `atunko webui` don't have `--help` yet. They print their options together with the error `Unknown option: '--help'`.
 
 === Option values
 

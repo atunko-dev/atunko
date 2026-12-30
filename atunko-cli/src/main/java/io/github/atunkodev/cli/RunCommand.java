@@ -227,7 +227,7 @@ public class RunCommand implements Runnable {
                 daemonClient.execute(projectDir, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe)), false));
 
         if (attempt.recipeFailure() != null) {
-            throw new RecipeExecutionException(attempt.recipeFailure());
+            throw new RecipeExecutionException(attempt.recipeFailure(), attempt.recipeWarnings());
         }
         if (attempt.result().isEmpty()) {
             spec.commandLine()
@@ -260,6 +260,7 @@ public class RunCommand implements Runnable {
     private void runWorkspace() {
         PrintWriter out = spec.commandLine().getOut();
         Workspace workspace = WorkspaceScanner.scan(workspaceDir);
+        workspace.skipped().forEach(skipped -> warn("Project skipped, its build could not be read: " + skipped));
 
         if (workspace.projects().isEmpty()) {
             out.println("No projects found in workspace: " + workspaceDir);
@@ -289,11 +290,7 @@ public class RunCommand implements Runnable {
      */
     private void applyWorkspaceChanges(WorkspaceExecutionResult result) {
         for (ProjectExecutionResult pr : result.results()) {
-            if (pr.succeeded()) {
-                pr.result()
-                        .warnings()
-                        .forEach(warning -> warn(pr.entry().projectDir().getFileName() + ": " + warning));
-            }
+            pr.warnings().forEach(warning -> warn(pr.entry().projectDir().getFileName() + ": " + warning));
             if (pr.succeeded() && !pr.result().changes().isEmpty()) {
                 maybeCreateGitCheckpoint(pr.entry().projectDir());
                 changeApplier.apply(pr.entry().projectDir(), pr.result().changes());

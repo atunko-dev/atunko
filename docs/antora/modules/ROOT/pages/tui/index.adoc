@@ -113,7 +113,7 @@ The result lists the files that changed or would change. Press `Enter` on one to
 
 image::tui-diff.png[A Java file before and after the run,role=shot]
 
-If a recipe can't run, for example because an option is missing, or fails on any file, you get a message and nothing is written to that project. In a workspace, the other projects are still changed. What a recipe only warns about is listed below the changed files.
+If a recipe can't run, for example because an option is missing, or fails on any file, you get a message and nothing is written to that project. In a workspace, the other projects are still changed. Warnings from the recipes are listed below the result, also when the run failed. Scroll them with `PgUp` and `PgDn`.
 
 == Keep a selection for later
 

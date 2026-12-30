@@ -35,7 +35,7 @@ A file that a recipe renames is listed as `Moved: <old path> \-> <new path>`. If
 
 If the recipe can't run, or fails on any file, atunko names the file and the reason, and changes no files.
 
-A recipe can also warn, for example about a dependency it couldn't look up. Warnings go to stderr and don't stop the run:
+A recipe can also warn, for example about a dependency it couldn't look up. Warnings go to stderr and don't stop the run. If the run fails for another reason, you still get them:
 
 [source,text]
 ----

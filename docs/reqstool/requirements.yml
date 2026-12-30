@@ -150,7 +150,7 @@ requirements:
     title: Web UI — Load Named Run Configuration
     significance: shall
     description: >-
-      The Web UI shall allow loading a saved run configuration from atunko/runs/*.yaml,
+      The Web UI shall allow loading a saved run configuration from atunko/runs/*.yaml or *.yml,
       resolving recipe names to available recipes and selecting them in the tree grid
     references:
       requirement_ids: ["WEB_0001"]
@@ -406,7 +406,8 @@ requirements:
     description: >-
       The TUI shall support cascade-both-ways checkbox selection for composite
       recipes: selecting a composite selects all transitive sub-recipes; selecting
-      all sub-recipes of a composite auto-selects the composite; deselecting any
+      all sub-recipes under a composite auto-selects that composite and no other;
+      deselecting any
       sub-recipe without deselecting all puts the composite in an indeterminate
       (partial) visual state
     references:
@@ -2143,6 +2144,17 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CORE_0010.6
+    title: "Core — Unreadable Projects Are Reported"
+    significance: shall
+    description: >-
+      A workspace scan shall report every project it leaves out because its build cannot be
+      read, with the reason, and the run command shall show them
+    references:
+      requirement_ids: ["CORE_0010"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
   - id: CLI_0003.1
     title: "CLI — Run Parses the Complete Project"
     significance: shall
@@ -2194,8 +2206,8 @@ requirements:
     significance: shall
     description: >-
       Warnings that a recipe attaches to files shall be part of the result, each once
-      with the recipe, the file and the reason, and the CLI, with or without a daemon,
-      the TUI and the Web UI shall show them
+      with the recipe, the file and the reason, also when the run fails, and the CLI, with
+      or without a daemon, the TUI and the Web UI shall show them
     references:
       requirement_ids: ["CORE_0024", "CORE_0024.8"]
     categories: [functional-suitability]

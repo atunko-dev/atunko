@@ -127,6 +127,7 @@ NOTE: There are no vim- or emacs-style keys. `j` and `k` do nothing.
 
 | `↑` `↓` | Move between files, or scroll
 | `Enter` | Compare the file before and after
+| `PgUp` `PgDn` | Scroll the warnings below the result
 | `Esc` `q` | Back
 |===
 

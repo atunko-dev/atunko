@@ -2,6 +2,7 @@
 # Look and layout follow https://github.com/reqstool/reqstool-docs.
 antora:
   extensions:
+    - require: ./domutils-compat.js
     - require: '@antora/lunr-extension'
 
 runtime:

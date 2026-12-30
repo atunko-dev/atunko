@@ -2498,6 +2498,8 @@ cases:
       THEN the result has the warning once, with the recipe, a file and the reason
       AND the CLI prints it with and without a daemon and for a workspace
       AND the TUI and the Web UI show it with the result
+      AND a failed run keeps the warnings, a later recipe's equal warning counts, and the
+      TUI can scroll to every warning
     revision: "0.1.0"
 
   - id: SVC_CORE_0026
@@ -2528,4 +2530,26 @@ cases:
       GIVEN a project directory
       WHEN the measurement is run
       THEN it reports file count, parse time, write time, load time and bytes on disk
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0010.6
+    requirement_ids: ["CORE_0010.6"]
+    title: A workspace run names the projects it leaves out
+    verification: automated-test
+    description: |
+      GIVEN a workspace with a project whose pom cannot be read
+      WHEN a recipe is run on the workspace
+      THEN a warning names that project and the reason
+    revision: "0.1.0"
+
+  - id: SVC_TUI_0001.17.4
+    requirement_ids: ["TUI_0001.17"]
+    title: Selecting a recipe does not select composites that happen to consist of it
+    verification: automated-test
+    description: |
+      GIVEN a composite whose sub-recipes are all the same recipe
+      WHEN that recipe is selected on its own, in its top-level row
+      THEN the composite stays unselected and the recipe is what runs
+      AND a recipe with configured options is not left out of a run because a selected
+      composite contains a recipe of the same name
     revision: "0.1.0"

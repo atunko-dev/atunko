@@ -47,7 +47,7 @@ atunko search "jackson" --field display_name,tags
 atunko search "jackson" --format json 2>/dev/null | jq -r '.[].name'
 ----
 
-NOTE: If nothing matches, the output is the text `No recipes found.` also with `--format json`, and `jq` reports an error.
+If nothing matches, the JSON output is an empty array.
 
 == Options
 

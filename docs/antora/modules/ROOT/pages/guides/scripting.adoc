@@ -55,7 +55,7 @@ atunko search org.openrewrite.maven --field name --format json 2>/dev/null \
   | jq -r '.[] | [.name, .description] | @tsv'
 ----
 
-If there are no recipes, the output is the text `No recipes found.` instead of JSON, and `jq` reports an error. The fields are described at xref:cli/list.adoc#json[JSON output].
+If there are no recipes, the output is an empty array. The fields are described at xref:cli/list.adoc#json[JSON output].
 
 == Keep downloads between CI jobs
 

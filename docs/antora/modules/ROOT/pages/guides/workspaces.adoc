@@ -78,7 +78,14 @@ touch ~/projects/old-experiments/.atunkoignore
 
 === Projects that can't be read
 
-`atunko list --workspace` shows every directory with a build file. When you run recipes, a project whose build can't be read is left out _without a message_. If a project is missing from the result, run a recipe on it with `--project-dir` to see why.
+`atunko list --workspace` shows every directory with a build file. When you run recipes, a project whose build can't be read is left out. `atunko run` names it, with the reason:
+
+[source,text]
+----
+Warning: Project skipped, its build could not be read: <directory>: <reason>
+----
+
+The terminal UI and web UI leave it out _without a message_. If a project is missing there, run a recipe on the workspace with `atunko run` to see why.
 
 == Undo
 
