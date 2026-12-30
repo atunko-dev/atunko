@@ -52,7 +52,8 @@ public final class RecipeOptionsView {
             centerContent = buildOptionsList(options, stored, focusIdx, editing, controller);
         }
 
-        String statusBar = editing ? " Enter:save  Esc:cancel edit" : " j/k:navigate  Enter:edit  Del:clear  Esc:close";
+        String statusBar =
+                editing ? " Enter:save  Esc:cancel edit" : " \u2191\u2193:navigate  Enter:edit  Del:clear  Esc:close";
 
         return column(dock().top(
                                 row(
