@@ -265,6 +265,7 @@ public class RunCommand implements Runnable {
     private void runWorkspace() {
         PrintWriter out = spec.commandLine().getOut();
         Workspace workspace = WorkspaceScanner.scan(workspaceDir);
+        workspace.skipped().forEach(skipped -> warn("Project skipped, its build could not be read: " + skipped));
 
         if (workspace.projects().isEmpty()) {
             out.println("No projects found in workspace: " + workspaceDir);
