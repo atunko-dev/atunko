@@ -30,7 +30,7 @@ public record ExecutionResult(List<FileChange> changes, List<RecipeFailure> fail
     @Requirements({"atunko:CORE_0024.6"})
     public ExecutionResult orThrow() {
         if (!failures.isEmpty()) {
-            throw new RecipeExecutionException(failures);
+            throw new RecipeExecutionException(failures, warnings);
         }
         return this;
     }
