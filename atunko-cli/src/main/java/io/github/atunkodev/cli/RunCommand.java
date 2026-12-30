@@ -253,7 +253,12 @@ public class RunCommand implements Runnable {
      */
     @Requirements({"atunko:CLI_0009.2"})
     private boolean daemonEligible() {
-        return !noDaemon && !DaemonClient.disabledByConfiguration() && recipeJars.isEmpty() && recipeFiles.isEmpty();
+        // A running daemon keeps its own cache setting, so a run that turns caching off stays in this process.
+        return !noDaemon
+                && !DaemonClient.disabledByConfiguration()
+                && !Boolean.getBoolean(ParsedSourcesCache.DISABLE_PROPERTY)
+                && recipeJars.isEmpty()
+                && recipeFiles.isEmpty();
     }
 
     @Requirements({"atunko:CLI_0005", "atunko:CLI_0005.1", "atunko:CLI_0005.2"})
