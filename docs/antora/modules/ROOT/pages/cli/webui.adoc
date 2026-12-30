@@ -1,0 +1,43 @@
+= atunko webui
+:description: Reference for the webui command, which starts the web UI.
+:navtitle: webui
+
+Starts the xref:web-ui.adoc[web UI] and keeps running until you press `Ctrl+C`.
+
+[.synopsis]
+[source,text]
+----
+atunko webui [--port <port>] [--project-dir <path> | --workspace <path>]
+----
+
+== Examples
+
+[source,bash]
+----
+# http://localhost:8080 for the project in the current directory
+atunko webui
+
+# Another port and project
+atunko webui --port 9090 --project-dir ~/projects/shop
+
+# Every project below a directory
+atunko webui --workspace ~/projects
+----
+
+== Options
+
+[cols="1,3"]
+|===
+| Option | Description
+
+| `--port <port>`
+| The port to listen on. Default: `8080`.
+
+| `--project-dir <path>`
+| The project to run recipes on. Default: the current directory. It must have a Maven or Gradle build.
+
+| `--workspace <path>`
+| Work on every project below this directory. Takes precedence over `--project-dir`. See xref:guides/workspaces.adoc[].
+|===
+
+`webui` has no `--recipe-jar` or `--recipes-file`. It does pick up recipes from xref:reference/files.adoc#config[your configuration directory].

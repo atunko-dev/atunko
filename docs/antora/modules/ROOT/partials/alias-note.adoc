@@ -1,0 +1,1 @@
+NOTE: The examples write `atunko` for `java -jar atunko.jar`. xref:installation.adoc#command[Installation] shows how to set that up.
