@@ -111,6 +111,7 @@ public class ProjectSourceParser {
         if (store == null) {
             return parseFiles(root, projectInfo).sources();
         }
+        String before = store.stamp(projectInfo);
         Optional<String> key = store.key(root, projectInfo);
         Optional<ParsedSources> saved = key.flatMap(k -> store.load(root, k));
         if (saved.isPresent()) {
@@ -119,7 +120,8 @@ public class ProjectSourceParser {
         Parsed result = parseFiles(root, projectInfo);
         ParsedSources parsed = result.sources();
         // A pom that did not resolve may do so next time, without any file having changed.
-        if (key.isPresent() && result.pomsResolved()) {
+        // A file edited meanwhile may have been parsed with other content than the key was made from.
+        if (key.isPresent() && result.pomsResolved() && before.equals(store.stamp(projectInfo))) {
             store.save(root, key.get(), parsed);
         }
         return parsed;
