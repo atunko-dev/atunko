@@ -16,7 +16,7 @@ import java.nio.file.Path;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
-@Command(name = "webui", description = "Launch browser-based recipe browser")
+@Command(name = "webui", description = "Launch browser-based recipe browser", mixinStandardHelpOptions = true)
 public class WebUiCommand implements Runnable {
 
     private final RecipeDiscoveryService discoveryService;

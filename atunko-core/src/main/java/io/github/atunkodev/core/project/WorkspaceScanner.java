@@ -37,10 +37,11 @@ public final class WorkspaceScanner {
         Path absRoot = root.toAbsolutePath().normalize();
         List<Path> candidates = discoverProjectDirs(absRoot);
         List<ProjectEntry> projects = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
         for (Path candidate : candidates) {
-            addProject(candidate, projects);
+            addProject(candidate, projects, skipped);
         }
-        return new Workspace(absRoot, projects);
+        return new Workspace(absRoot, projects, skipped);
     }
 
     /**
@@ -163,13 +164,16 @@ public final class WorkspaceScanner {
         }
     }
 
-    private static void addProject(Path dir, List<ProjectEntry> projects) {
+    @Requirements({"atunko:CORE_0010.5"})
+    private static void addProject(Path dir, List<ProjectEntry> projects, List<String> skipped) {
         try {
             ProjectScanner scanner = ProjectScannerFactory.detect(dir);
             ProjectInfo info = scanner.scan(dir);
             projects.add(new ProjectEntry(dir, info));
         } catch (Exception e) {
-            // Skip directories that cannot be scanned (e.g. incomplete build files)
+            String reason =
+                    e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            skipped.add(dir + ": " + reason.lines().findFirst().orElse(reason));
         }
     }
 }

@@ -60,7 +60,6 @@ import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.openrewrite.SourceFile;
 
 @Route("")
@@ -762,9 +761,8 @@ public class RecipeBrowserView extends AppLayout {
         }
 
         List<Path> yamlFiles;
-        try (Stream<Path> stream = Files.list(runsDir)) {
-            yamlFiles =
-                    stream.filter(p -> p.toString().endsWith(".yaml")).sorted().toList();
+        try {
+            yamlFiles = runConfigService.list(runsDir);
         } catch (IOException ex) {
             Notification.show("Failed to list runs: " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
             return;
@@ -779,7 +777,7 @@ public class RecipeBrowserView extends AppLayout {
 
         Select<Path> fileSelect = new Select<>();
         fileSelect.setItems(yamlFiles);
-        fileSelect.setItemLabelGenerator(p -> p.getFileName().toString().replace(".yaml", ""));
+        fileSelect.setItemLabelGenerator(p -> p.getFileName().toString().replaceFirst("\\.ya?ml$", ""));
         fileSelect.setWidthFull();
         pickerDialog.add(fileSelect);
 
@@ -796,7 +794,7 @@ public class RecipeBrowserView extends AppLayout {
                 applyRunConfig(config);
                 pickerDialog.close();
                 Notification.show(
-                        "Loaded: " + selected.getFileName().toString().replace(".yaml", ""),
+                        "Loaded: " + selected.getFileName().toString().replaceFirst("\\.ya?ml$", ""),
                         3000,
                         Notification.Position.MIDDLE);
             } catch (IOException ex) {
