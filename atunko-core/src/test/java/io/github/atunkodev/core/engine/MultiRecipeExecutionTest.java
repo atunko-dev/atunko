@@ -1,6 +1,7 @@
 package io.github.atunkodev.core.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.recipe.EnvironmentProvider;
@@ -323,6 +324,33 @@ class MultiRecipeExecutionTest {
                 .matches(
                         "io\\.github\\.atunkodev\\.core\\.testrecipes\\.WarnsInFiles: src/[AB]\\.java and 1 more file: "
                                 + "repository unreachable");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void aFailedRecipeKeepsItsWarnings() throws IOException {
+        ExecutionResult result = ENGINE.execute(
+                List.of(testRecipe("WarnsThenFails")),
+                project(Map.of("src/A.java", "class A {}\n", "src/Bad.java", "class Bad {}\n")));
+
+        assertThat(result.changes()).isEmpty();
+        assertThatThrownBy(result::orThrow)
+                .isInstanceOfSatisfying(
+                        RecipeExecutionException.class,
+                        failed -> assertThat(failed.warnings())
+                                .singleElement()
+                                .asString()
+                                .contains("src/A.java: repository unreachable"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void theSameWarningFromALaterRecipeIsNotTakenForAnExistingOne() throws IOException {
+        ExecutionResult result = ENGINE.execute(
+                List.of(testRecipe("WarnsInFiles"), testRecipe("WarnsOnClasses")),
+                project(Map.of("src/A.java", "class A {}\n")));
+
+        assertThat(result.warnings()).hasSize(2);
     }
 
     @Test

@@ -8,6 +8,7 @@ import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ParsedSources;
@@ -337,6 +338,10 @@ public class TuiController {
     private ExecutionResult executionResult;
     private WorkspaceExecutionResult workspaceResult;
     private String executionError;
+    private List<String> errorWarnings = List.of();
+    private int warningScroll;
+    // Until the panel has been drawn: what fits an 80 column terminal.
+    private int warningWidth = 78;
     private boolean lastRunWasDryRun;
     private int selectedFileIndex = 0;
     private final RecipeApplicabilityService applicabilityService = new RecipeApplicabilityService();
@@ -1014,6 +1019,31 @@ public class TuiController {
         return Optional.ofNullable(executionResult);
     }
 
+    /** The warnings of a failed run. */
+    @Requirements({"atunko:CORE_0024.9"})
+    public List<String> errorWarnings() {
+        return errorWarnings;
+    }
+
+    /** The columns inside the warnings panel, as last drawn. */
+    public int warningWidth() {
+        return warningWidth;
+    }
+
+    public void warningWidth(int columns) {
+        warningWidth = Math.max(1, columns);
+    }
+
+    /** The index of the first warning row shown. */
+    public int warningScroll() {
+        return warningScroll;
+    }
+
+    @Requirements({"atunko:CORE_0024.9"})
+    public void scrollWarnings(int count, int last) {
+        warningScroll = Math.max(0, Math.min(last, warningScroll + count));
+    }
+
     /** The message of the last run that could not produce a result, e.g. a failed project scan. */
     @Requirements({"atunko:TUI_0005.1"})
     public Optional<String> executionError() {
@@ -1079,6 +1109,14 @@ public class TuiController {
      */
     @Requirements({"atunko:TUI_0005.1"})
     public void showExecutionError(String message) {
+        showExecutionError(message, List.of());
+    }
+
+    /** Shows a failed run together with what its recipes warned about. */
+    @Requirements({"atunko:TUI_0005.1", "atunko:CORE_0024.9"})
+    public void showExecutionError(String message, List<String> warnings) {
+        this.errorWarnings = List.copyOf(warnings);
+        this.warningScroll = 0;
         this.executionError = message;
         this.executionResult = null;
         this.workspaceResult = null;
@@ -1088,6 +1126,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.8"})
     public void showDryRunResult(ExecutionResult result) {
+        this.warningScroll = 0;
         this.executionError = null;
         this.executionResult = result;
         this.lastRunWasDryRun = true;
@@ -1097,6 +1136,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.9"})
     public void showExecutionResult(ExecutionResult result) {
+        this.warningScroll = 0;
         this.executionError = null;
         this.executionResult = result;
         this.lastRunWasDryRun = false;
@@ -1127,6 +1167,7 @@ public class TuiController {
                                 r.entry().projectDir(), r.result().changes()));
             }
             this.workspaceResult = wsResult;
+            this.warningScroll = 0;
             this.lastRunWasDryRun = dryRun;
             this.currentScreen = Screen.WORKSPACE_RESULTS;
             return;
@@ -1146,7 +1187,7 @@ public class TuiController {
         }
 
         ProjectInfo projectInfo = SessionHolder.getProjectInfo();
-        ExecutionResult combined;
+        ExecutionResult combined = null;
         // Parse (or fingerprint-check) and execute inside a guard: a file vanishing mid-walk or a parse
         // failure must land on the error screen like a scan failure does, not escape into the event loop.
         try {
@@ -1161,7 +1202,12 @@ public class TuiController {
             }
         } catch (RuntimeException e) {
             LOG.warning(() -> "Recipe execution failed: " + e);
-            showExecutionError("Execution failed: " + describe(e));
+            // A result here means the recipes ran and writing their changes failed.
+            List<String> warnings = combined != null ? combined.warnings() : List.of();
+            if (e instanceof RecipeExecutionException failed) {
+                warnings = failed.warnings();
+            }
+            showExecutionError("Execution failed: " + describe(e), warnings);
             return;
         }
         // Recorded only after the run actually executed — an aborted run must not surface under Sort:Recent.
