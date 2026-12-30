@@ -340,6 +340,8 @@ public class TuiController {
     private String executionError;
     private List<String> errorWarnings = List.of();
     private int warningScroll;
+    // Until the panel has been drawn: what fits an 80 column terminal.
+    private int warningWidth = 78;
     private boolean lastRunWasDryRun;
     private int selectedFileIndex = 0;
     private final RecipeApplicabilityService applicabilityService = new RecipeApplicabilityService();
@@ -1021,6 +1023,15 @@ public class TuiController {
     @Requirements({"atunko:CORE_0024.9"})
     public List<String> errorWarnings() {
         return errorWarnings;
+    }
+
+    /** The columns inside the warnings panel, as last drawn. */
+    public int warningWidth() {
+        return warningWidth;
+    }
+
+    public void warningWidth(int columns) {
+        warningWidth = Math.max(1, columns);
     }
 
     /** The index of the first warning row shown. */

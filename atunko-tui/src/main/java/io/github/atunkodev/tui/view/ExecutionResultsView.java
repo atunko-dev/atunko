@@ -6,6 +6,11 @@ import static dev.tamboui.toolkit.Toolkit.richTextArea;
 import static dev.tamboui.toolkit.Toolkit.text;
 
 import dev.tamboui.layout.Constraint;
+import dev.tamboui.layout.Rect;
+import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.element.Element;
+import dev.tamboui.toolkit.element.RenderContext;
+import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.tui.event.MouseEvent;
@@ -25,8 +30,6 @@ public final class ExecutionResultsView implements TuiView {
 
     private static final int MAX_WARNING_ROWS = 10;
     private static final int WARNING_PAGE = 5;
-    // Fits the panel on an 80 column terminal, so that one row here is one row on screen.
-    private static final int WARNING_WIDTH = 76;
 
     @Override
     public String id() {
@@ -105,17 +108,33 @@ public final class ExecutionResultsView implements TuiView {
         if (warnings.isEmpty()) {
             return outcome;
         }
-        List<String> lines = wrap(warnings);
-        int rows = Math.min(lines.size(), MAX_WARNING_ROWS) + 2;
-        // Scrolled by leaving rows out: a text area rebuilt every frame cannot be told to scroll.
-        int first = Math.min(c.warningScroll(), lines.size() - 1);
-        return column(
-                outcome.constraint(Constraint.fill()),
-                richTextArea(String.join("\n", lines.subList(first, lines.size())))
-                        .title(first == 0 ? "Warnings" : "Warnings (line " + (first + 1) + " of " + lines.size() + ")")
-                        .addClass("panel", "warning")
-                        .wrapWord()
-                        .constraint(Constraint.length(rows)));
+        int rows = Math.min(wrap(warnings, c.warningWidth()).size(), MAX_WARNING_ROWS) + 2;
+        return column(outcome.constraint(Constraint.fill()), new WarningsPanel(c, warnings, Constraint.length(rows)));
+    }
+
+    /** The warnings, wrapped to the width they are drawn at, so that paging moves by rows seen on screen. */
+    private record WarningsPanel(TuiController controller, List<String> warnings, Constraint constraint)
+            implements Element {
+
+        @Override
+        public void render(Frame frame, Rect area, RenderContext context) {
+            controller.warningWidth(area.width() - 2);
+            List<String> lines = wrap(warnings, controller.warningWidth());
+            // Scrolled by leaving rows out: a text area rebuilt every frame cannot be told to scroll.
+            int first = Math.min(controller.warningScroll(), lines.size() - 1);
+            String title = first == 0 ? "Warnings" : "Warnings (line " + (first + 1) + " of " + lines.size() + ")";
+            context.renderChild(
+                    richTextArea(String.join("\n", lines.subList(first, lines.size())))
+                            .title(title)
+                            .addClass("panel", "warning"),
+                    frame,
+                    area);
+        }
+
+        @Override
+        public Size preferredSize(int availableWidth, int availableHeight, RenderContext context) {
+            return Size.UNKNOWN;
+        }
     }
 
     private static StyledElement<?> renderResults(TuiController c) {
@@ -152,13 +171,13 @@ public final class ExecutionResultsView implements TuiView {
     }
 
     /** The warnings as rows of the panel: wrapped between words, or inside a word longer than a row. */
-    private static List<String> wrap(List<String> warnings) {
+    private static List<String> wrap(List<String> warnings, int width) {
         List<String> lines = new ArrayList<>();
         for (String line : warnings.stream().flatMap(String::lines).toList()) {
             String rest = line;
-            while (rest.length() > WARNING_WIDTH) {
-                int space = rest.lastIndexOf(' ', WARNING_WIDTH);
-                int end = space > 0 ? space : WARNING_WIDTH;
+            while (rest.length() > width) {
+                int space = rest.lastIndexOf(' ', width);
+                int end = space > 0 ? space : width;
                 lines.add(rest.substring(0, end));
                 rest = rest.substring(space > 0 ? end + 1 : end);
             }
@@ -198,7 +217,7 @@ public final class ExecutionResultsView implements TuiView {
         if (pageUp || event.code() == dev.tamboui.tui.event.KeyCode.PAGE_DOWN) {
             controller.scrollWarnings(
                     pageUp ? -WARNING_PAGE : WARNING_PAGE,
-                    wrap(warnings(controller)).size() - 1);
+                    wrap(warnings(controller), controller.warningWidth()).size() - 1);
             return EventResult.HANDLED;
         }
         boolean hasChanges =
