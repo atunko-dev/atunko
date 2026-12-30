@@ -17,12 +17,14 @@ import io.github.atunkodev.tui.shell.AtunkoBindings;
 import io.github.atunkodev.tui.shell.KeyHint;
 import io.github.atunkodev.tui.shell.TuiView;
 import io.github.reqstool.annotations.Requirements;
+import java.util.ArrayList;
 import java.util.List;
 
 @Requirements({"atunko:TUI_0001.8", "atunko:TUI_0001.9", "atunko:TUI_0002.4"})
 public final class ExecutionResultsView implements TuiView {
 
     private static final int MAX_WARNING_ROWS = 10;
+    private static final int WARNING_PAGE = 5;
 
     @Override
     public String id() {
@@ -59,16 +61,26 @@ public final class ExecutionResultsView implements TuiView {
 
     @Override
     public List<KeyHint> keyHints(TuiController c) {
-        boolean hasChanges =
-                c.executionResult().map(r -> !r.changes().isEmpty()).orElse(false);
-        return hasChanges
-                ? AtunkoBindings.hintsFor(AtunkoBindings.MOVE, AtunkoBindings.OPEN_DIFF, AtunkoBindings.BACK)
-                : AtunkoBindings.hintsFor(AtunkoBindings.BACK);
+        return AtunkoBindings.hintsFor(actions(c));
     }
 
     @Override
     public List<HelpOverlay.Section> helpSections() {
-        return AtunkoBindings.helpSections(AtunkoBindings.MOVE, AtunkoBindings.OPEN_DIFF, AtunkoBindings.BACK);
+        return AtunkoBindings.helpSections(
+                AtunkoBindings.MOVE, AtunkoBindings.OPEN_DIFF, AtunkoBindings.SCROLL_WARNINGS, AtunkoBindings.BACK);
+    }
+
+    private static String[] actions(TuiController c) {
+        List<String> actions = new ArrayList<>();
+        if (c.executionResult().map(r -> !r.changes().isEmpty()).orElse(false)) {
+            actions.add(AtunkoBindings.MOVE);
+            actions.add(AtunkoBindings.OPEN_DIFF);
+        }
+        if (!warnings(c).isEmpty()) {
+            actions.add(AtunkoBindings.SCROLL_WARNINGS);
+        }
+        actions.add(AtunkoBindings.BACK);
+        return actions.toArray(String[]::new);
     }
 
     @Override
@@ -83,18 +95,24 @@ public final class ExecutionResultsView implements TuiView {
 
     @Override
     public StyledElement<?> renderContent(TuiController c) {
-        if (c.executionError().isPresent()) {
-            return list(List.of(c.executionError().get())).title("Error").addClass("panel", "error-message");
-        }
+        StyledElement<?> outcome = c.executionError()
+                .<StyledElement<?>>map(
+                        error -> list(List.of(error)).title("Error").addClass("panel", "error-message"))
+                .orElseGet(() -> renderResults(c));
         List<String> warnings = warnings(c);
         if (warnings.isEmpty()) {
-            return renderResults(c);
+            return outcome;
         }
         int rows = Math.min(2 * warnings.size(), MAX_WARNING_ROWS) + 2;
+        // Scrolled by leaving warnings out: a text area rebuilt every frame cannot be told to scroll.
+        int first = Math.min(c.warningScroll(), warnings.size() - 1);
         return column(
-                renderResults(c).constraint(Constraint.fill()),
-                richTextArea(String.join("\n", warnings))
-                        .title("Warnings")
+                outcome.constraint(Constraint.fill()),
+                richTextArea(String.join("\n", warnings.subList(first, warnings.size())))
+                        .title(
+                                first == 0
+                                        ? "Warnings"
+                                        : "Warnings (from " + (first + 1) + " of " + warnings.size() + ")")
                         .addClass("panel", "warning")
                         .wrapWord()
                         .constraint(Constraint.length(rows)));
@@ -121,10 +139,12 @@ public final class ExecutionResultsView implements TuiView {
     /** The warnings of the run shown; in a workspace run each starts with the name of its project. */
     @Requirements({"atunko:CORE_0024.9"})
     private static List<String> warnings(TuiController c) {
+        if (c.executionError().isPresent()) {
+            return c.errorWarnings();
+        }
         if (c.lastWorkspaceResult() != null) {
             return c.lastWorkspaceResult().results().stream()
-                    .filter(r -> r.succeeded() && r.result() != null)
-                    .flatMap(r -> r.result().warnings().stream()
+                    .flatMap(r -> r.warnings().stream()
                             .map(warning -> r.entry().projectDir().getFileName() + ": " + warning))
                     .toList();
         }
@@ -158,6 +178,12 @@ public final class ExecutionResultsView implements TuiView {
     }
 
     private static EventResult handleKeyEvent(TuiController controller, dev.tamboui.tui.event.KeyEvent event) {
+        boolean pageUp = event.code() == dev.tamboui.tui.event.KeyCode.PAGE_UP;
+        if (pageUp || event.code() == dev.tamboui.tui.event.KeyCode.PAGE_DOWN) {
+            controller.scrollWarnings(
+                    pageUp ? -WARNING_PAGE : WARNING_PAGE, warnings(controller).size() - 1);
+            return EventResult.HANDLED;
+        }
         boolean hasChanges =
                 controller.executionResult().map(r -> !r.changes().isEmpty()).orElse(false);
         if (hasChanges) {
