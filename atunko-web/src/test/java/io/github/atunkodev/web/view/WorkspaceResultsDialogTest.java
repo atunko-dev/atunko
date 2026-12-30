@@ -181,4 +181,19 @@ class WorkspaceResultsDialogTest {
 
         assertThat(_get(dialog, Button.class, spec -> spec.withText("Close"))).isNotNull();
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0024.9"})
+    void warningsAreListedEvenWhenNothingChanged() {
+        String warning = "org.test.Alpha: pom.xml: repository unreachable";
+        ProjectExecutionResult result = new ProjectExecutionResult(
+                entry("alpha"), new ExecutionResult(List.of(), List.of(), List.of(warning)), null);
+
+        Button button = (Button) WorkspaceResultsDialog.buildDetailsCell(result, false);
+        assertThat(button.getText()).isEqualTo("View Warnings");
+        button.click();
+
+        assertThat(_get(DiffDialog.class, spec -> {}).getElement().getTextRecursively())
+                .contains("1 warning(s)", warning, "No changes produced.");
+    }
 }

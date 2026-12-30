@@ -17,7 +17,8 @@ only search results into files.
 - Errors and warnings are never part of a change. Search results still are, because they are the
   output of a search recipe.
 
-Out of scope: showing the warnings of a recipe to the user.
+- Warnings are part of the result instead. The CLI prints them on stderr, with or without a
+  daemon, and the TUI and Web UI show them with the results.
 
 ## Capabilities
 
@@ -27,5 +28,5 @@ Out of scope: showing the warnings of a recipe to the user.
 
 ## Impact
 
-`atunko-core` only (`RecipeExecutionEngine`, `FileContent`). The CLI, daemon, TUI and Web UI already
-report failed recipes.
+`atunko-core` (`RecipeExecutionEngine`, `FileContent`, `ExecutionResult`) and the result output of the
+CLI, daemon, TUI and Web UI. The daemon protocol is unchanged: it already carries warnings.

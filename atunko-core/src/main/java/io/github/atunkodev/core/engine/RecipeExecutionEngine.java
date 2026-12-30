@@ -57,26 +57,35 @@ public class RecipeExecutionEngine {
      *
      * @param sources the parsed project; shared with other runs and never modified
      */
-    @Requirements({"atunko:CORE_0024", "atunko:CORE_0024.2", "atunko:CORE_0024.6", "atunko:CORE_0024.8"})
+    @Requirements({
+        "atunko:CORE_0024",
+        "atunko:CORE_0024.2",
+        "atunko:CORE_0024.6",
+        "atunko:CORE_0024.8",
+        "atunko:CORE_0024.9"
+    })
     public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
         SourceState state = new SourceState(sources);
         List<RecipeFailure> failures = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
         for (RecipeEntry entry : recipes) {
             try {
                 RecipeRun run = activator
                         .activate(entry)
                         .run(new InMemoryLargeSourceSet(state.sources()), new InMemoryExecutionContext());
-                Optional<String> error = RecipeErrors.describe(run);
+                Optional<String> error = RecipeProblems.describeErrors(run);
                 if (error.isPresent()) {
                     failures.add(new RecipeFailure(entry.name(), error.get()));
                 } else {
-                    state.accept(entry.name(), run.getChangeset().getAllResults());
+                    List<Result> results = run.getChangeset().getAllResults();
+                    state.accept(entry.name(), results);
+                    warnings.addAll(RecipeProblems.describeWarnings(entry.name(), results));
                 }
             } catch (RuntimeException e) {
                 failures.add(new RecipeFailure(entry.name(), describe(e)));
             }
         }
-        return new ExecutionResult(state.netChanges(), failures);
+        return new ExecutionResult(state.netChanges(), failures, warnings);
     }
 
     private static String describe(Throwable e) {

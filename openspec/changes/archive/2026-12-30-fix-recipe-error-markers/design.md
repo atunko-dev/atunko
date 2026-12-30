@@ -17,4 +17,5 @@ catches an exception, adds a row to `SourcesFileErrors` and, when editing, attac
 
 - A composite recipe that fails on one file in the scanning phase used to look successful and is
   now reported as failed. Its result was incomplete, so this is intended.
-- Warnings are no longer visible anywhere. Before, they were only visible as damage to a file.
+- A recipe can warn about many files. The same reason is therefore one warning that names one file
+  and the number of others.

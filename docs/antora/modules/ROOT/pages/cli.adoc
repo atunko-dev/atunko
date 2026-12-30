@@ -430,6 +430,10 @@ recipe that cannot be run, for example because it needs options, fails with a me
 and changes nothing. The same goes for a recipe that fails on any file: the message
 names the file and the reason, and no file is changed.
 
+What a recipe only warns about, for example a dependency it could not look up, is printed as
+`Warning: <recipe>: <file>: <reason>` on stderr. The terminal UI and the web UI show warnings
+with the results.
+
 In workspace mode the recipe is executed against each discovered project, and a
 per-project summary table (project, change count, status) is printed at the end. If
 any project fails, the command exits with a non-zero exit code.
