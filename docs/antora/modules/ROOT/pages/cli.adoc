@@ -777,7 +777,7 @@ command line.
 
 Every parse is saved under `~/.cache/atunko/lst` (`$XDG_CACHE_HOME/atunko/lst`), and the next
 process that finds the project unchanged loads it instead of parsing: `run` with or without a
-daemon, a restarted daemon, workspace runs, the TUI and the Web UI. The build is still scanned first.
+daemon, a restarted daemon, workspace runs, the TUI and the Web UI.
 
 A saved parse is used only when nothing the parse read has changed: the content of every file, the
 classpath, and the atunko, OpenRewrite and Java versions. Each project keeps one. Nothing is saved
@@ -810,6 +810,21 @@ To disable both this cache and <<disk-cache>>, set the system property `atunko.l
 ----
 java -Datunko.lst.cache.disabled=true -jar atunko.jar tui
 ----
+
+[#scan-cache]
+=== Build scans on disk
+
+What Gradle or Maven says about a project (modules, source directories, classpath) is saved under
+`~/.cache/atunko/scan`, so that the next process does not have to ask again.
+
+A saved scan is used for at most 24 hours, and only while these are unchanged: the build files,
+`buildSrc` and `build-logic`, local jars, the source directories, the Maven settings and Gradle
+properties in your home directory, the jars on the classpath, and atunko and Java. A scan with a
+warning is not saved.
+
+atunko cannot see a newer version behind a `SNAPSHOT` or a version range, an environment variable
+or command line property your build reads, or other files a build script reads. Scan again with
+`-Datunko.scan.cache.disabled=true` or by deleting the directory.
 
 [#daemon-caching]
 === Daemon (CLI)

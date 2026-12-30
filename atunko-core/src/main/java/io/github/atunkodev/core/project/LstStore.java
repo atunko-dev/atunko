@@ -159,7 +159,7 @@ final class LstStore {
         return dir.resolve(HexFormat.of().formatHex(digest.digest()).substring(0, 32));
     }
 
-    private static void createPrivate(Path directory) throws IOException {
+    static void createPrivate(Path directory) throws IOException {
         Files.createDirectories(directory.getParent());
         try {
             if (directory.getFileSystem().supportedFileAttributeViews().contains("posix")) {
@@ -174,7 +174,7 @@ final class LstStore {
     }
 
     /** Tells one build of the jar or class directory a class came from apart from the next. */
-    private static String buildStamp(Class<?> type) throws IOException {
+    static String buildStamp(Class<?> type) throws IOException {
         CodeSource source = type.getProtectionDomain().getCodeSource();
         if (source == null) {
             return type.getName();

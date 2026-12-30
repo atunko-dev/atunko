@@ -80,8 +80,10 @@ public final class SessionHolder {
         if (dir == null) {
             return;
         }
-        ProjectScanner scanner = pendingScanner != null ? pendingScanner : ProjectScannerFactory.detect(dir);
-        ProjectInfo info = scanner.scan(dir);
+        // A scanner given by the caller is asked itself; the detected one is spared when a saved scan holds.
+        ProjectInfo info = pendingScanner != null
+                ? pendingScanner.scan(dir)
+                : ScanCache.scan(dir, ProjectScannerFactory.detect(dir));
         if (info.warning() != null) {
             LOG.warning(info.warning());
         }

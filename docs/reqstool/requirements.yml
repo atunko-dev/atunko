@@ -2257,3 +2257,31 @@ requirements:
       requirement_ids: ["CORE_0028"]
     categories: [functional-suitability]
     revision: 0.1.0
+
+  - id: CORE_0029
+    title: Core — Saved Build Scan
+    significance: shall
+    description: >-
+      A scan of an unchanged build shall be reused across processes instead of asking the build tool again
+    categories: [performance-efficiency]
+    revision: 0.1.0
+
+  - id: CORE_0029.1
+    title: Core — Saved Build Scan Freshness
+    significance: shall
+    description: >-
+      A saved build scan shall not be reused when a build input, local jar, source directory, user build setting or classpath jar changed, or when it is 24 hours old
+    references:
+      requirement_ids: ["CORE_0029"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0029.2
+    title: Core — Saved Build Scan Failures
+    significance: shall
+    description: >-
+      A scan with a warning shall not be saved, and an unreadable saved scan shall lead to a new scan
+    references:
+      requirement_ids: ["CORE_0029"]
+    categories: [functional-suitability]
+    revision: 0.1.0
