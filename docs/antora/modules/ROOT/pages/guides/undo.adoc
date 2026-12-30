@@ -1,0 +1,62 @@
+= Preview and undo changes
+:description: Use dry runs, Git and checkpoints to stay in control of what a recipe changes.
+
+A recipe can change hundreds of files. This page describes how to look first, and how to get back.
+
+== Look first
+
+A dry run does everything except write files. Press `d` in the run dialog of the xref:tui/index.adoc#run[terminal UI], select *Dry Run* in the xref:web-ui.adoc[web UI], or add `--dry-run` to xref:cli/run.adoc[`atunko run`].
+
+== Start from a clean working tree
+
+The simplest protection is to commit before you run a recipe. Then all differences come from the recipe:
+
+[source,bash]
+----
+git diff          # what changed
+git restore .     # undo changes to tracked files
+git clean -n      # list new files, such as moved ones
+----
+
+[#checkpoint]
+== Git checkpoints
+
+If you have uncommitted work that you don't want to commit yet, let `atunko run` make a checkpoint:
+
+[source,bash]
+----
+atunko run -r org.openrewrite.java.RemoveUnusedImports --project-dir . --git-checkpoint
+----
+
+[source,text]
+----
+Git checkpoint created: 5f8ab618406e462e05f956856d26334a3ba67315
+Restore with: git restore --source=5f8ab618406e462e05f956856d26334a3ba67315 -- .
+Changed: src/main/java/com/example/shop/Cart.java
+
+1 file(s) changed.
+----
+
+To undo the run, go to the project directory and run the command after `Restore with:`. Your tracked files are then as they were before the run, including your uncommitted work.
+
+In a workspace, each project gets its own checkpoint. Run each command in the directory of its project.
+
+=== What a checkpoint is
+
+It is an entry in `git stash list`, made without touching your files. Its message starts with `atunko: pre-recipe`. When you don't need it any more, find its number in that list and remove it, for example with `+git stash drop stash@{0}+`.
+
+NOTE: Use the printed `git restore` command, not `git stash apply`. The latter merges the old changes into the new files instead of going back.
+
+=== What it doesn't cover
+
+* *Files that Git doesn't track.* atunko warns if there are any. A recipe can still change them, and the checkpoint can't bring them back.
+* *Files that a recipe creates.* They stay after a restore. Find them with `git status`.
+
+=== When there is no checkpoint
+
+The run continues without a checkpoint, and says so, if:
+
+* there are no uncommitted changes. Use `git restore .` to undo the run
+* the project isn't in a Git repository
+* `git` isn't installed
+* Git reports an error, for example because the repository has no commits yet
