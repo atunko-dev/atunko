@@ -1825,6 +1825,40 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CLI_0010
+    title: CLI — Run a Run Configuration
+    significance: shall
+    description: >-
+      The run command shall execute the recipes of a saved run configuration file, in order and
+      with their options, against a project or a workspace, and shall refuse a configuration it
+      cannot execute as written
+    references:
+      requirement_ids: ["CLI_0003", "CORE_0008"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CLI_0011
+    title: CLI — Dry Run
+    significance: shall
+    description: >-
+      On request the run command shall show the changes a run would make as unified diffs and
+      shall write nothing to the project
+    references:
+      requirement_ids: ["CLI_0003"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: CLI_0012
+    title: CLI — Recipe Options
+    significance: shall
+    description: >-
+      The run command shall accept values for the options of the recipe it runs, with several
+      values of a list option separated by commas
+    references:
+      requirement_ids: ["CLI_0003"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   # TUI layout and interaction baseline requirements
   - id: TUI_0009
     title: TUI — Shared View Contract

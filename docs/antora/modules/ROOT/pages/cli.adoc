@@ -408,7 +408,7 @@ are classified as user recipes. See <<user-recipe-yaml>>.
 | Show help for the search command
 |===
 
-=== `run` — Execute a recipe
+=== `run` — Execute recipes
 
 Execute an OpenRewrite recipe against a single project directory, or against every
 project in a workspace.
@@ -423,7 +423,25 @@ atunko run -r org.openrewrite.java.spring.boot3.UpgradeSpringBoot_3_0 --project-
 
 # Run against every project found under a workspace root
 atunko run -r org.openrewrite.java.RemoveUnusedImports --workspace /path/to/workspace
+
+# See what would change, without writing anything
+atunko run -r org.openrewrite.java.RemoveUnusedImports --project-dir . --dry-run
+
+# Set recipe options
+atunko run -r org.openrewrite.java.ChangePackage --project-dir . \
+  --option oldPackageName=com.old --option newPackageName=com.new
+
+# Run a saved run configuration (see <<run-configurations>>)
+atunko run --config atunko/runs/cleanup.yml --project-dir .
 ----
+
+A run configuration runs its recipes in the order listed, each on the output of the one before it.
+If one of them cannot be run, nothing is written. A configuration that uses `exclude` is refused,
+because atunko cannot leave out sub-recipes yet. Its `workspace` block does not choose the target;
+pass `--project-dir` or `--workspace`.
+
+`--dry-run` prints a unified diff of every file that would change. It writes nothing and creates no
+git checkpoint.
 
 Files a recipe renames are moved and listed as `Moved: <old path> -> <new path>`. A
 recipe that cannot be run, for example because it needs options, fails with a message
@@ -445,7 +463,17 @@ any project fails, the command exits with a non-zero exit code.
 | Option | Description
 
 | `-r`, `--recipe <name>`
-| Fully qualified recipe name (required)
+| Fully qualified recipe name (one of `--recipe` or `--config` is required)
+
+| `-c`, `--config <file>`
+| Run configuration file to run (one of `--recipe` or `--config` is required)
+
+| `--option <name=value>`
+| Option of the recipe given with `--recipe` (repeatable). Separate the values of a list option
+with commas.
+
+| `--dry-run`
+| Print the changes as a unified diff and write nothing
 
 | `--project-dir <path>`
 | Path to a single project directory (one of `--project-dir` or `--workspace` is
