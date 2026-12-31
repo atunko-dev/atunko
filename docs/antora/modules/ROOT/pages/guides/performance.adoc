@@ -41,7 +41,7 @@ Started an atunko daemon for . (stop it with `atunko daemon stop`, or use --no-d
 * There is one daemon for each project, and at most three in total. A fourth replaces the one that has been idle longest.
 * A daemon stops after 30 minutes without work.
 * If a daemon can't be used, atunko says so and runs the recipe without it. The result is the same.
-* A daemon from another version of atunko is replaced. A build from source keeps its version number, so run `atunko daemon stop --all` after you xref:installation.adoc[update] it.
+* A daemon from another version of atunko is replaced, as is one from an older `SNAPSHOT` build.
 
 xref:cli/daemon.adoc[`atunko daemon`] shows and stops them.
 

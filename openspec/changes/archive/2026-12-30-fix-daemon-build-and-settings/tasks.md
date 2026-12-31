@@ -1,0 +1,3 @@
+- [x] Snapshot identity includes the build, with `@Requirements` CORE_0023.10
+- [x] Forward the model repository property, with `@Requirements` CORE_0023.11
+- [x] Tests with `@SVCs` SVC_CORE_0023.10 and SVC_CORE_0023.11

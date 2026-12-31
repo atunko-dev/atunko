@@ -2532,6 +2532,26 @@ cases:
       THEN it reports file count, parse time, write time, load time and bytes on disk
     revision: "0.1.0"
 
+  - id: SVC_CORE_0023.10
+    requirement_ids: ["CORE_0023.10"]
+    title: Snapshot builds have distinct daemon identities
+    verification: automated-test
+    description: |
+      GIVEN a declared version
+      WHEN the daemon identity is computed
+      THEN a snapshot version also identifies the build and a release version is used as is
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0023.11
+    requirement_ids: ["CORE_0023.11"]
+    title: Model repository is forwarded to the daemon
+    verification: automated-test
+    description: |
+      GIVEN a model repository is configured
+      WHEN the launcher builds the command for a daemon JVM
+      THEN the command forwards the setting
+    revision: "0.1.0"
+
   - id: SVC_WEB_0001.36
     requirement_ids: ["WEB_0001.19"]
     title: Loaded run configuration keeps its order
