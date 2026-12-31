@@ -2,6 +2,7 @@ package io.github.atunkodev.web.view;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.dependency.NpmPackage;
@@ -73,6 +74,7 @@ public class DiffDialog extends Dialog {
         }
 
         Button closeButton = new Button("Close", VaadinIcon.CLOSE.create(), e -> close());
+        closeButton.addThemeVariants(ButtonVariant.TERTIARY);
         getFooter().add(closeButton);
     }
 

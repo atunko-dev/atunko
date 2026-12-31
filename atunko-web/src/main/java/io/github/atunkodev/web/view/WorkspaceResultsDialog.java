@@ -44,6 +44,7 @@ public class WorkspaceResultsDialog extends Dialog {
         add(grid);
 
         Button closeButton = new Button("Close", VaadinIcon.CLOSE.create(), e -> close());
+        closeButton.addThemeVariants(ButtonVariant.TERTIARY);
         getFooter().add(closeButton);
     }
 
