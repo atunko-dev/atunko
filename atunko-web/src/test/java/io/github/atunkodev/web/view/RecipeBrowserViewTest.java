@@ -1120,6 +1120,15 @@ class RecipeBrowserViewTest {
 
     @Test
     @SVCs({"atunko:SVC_WEB_0002"})
+    void aWorkspaceWithOneReadableProjectStaysAWorkspace() {
+        setupWorkspaceView(List.of(ALPHA), Path.of("/workspace"), List.of(makeProjectEntry("alpha")));
+
+        List<String> spanTexts = _find(Span.class).stream().map(Span::getText).toList();
+        assertThat(spanTexts).anyMatch(text -> text.startsWith("Workspace:"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0002"})
     void workspaceModeListsAllProjects() {
         Path root = Path.of("/workspace");
         List<ProjectEntry> projects = List.of(makeProjectEntry("alpha"), makeProjectEntry("beta"));

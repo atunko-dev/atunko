@@ -7,10 +7,10 @@ include::partial$alias-note.adoc[]
 [.synopsis]
 [source,text]
 ----
-atunko [--help] [COMMAND]
+atunko [--help] [--version] [COMMAND]
 ----
 
-Without a command, atunko opens the xref:tui/index.adoc[terminal UI] for the current directory.
+Without a command, atunko opens the xref:tui/index.adoc[terminal UI] for the current directory. `--version` prints `atunko` and the version, or `(development build)` when there is none.
 
 == Commands
 

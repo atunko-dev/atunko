@@ -57,6 +57,7 @@ public final class SessionHolder {
     @Requirements({"atunko:CORE_0004"})
     public static void init(Path dir, ProjectInfo info) {
         clearPendingScan();
+        workspaceRoot = null;
         entries = List.of(new ProjectEntry(dir, info));
     }
 
