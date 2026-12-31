@@ -3,6 +3,7 @@ package io.github.atunkodev.daemon;
 import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.atunkodev.core.project.GradleProjectScanner;
 import io.github.atunkodev.core.project.ParsedSourcesCache;
+import io.github.atunkodev.core.project.ScanCache;
 import io.github.reqstool.annotations.Requirements;
 import java.io.File;
 import java.io.IOException;
@@ -82,6 +83,7 @@ public class DaemonLauncher {
         forwardProperty(command, ConfigDirs.CACHE_DIR_PROPERTY);
         forwardProperty(command, GradleProjectScanner.MODEL_REPOSITORY_PROPERTY);
         forwardProperty(command, ParsedSourcesCache.DISABLE_PROPERTY);
+        forwardProperty(command, ScanCache.DISABLE_PROPERTY);
         command.add(DaemonMain.class.getName());
         command.add(root.toString());
         command.add(atunkoVersion);

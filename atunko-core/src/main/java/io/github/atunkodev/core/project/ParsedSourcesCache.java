@@ -48,7 +48,7 @@ public class ParsedSourcesCache {
     }
 
     public ParsedSourcesCache(ProjectSourceParser parser, boolean enabled) {
-        this(parser, enabled, dir -> ProjectScannerFactory.detect(dir).scan(dir));
+        this(parser, enabled, dir -> ScanCache.scan(dir, ProjectScannerFactory.detect(dir)));
     }
 
     ParsedSourcesCache(ProjectSourceParser parser, boolean enabled, ProjectScanner scanner) {
