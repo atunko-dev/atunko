@@ -2566,6 +2566,17 @@ cases:
       AND an unknown option ends with an error
     revision: "0.1.0"
 
+  - id: SVC_CORE_0025.5
+    requirement_ids: ["CORE_0025.5"]
+    title: Configuration outside the source sets is parsed
+    verification: automated-test
+    description: |
+      GIVEN a Maven project with a GitHub workflow, a compose file, build output, a tool
+      directory and another project inside it
+      WHEN it is scanned and parsed
+      THEN the workflow and the compose file are parsed, and nothing from the others
+    revision: "0.1.0"
+
   - id: SVC_CORE_0028
     requirement_ids: ["CORE_0028"]
     title: A second parser reads the saved parse

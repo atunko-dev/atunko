@@ -242,6 +242,7 @@ class ParsedSourcesCacheTest {
                 info.markers(),
                 ScanInputs.of(List.of(buildFile)),
                 false,
+                null,
                 null);
     }
 }

@@ -2178,6 +2178,18 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CORE_0025.5
+    title: "Core — Configuration Outside Source Sets"
+    significance: shall
+    description: >-
+      For a scanned build, the YAML, JSON, XML, properties and TOML files outside the source
+      sets, such as CI workflows, shall be parsed too, leaving out build output, hidden tool
+      directories and projects of their own inside the project
+    references:
+      requirement_ids: ["CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   - id: CORE_0010.6
     title: "Core — Unreadable Projects Are Reported"
     significance: shall

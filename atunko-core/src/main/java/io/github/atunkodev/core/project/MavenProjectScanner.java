@@ -81,7 +81,7 @@ public class MavenProjectScanner implements ProjectScanner {
                 ? null
                 : "Some dependencies of " + root + " cannot be downloaded, their types are unknown: "
                         + jars.failures.peek().getMessage();
-        return new ProjectInfo(modules, poms, Map.of(), List.of(), inputs, false, warning);
+        return new ProjectInfo(modules, poms, Map.of(), List.of(), inputs, false, warning, projectDir);
     }
 
     private static String reason(List<Throwable> problems) {
