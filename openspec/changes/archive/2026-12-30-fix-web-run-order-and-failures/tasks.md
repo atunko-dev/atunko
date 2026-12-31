@@ -1,0 +1,3 @@
+- [x] Order the selection, with `@Requirements` WEB_0001.19
+- [x] Fail the run on a failed recipe, with `@Requirements` WEB_0001.20
+- [x] Tests with `@SVCs` SVC_WEB_0001.36 and SVC_WEB_0001.37

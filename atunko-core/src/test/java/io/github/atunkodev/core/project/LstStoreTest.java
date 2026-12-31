@@ -219,7 +219,8 @@ class LstStoreTest {
                 info.markers(),
                 ScanInputs.of(List.of(files)),
                 info.wholeDirectory(),
-                null);
+                null,
+                info.rootDir());
     }
 
     private List<SourceFile> parse(ProjectSourceParser parser) {

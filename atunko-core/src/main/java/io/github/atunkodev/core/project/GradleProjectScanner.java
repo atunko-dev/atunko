@@ -145,7 +145,8 @@ public class GradleProjectScanner implements ProjectScanner {
                 List.of(new BuildTool(Tree.randomId(), BuildTool.Type.Gradle, gradleVersion)),
                 inputs,
                 false,
-                warning);
+                warning,
+                root);
     }
 
     /**
