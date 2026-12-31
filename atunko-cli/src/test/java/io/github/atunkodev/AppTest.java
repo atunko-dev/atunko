@@ -2,9 +2,13 @@ package io.github.atunkodev;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.atunkodev.cli.ServiceFactory;
 import io.github.atunkodev.testing.CommandLineFixture;
 import io.github.reqstool.annotations.SVCs;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import org.junit.jupiter.api.Test;
+import picocli.CommandLine;
 
 class AppTest {
 
@@ -27,5 +31,15 @@ class AppTest {
         CommandLineFixture cli = CommandLineFixture.create();
 
         assertThat(cli.cmd().getSubcommands()).containsKey("tui");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CLI_0013"})
+    void versionOptionPrintsAVersion() {
+        StringWriter out = new StringWriter();
+        CommandLine cli = new CommandLine(new App(), new ServiceFactory()).setOut(new PrintWriter(out));
+
+        assertThat(cli.execute("--version")).isZero();
+        assertThat(out.toString()).startsWith("atunko ");
     }
 }

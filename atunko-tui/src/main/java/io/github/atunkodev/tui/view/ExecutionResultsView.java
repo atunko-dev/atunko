@@ -17,6 +17,7 @@ import dev.tamboui.tui.event.MouseEvent;
 import dev.tamboui.tui.event.MouseEventKind;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
+import io.github.atunkodev.core.project.SessionHolder;
 import io.github.atunkodev.tui.TuiController;
 import io.github.atunkodev.tui.shell.AtunkoBindings;
 import io.github.atunkodev.tui.shell.KeyHint;
@@ -24,6 +25,7 @@ import io.github.atunkodev.tui.shell.TuiView;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Requirements({"atunko:TUI_0001.8", "atunko:TUI_0001.9", "atunko:TUI_0002.4"})
 public final class ExecutionResultsView implements TuiView {
@@ -162,9 +164,12 @@ public final class ExecutionResultsView implements TuiView {
             return c.errorWarnings();
         }
         if (c.lastWorkspaceResult() != null) {
-            return c.lastWorkspaceResult().results().stream()
-                    .flatMap(r -> r.warnings().stream()
-                            .map(warning -> r.entry().projectDir().getFileName() + ": " + warning))
+            return Stream.concat(
+                            SessionHolder.getWorkspaceWarnings().stream(),
+                            c.lastWorkspaceResult().results().stream()
+                                    .flatMap(r -> r.warnings().stream()
+                                            .map(warning ->
+                                                    r.entry().projectDir().getFileName() + ": " + warning)))
                     .toList();
         }
         return c.executionResult().stream().flatMap(r -> r.warnings().stream()).toList();

@@ -98,7 +98,7 @@ public class TuiCommand implements Runnable {
         TuiController controller;
         if (workspaceDir != null) {
             Workspace workspace = WorkspaceScanner.scan(workspaceDir);
-            SessionHolder.initWorkspace(workspace.root(), workspace.projects());
+            SessionHolder.initWorkspace(workspace);
             WorkspaceExecutionEngine workspaceEngine = new WorkspaceExecutionEngine(sessionEngine, sourceCache);
             controller = new TuiController(
                     recipes,

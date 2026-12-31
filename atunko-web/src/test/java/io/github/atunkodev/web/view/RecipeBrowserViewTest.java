@@ -22,6 +22,7 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.treegrid.TreeGrid;
+import com.vaadin.flow.data.provider.hierarchy.TreeData;
 import io.github.atunkodev.core.AppServices;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.config.RunConfig;
@@ -175,8 +176,8 @@ class RecipeBrowserViewTest {
     @SVCs({"atunko:SVC_WEB_0001.5"})
     void cascadeSelectionCheckAllChildrenChecksParent() {
         RecipeBrowserView view = setupView(List.of(COMPOSITE));
-        view.getCascadeHandler().selectItem(CHILD_1);
-        view.getCascadeHandler().selectItem(CHILD_2);
+        checkInTree(view, COMPOSITE, CHILD_1);
+        checkInTree(view, COMPOSITE, CHILD_2);
         assertThat(view.getSelectedRecipes()).contains(COMPOSITE);
     }
 
@@ -1119,6 +1120,15 @@ class RecipeBrowserViewTest {
 
     @Test
     @SVCs({"atunko:SVC_WEB_0002"})
+    void aWorkspaceWithOneReadableProjectStaysAWorkspace() {
+        setupWorkspaceView(List.of(ALPHA), Path.of("/workspace"), List.of(makeProjectEntry("alpha")));
+
+        List<String> spanTexts = _find(Span.class).stream().map(Span::getText).toList();
+        assertThat(spanTexts).anyMatch(text -> text.startsWith("Workspace:"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0002"})
     void workspaceModeListsAllProjects() {
         Path root = Path.of("/workspace");
         List<ProjectEntry> projects = List.of(makeProjectEntry("alpha"), makeProjectEntry("beta"));
@@ -1221,5 +1231,32 @@ class RecipeBrowserViewTest {
 
         view.applyRunConfig(new RunConfig(List.of(new RecipeEntry("org.test.Alpha"))));
         assertThat(view.toEntries(List.of(ALPHA))).containsExactly(new RecipeEntry("org.test.Alpha"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.9"})
+    void checkingAllPartsSelectsOnlyTheCompositeTheyWereCheckedUnder() {
+        RecipeInfo other = new RecipeInfo(
+                "org.example.Other", "Other", "Same parts", Set.of(), List.of(CHILD_1, CHILD_2), List.of());
+        RecipeBrowserView view = setupView(List.of(COMPOSITE, other));
+
+        checkInTree(view, COMPOSITE, CHILD_1);
+        checkInTree(view, COMPOSITE, CHILD_2);
+
+        assertThat(view.getSelectedRecipes()).contains(COMPOSITE).doesNotContain(other);
+    }
+
+    /** Checks the child's row under the given composite, as a click on its checkbox does. */
+    private static void checkInTree(RecipeBrowserView view, RecipeInfo parent, RecipeInfo child) {
+        TreeData<TreeNode> tree = view.getTreeGrid().getTreeData();
+        TreeNode parentRow = tree.getRootItems().stream()
+                .filter(node -> node.recipe().equals(parent))
+                .findFirst()
+                .orElseThrow();
+        view.getTreeGrid()
+                .select(tree.getChildren(parentRow).stream()
+                        .filter(node -> node.recipe().equals(child))
+                        .findFirst()
+                        .orElseThrow());
     }
 }

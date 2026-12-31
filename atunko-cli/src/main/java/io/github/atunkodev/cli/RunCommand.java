@@ -138,7 +138,8 @@ public class RunCommand implements Runnable {
         if (!gitCheckpoint) {
             return;
         }
-        PrintWriter out = spec.commandLine().getOut();
+        // Progress, not the result of the run: stdout stays clean for the changes.
+        PrintWriter out = spec.commandLine().getErr();
         GitCheckpointService.Outcome outcome = checkpointService.checkpoint(dir);
         switch (outcome.status()) {
             case NO_GIT -> out.println("git executable not found - continuing without checkpoint");
@@ -267,7 +268,7 @@ public class RunCommand implements Runnable {
     private void runWorkspace() {
         PrintWriter out = spec.commandLine().getOut();
         Workspace workspace = WorkspaceScanner.scan(workspaceDir);
-        workspace.skipped().forEach(skipped -> warn("Project skipped, its build could not be read: " + skipped));
+        workspace.skippedWarnings().forEach(this::warn);
 
         if (workspace.projects().isEmpty()) {
             out.println("No projects found in workspace: " + workspaceDir);

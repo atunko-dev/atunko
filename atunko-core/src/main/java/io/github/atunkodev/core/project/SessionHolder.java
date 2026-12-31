@@ -23,7 +23,21 @@ public final class SessionHolder {
     /** Scanner to use for the pending scan; {@code null} means detect it from the directory. */
     private static volatile ProjectScanner pendingScanner = null;
 
+    private static volatile List<String> workspaceWarnings = List.of();
+
     private SessionHolder() {}
+
+    /** Initialises a workspace session from a scan, keeping what the scan had to leave out. */
+    @Requirements({"atunko:CORE_0010.6"})
+    public static void initWorkspace(Workspace workspace) {
+        initWorkspace(workspace.root(), workspace.projects());
+        workspaceWarnings = workspace.skippedWarnings();
+    }
+
+    /** The projects the workspace scan skipped; empty outside a workspace. */
+    public static List<String> getWorkspaceWarnings() {
+        return workspaceWarnings;
+    }
 
     @Requirements({"atunko:CORE_0010", "atunko:WEB_0002.4"})
     public static void initWorkspace(Path root, List<ProjectEntry> projectEntries) {
@@ -43,6 +57,7 @@ public final class SessionHolder {
     @Requirements({"atunko:CORE_0004"})
     public static void init(Path dir, ProjectInfo info) {
         clearPendingScan();
+        workspaceRoot = null;
         entries = List.of(new ProjectEntry(dir, info));
     }
 
@@ -64,6 +79,7 @@ public final class SessionHolder {
     @Requirements({"atunko:CORE_0017"})
     public static void initLazy(Path dir, ProjectScanner scanner) {
         workspaceRoot = null;
+        workspaceWarnings = List.of();
         entries = List.of();
         pendingScanner = scanner;
         pendingProjectDir = dir;
@@ -92,6 +108,7 @@ public final class SessionHolder {
     }
 
     private static void clearPendingScan() {
+        workspaceWarnings = List.of();
         pendingProjectDir = null;
         pendingScanner = null;
     }

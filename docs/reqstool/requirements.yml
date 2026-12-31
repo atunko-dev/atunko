@@ -71,8 +71,8 @@ requirements:
     significance: shall
     description: >-
       The Web UI shall support multi-select with cascade-both-ways checkbox logic:
-      selecting a parent selects all children; selecting all children selects the parent;
-      deselecting one child puts the parent into indeterminate state
+      selecting a parent selects all children; checking all children under a parent selects
+      that parent and no other; deselecting one child puts the parent into indeterminate state
     references:
       requirement_ids: ["WEB_0001"]
     categories: [interaction-capability]
@@ -770,7 +770,7 @@ requirements:
     description: >-
       The run subcommand should accept a --git-checkpoint flag that creates the
       safety checkpoint before execution and prints the stash reference together
-      with the restore command; when the target is not a git repository the command
+      with the restore command on stderr; when the target is not a git repository the command
       should print a clear message and continue without a checkpoint
     references:
       requirement_ids: ["CORE_0006"]
@@ -2161,9 +2161,20 @@ requirements:
     significance: shall
     description: >-
       A workspace scan shall report every project it leaves out because its build cannot be
-      read, with the reason, and the run command shall show them
+      read, with the reason, and the run command, the TUI and the web UI shall show them
     references:
       requirement_ids: ["CORE_0010"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: CLI_0013
+    title: "CLI — Version"
+    significance: shall
+    description: >-
+      `atunko --version` shall print the version of the tool, or say that it is a development
+      build when it carries none
+    references:
+      requirement_ids: ["CLI_0001"]
     categories: [interaction-capability]
     revision: 0.1.0
 
