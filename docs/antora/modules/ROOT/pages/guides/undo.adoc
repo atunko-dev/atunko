@@ -5,7 +5,7 @@ A recipe can change hundreds of files. This page describes how to look first, an
 
 == Look first
 
-A dry run does everything except write files. Press `d` in the run dialog of the xref:tui/index.adoc#run[terminal UI], or select *Dry Run* in the xref:web-ui.adoc[web UI]. `atunko run` has no dry run.
+A dry run does everything except write files. Press `d` in the run dialog of the xref:tui/index.adoc#run[terminal UI], select *Dry Run* in the xref:web-ui.adoc[web UI], or add `--dry-run` to xref:cli/run.adoc[`atunko run`].
 
 == Start from a clean working tree
 

@@ -1,8 +1,5 @@
 package io.github.atunkodev.web.view;
 
-import com.github.difflib.DiffUtils;
-import com.github.difflib.UnifiedDiffUtils;
-import com.github.difflib.patch.Patch;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -24,8 +21,8 @@ import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
+import io.github.atunkodev.core.engine.UnifiedDiff;
 import io.github.reqstool.annotations.Requirements;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +38,6 @@ import java.util.UUID;
 @JsModule("./diff2html-init.js")
 @CssImport("diff2html/bundles/css/diff2html.min.css")
 public class DiffDialog extends Dialog {
-
-    private static final int CONTEXT_LINES = 3;
 
     private final List<FileChange> changes;
     private FileChange selectedChange;
@@ -204,24 +199,7 @@ public class DiffDialog extends Dialog {
     }
 
     static String buildUnifiedDiff(FileChange change) {
-        List<String> before = splitLines(change.before());
-        List<String> after = splitLines(change.after());
-
-        String fromName = change.before() == null
-                ? "/dev/null"
-                : "a/" + (change.previousPath() != null ? change.previousPath() : change.path());
-        String toName = change.after() == null ? "/dev/null" : "b/" + change.path();
-
-        Patch<String> patch = DiffUtils.diff(before, after);
-        List<String> lines = UnifiedDiffUtils.generateUnifiedDiff(fromName, toName, before, patch, CONTEXT_LINES);
-        return String.join("\n", lines);
-    }
-
-    private static List<String> splitLines(String text) {
-        if (text == null || text.isEmpty()) {
-            return List.of();
-        }
-        return Arrays.asList(text.replace("\r\n", "\n").split("\n", -1));
+        return UnifiedDiff.of(change);
     }
 
     /**

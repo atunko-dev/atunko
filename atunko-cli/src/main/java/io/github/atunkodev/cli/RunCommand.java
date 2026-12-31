@@ -2,12 +2,15 @@ package io.github.atunkodev.cli;
 
 import io.github.atunkodev.core.RecipeToolchain;
 import io.github.atunkodev.core.config.RecipeEntry;
+import io.github.atunkodev.core.config.RunConfig;
+import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.engine.RecipeExecutionException;
+import io.github.atunkodev.core.engine.UnifiedDiff;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.git.GitCheckpointService;
@@ -22,9 +25,13 @@ import io.github.atunkodev.daemon.AtunkoVersion;
 import io.github.atunkodev.daemon.DaemonClient;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.reqstool.annotations.Requirements;
+import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.openrewrite.SourceFile;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -39,9 +46,22 @@ public class RunCommand implements Runnable {
 
     @Option(
             names = {"-r", "--recipe"},
-            required = true,
-            description = "Fully qualified recipe name")
+            description = "Fully qualified recipe name (either this or --config)")
     private String recipe;
+
+    @Option(
+            names = {"-c", "--config"},
+            description = "Run configuration file whose recipes are run in order, with their options")
+    private Path configFile;
+
+    @Option(
+            names = "--option",
+            paramLabel = "<name=value>",
+            description = "Option of the recipe given with --recipe (repeatable); separate list values with commas")
+    private Map<String, String> options = new LinkedHashMap<>();
+
+    @Option(names = "--dry-run", description = "Print the changes as a unified diff without writing anything")
+    private boolean dryRun;
 
     @Option(names = "--project-dir", description = "Path to a single project directory")
     private Path projectDir;
@@ -110,9 +130,13 @@ public class RunCommand implements Runnable {
         this.daemonClient = daemonClient;
     }
 
+    /** What this invocation runs, from {@code --recipe} or {@code --config}. */
+    private List<RecipeEntry> entries;
+
     @Override
     @Requirements({"atunko:CLI_0003", "atunko:CLI_0005", "atunko:CLI_0005.1", "atunko:CLI_0005.2"})
     public void run() {
+        entries = recipeEntries();
         if (workspaceDir != null) {
             runWorkspace();
         } else if (projectDir != null) {
@@ -123,6 +147,44 @@ public class RunCommand implements Runnable {
             throw new picocli.CommandLine.ParameterException(
                     spec.commandLine(), "one of --project-dir or --workspace is required");
         }
+    }
+
+    @Requirements({"atunko:CLI_0010", "atunko:CLI_0012"})
+    private List<RecipeEntry> recipeEntries() {
+        if ((recipe == null) == (configFile == null)) {
+            throw usageError("exactly one of --recipe or --config is required");
+        }
+        if (recipe != null) {
+            return List.of(new RecipeEntry(recipe, options.isEmpty() ? null : new LinkedHashMap<>(options), null));
+        }
+        if (!options.isEmpty()) {
+            throw usageError("--option needs --recipe; set the options of a run configuration in its file");
+        }
+        RunConfig config;
+        try {
+            config = new RunConfigService().load(configFile);
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read run configuration " + configFile + ": " + e.getMessage(), e);
+        }
+        if (config.recipes() == null || config.recipes().isEmpty()) {
+            throw usageError("no recipes in " + configFile);
+        }
+        for (RecipeEntry entry : config.recipes()) {
+            if (entry.exclude() != null && !entry.exclude().isEmpty()) {
+                // Running it anyway would apply exactly what the file says not to.
+                throw usageError(
+                        "run cannot exclude sub-recipes yet: " + entry.name() + " excludes " + entry.exclude());
+            }
+        }
+        return config.recipes();
+    }
+
+    private picocli.CommandLine.ParameterException usageError(String message) {
+        return new picocli.CommandLine.ParameterException(spec.commandLine(), message);
+    }
+
+    private String runName() {
+        return recipe != null ? "recipe: " + recipe : "run configuration: " + configFile;
     }
 
     /**
@@ -180,12 +242,13 @@ public class RunCommand implements Runnable {
                 warn(project.warning());
             }
             List<SourceFile> sources = sourceParser.parse(projectDir, project);
+            // Also without sources: a recipe or option that does not exist is an error wherever it is run.
+            ExecutionResult result = effectiveEngine().execute(entries, sources).orThrow();
             if (sources.isEmpty()) {
                 out.println("No source files found in " + projectDir);
                 out.flush();
                 return;
             }
-            ExecutionResult result = effectiveEngine().execute(recipe, sources);
             result.warnings().forEach(this::warn);
             changes = result.changes();
         }
@@ -199,7 +262,10 @@ public class RunCommand implements Runnable {
 
     private void reportAndApply(PrintWriter out, List<FileChange> changes) {
         if (changes.isEmpty()) {
-            out.println("No changes produced by recipe: " + recipe);
+            out.println("No changes produced by " + runName());
+        } else if (dryRun) {
+            printDiffs(out, changes);
+            out.println("\n" + changes.size() + " file(s) would change. Nothing was written.");
         } else {
             maybeCreateGitCheckpoint(projectDir);
             changeApplier.apply(projectDir, changes);
@@ -214,6 +280,11 @@ public class RunCommand implements Runnable {
         out.flush();
     }
 
+    @Requirements({"atunko:CLI_0011"})
+    private void printDiffs(PrintWriter out, List<FileChange> changes) {
+        changes.forEach(change -> out.println(UnifiedDiff.of(change)));
+    }
+
     /**
      * The daemon's answer, or {@code null} when this run must execute in-process.
      *
@@ -225,8 +296,7 @@ public class RunCommand implements Runnable {
         if (!daemonEligible()) {
             return null;
         }
-        DaemonClient.Attempt attempt =
-                daemonClient.execute(projectDir, new DaemonMessage.Execute(List.of(new RecipeEntry(recipe)), false));
+        DaemonClient.Attempt attempt = daemonClient.execute(projectDir, new DaemonMessage.Execute(entries, dryRun));
 
         if (attempt.recipeFailure() != null) {
             throw new RecipeExecutionException(attempt.recipeFailure(), attempt.recipeWarnings());
@@ -280,7 +350,7 @@ public class RunCommand implements Runnable {
         // only pin every project's LSTs in memory until the process exits.
         WorkspaceExecutionEngine workspaceEngine = new WorkspaceExecutionEngine(
                 effectiveEngine(), new ParsedSourcesCache(new ProjectSourceParser(), false));
-        WorkspaceExecutionResult result = workspaceEngine.execute(recipe, workspace);
+        WorkspaceExecutionResult result = workspaceEngine.execute(entries, workspace);
 
         applyWorkspaceChanges(result);
         printSummaryTable(out, result);
@@ -300,6 +370,12 @@ public class RunCommand implements Runnable {
         for (ProjectExecutionResult pr : result.results()) {
             pr.warnings().forEach(warning -> warn(pr.entry().projectDir().getFileName() + ": " + warning));
             if (pr.succeeded() && !pr.result().changes().isEmpty()) {
+                if (dryRun) {
+                    PrintWriter out = spec.commandLine().getOut();
+                    out.println("# " + pr.entry().projectDir());
+                    printDiffs(out, pr.result().changes());
+                    continue;
+                }
                 maybeCreateGitCheckpoint(pr.entry().projectDir());
                 changeApplier.apply(pr.entry().projectDir(), pr.result().changes());
             }
@@ -329,5 +405,8 @@ public class RunCommand implements Runnable {
         out.printf(
                 "Total: %d project(s), %d change(s), %d failure(s)%n",
                 result.results().size(), result.totalChanges(), result.failureCount());
+        if (dryRun) {
+            out.println("Dry run: nothing was written.");
+        }
     }
 }

@@ -14,11 +14,11 @@ import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.tui.event.KeyCode;
 import dev.tamboui.tui.event.MouseEvent;
 import dev.tamboui.tui.event.MouseEventKind;
+import io.github.atunkodev.core.recipe.OptionValues;
 import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.atunkodev.core.recipe.RecipeOptionInfo;
 import io.github.atunkodev.tui.TuiController;
 import io.github.reqstool.annotations.Requirements;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -213,20 +213,7 @@ public final class RecipeOptionsView {
         } catch (NumberFormatException ignored) {
             // Fall through to String
         }
-        return isListType(type) ? splitList(text) : text;
-    }
-
-    /** Declared types that hold several values: {@code List}, {@code Set} and {@code String[]}. */
-    static boolean isListType(String type) {
-        return "List".equals(type) || "Set".equals(type) || type.endsWith("[]");
-    }
-
-    /** Splits at commas, except within parentheses: method patterns such as {@code A foo(int, int)} contain commas. */
-    static List<String> splitList(String text) {
-        return Arrays.stream(text.split(",(?![^(]*\\))"))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .toList();
+        return OptionValues.isListType(type) ? OptionValues.splitList(text) : text;
     }
 
     /** The inverse of {@link #parseValue}, for showing a stored value in the edit field. */

@@ -189,6 +189,21 @@ class RunCommandDaemonTest {
                 .isEmpty();
     }
 
+    @Test
+    @Timeout(600)
+    @SVCs({"atunko:SVC_CLI_0011"})
+    void dryRunThroughTheDaemonWritesNothing() throws Exception {
+        String original = sourceNow();
+
+        CommandLineFixture fixture = CommandLineFixture.create();
+        int exit = fixture.execute("run", "-r", RECIPE, "--project-dir", projectDir.toString(), "--dry-run");
+
+        assertThat(exit).isZero();
+        assertThat(fixture.stderr()).contains("Started an atunko daemon").doesNotContain("running in this process");
+        assertThat(fixture.stdout()).contains("-import java.util.List;").contains("Nothing was written");
+        assertThat(sourceNow()).isEqualTo(original);
+    }
+
     private static int unusedPort() {
         try (java.net.ServerSocket socket = new java.net.ServerSocket(0)) {
             return socket.getLocalPort();
