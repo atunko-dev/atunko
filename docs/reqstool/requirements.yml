@@ -172,12 +172,13 @@ requirements:
     title: Web UI — Bulk Select and Deselect
     significance: shall
     description: >-
-      The Web UI shall provide Select All and Deselect All buttons that respect active
-      filters, selecting or deselecting only the currently visible recipes
+      The Web UI shall provide Select All and Deselect All buttons. Select All selects
+      only the currently visible recipes. Deselect All clears the whole selection,
+      including recipes that the active filters hide
     references:
       requirement_ids: ["WEB_0001"]
     categories: [interaction-capability]
-    revision: 0.1.0
+    revision: 0.2.0
 
   - id: WEB_0001.15
     title: Web UI — Coverage Indicators
