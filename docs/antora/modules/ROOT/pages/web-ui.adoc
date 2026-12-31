@@ -18,6 +18,7 @@ CAUTION: The web UI has no login, and it can change files in your project. Run i
 image::web-browser.png[Recipe table with a search for import and two selected recipes. Details of one recipe on the right,role=shot]
 
 * Type in the search field to filter by text, and use *Filter by tag* next to it to filter by tag.
+* Searching and filtering keep your selection. The bar at the bottom says how many selected recipes are not shown, as they run too.
 * Select a recipe to read about it on the right.
 * Open a composite recipe with the arrow in front of its name. If you select it, its sub-recipes are selected too.
 * A greyed-out recipe can't do anything in this project, for example a Gradle recipe in a Maven project. Point at it to see why.

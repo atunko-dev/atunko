@@ -1,0 +1,2 @@
+- [x] Keep the selection when the tree is rebuilt, with `@Requirements` WEB_0001.21
+- [x] Tests with `@SVCs` SVC_WEB_0001.38 and SVC_WEB_0001.39

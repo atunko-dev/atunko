@@ -2748,3 +2748,23 @@ cases:
       WHEN it is shown
       THEN Dry Run is the only button with the primary style
     revision: "0.1.0"
+
+  - id: SVC_WEB_0001.38
+    requirement_ids: ["WEB_0001.21"]
+    title: "Web UI — Selection kept across filters"
+    verification: automated-test
+    description: |
+      GIVEN selected recipes
+      WHEN the search, tag filter or sort order changes
+      THEN the recipes stay selected, including hidden ones, which are counted as not shown, and Deselect All removes them all
+    revision: "0.1.0"
+
+  - id: SVC_WEB_0001.39
+    requirement_ids: ["WEB_0001.21"]
+    title: "Web UI — Unchecking a part drops a hidden composite"
+    verification: automated-test
+    description: |
+      GIVEN a selected composite that the filter hides
+      WHEN one of its sub-recipes is unchecked
+      THEN the composite is no longer selected
+    revision: "0.1.0"

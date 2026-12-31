@@ -51,9 +51,11 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -85,6 +87,13 @@ public class RecipeBrowserView extends AppLayout {
     private Set<String> currentTagFilter = Set.of();
     private RecipeInfo detailRecipe;
     private CascadeSelectionHandler cascadeHandler;
+
+    /** Selected recipes that the search or tag filter currently leaves out of the tree. */
+    private final Set<RecipeInfo> hiddenSelection = new HashSet<>();
+
+    /** The recipes that have at least one row in the tree. */
+    private Set<RecipeInfo> shownRecipes = Set.of();
+
     private boolean inCascadeUpdate = false;
     private Map<RecipeInfo, List<RecipeInfo>> childToParents;
     private Set<RecipeInfo> coveredRecipes = Set.of();
@@ -272,9 +281,10 @@ public class RecipeBrowserView extends AppLayout {
     }
 
     private void updateSelectionCount() {
-        int count =
-                cascadeHandler == null ? 0 : cascadeHandler.getSelectedItems().size();
-        selectionCount.setText(count + " selected");
+        Set<RecipeInfo> selected = getSelectedRecipes();
+        long hidden = selected.stream().filter(r -> !shownRecipes.contains(r)).count();
+        // Hidden recipes run too, so say that there are some
+        selectionCount.setText(selected.size() + " selected" + (hidden == 0 ? "" : " (" + hidden + " not shown)"));
     }
 
     @Requirements({"atunko:WEB_0001.1", "atunko:WEB_0001.4"})
@@ -304,6 +314,7 @@ public class RecipeBrowserView extends AppLayout {
                 e.getAddedSelection().forEach(cascadeHandler::selectNode);
                 for (RecipeInfo recipe : removed) {
                     cascadeHandler.deselectItem(recipe);
+                    dropHiddenCompositesOf(recipe);
                 }
             } finally {
                 inCascadeUpdate = false;
@@ -390,12 +401,14 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        coveredRecipes = RecipeCoverageUtils.computeCovered(cascadeHandler.getSelectedItems());
+        coveredRecipes = RecipeCoverageUtils.computeCovered(getSelectedRecipes());
         treeGrid.getDataProvider().refreshAll();
         updateSelectionCount();
     }
 
+    @Requirements({"atunko:WEB_0001.21"})
     private void applyFilters() {
+        Set<RecipeInfo> selected = getSelectedRecipes();
         List<RecipeInfo> filtered = RecipeFilter.filter(allRecipes, currentTextQuery, currentTagFilter).stream()
                 .sorted(currentSortOrder.comparator())
                 .toList();
@@ -415,10 +428,22 @@ public class RecipeBrowserView extends AppLayout {
             addChildren(rootNode, recipe, treeData, recipeToNodes, parentMap, childrenMap, ancestors);
         }
 
-        treeGrid.setDataProvider(new TreeDataProvider<>(treeData));
-        cascadeHandler = new CascadeSelectionHandler(treeGrid, recipeToNodes, parentMap, childrenMap);
+        // The new tree has new rows: check those of the recipes selected before, exactly, without cascading
+        inCascadeUpdate = true;
+        try {
+            treeGrid.deselectAll();
+            treeGrid.setDataProvider(new TreeDataProvider<>(treeData));
+            cascadeHandler = new CascadeSelectionHandler(treeGrid, recipeToNodes, parentMap, childrenMap);
+            shownRecipes = recipeToNodes.keySet();
+            selected.forEach(
+                    recipe -> recipeToNodes.getOrDefault(recipe, List.of()).forEach(treeGrid::select));
+        } finally {
+            inCascadeUpdate = false;
+        }
+        hiddenSelection.clear();
+        selected.stream().filter(r -> !shownRecipes.contains(r)).forEach(hiddenSelection::add);
         statusBar.setText("Showing " + filtered.size() + " recipes");
-        updateSelectionCount();
+        updateCoveredRecipes();
     }
 
     private void addChildren(
@@ -694,8 +719,30 @@ public class RecipeBrowserView extends AppLayout {
         return cascadeHandler;
     }
 
+    /** Everything selected, whether or not the search and tag filter show it. */
     public Set<RecipeInfo> getSelectedRecipes() {
-        return cascadeHandler.getSelectedItems();
+        Set<RecipeInfo> selected = new HashSet<>(hiddenSelection);
+        if (cascadeHandler != null) {
+            selected.addAll(cascadeHandler.getSelectedItems());
+        }
+        return selected;
+    }
+
+    /**
+     * A hidden composite would still run a recipe that was just unchecked, so it is no longer selected. That goes for
+     * what the unchecked recipe consists of, too.
+     */
+    private void dropHiddenCompositesOf(RecipeInfo unchecked) {
+        Deque<RecipeInfo> pending = new ArrayDeque<>(RunOrderDialog.withParts(unchecked));
+        Set<RecipeInfo> seen = new HashSet<>();
+        while (!pending.isEmpty()) {
+            for (RecipeInfo parent : childToParents.getOrDefault(pending.pop(), List.of())) {
+                if (seen.add(parent)) {
+                    hiddenSelection.remove(parent);
+                    pending.add(parent);
+                }
+            }
+        }
     }
 
     public Button getExportButton() {
@@ -735,6 +782,7 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
+        hiddenSelection.clear();
         inCascadeUpdate = true;
         try {
             for (RecipeInfo recipe : Set.copyOf(cascadeHandler.getSelectedItems())) {
@@ -883,7 +931,7 @@ public class RecipeBrowserView extends AppLayout {
             int index = loadedOrder.indexOf(r.name());
             return index < 0 ? Integer.MAX_VALUE : index;
         });
-        return cascadeHandler.getSelectedItems().stream()
+        return getSelectedRecipes().stream()
                 .sorted(loaded.thenComparing(RecipeInfo::displayName, String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(RecipeInfo::name))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -908,12 +956,20 @@ public class RecipeBrowserView extends AppLayout {
                 RecipeInfo recipe = recipeLookup.get(entry.name());
                 if (recipe != null) {
                     cascadeHandler.selectItem(recipe);
+                    selectHidden(recipe);
                 }
             }
         } finally {
             inCascadeUpdate = false;
         }
         updateCoveredRecipes();
+    }
+
+    /** Selects what {@link CascadeSelectionHandler#selectItem} cannot, for want of a row. */
+    private void selectHidden(RecipeInfo recipe) {
+        if (!shownRecipes.contains(recipe) && hiddenSelection.add(recipe)) {
+            recipe.recipeList().forEach(this::selectHidden);
+        }
     }
 
     /** The recipes together with the options of the loaded run configuration; there is no option editor here. */

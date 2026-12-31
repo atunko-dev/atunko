@@ -131,6 +131,19 @@ public class RunOrderDialog extends Dialog {
         }
     }
 
+    /** The recipe and everything it consists of, at any depth. */
+    static Set<RecipeInfo> withParts(RecipeInfo recipe) {
+        Set<RecipeInfo> parts = new LinkedHashSet<>();
+        addWithParts(recipe, parts);
+        return parts;
+    }
+
+    private static void addWithParts(RecipeInfo recipe, Set<RecipeInfo> parts) {
+        if (parts.add(recipe)) {
+            recipe.recipeList().forEach(part -> addWithParts(part, parts));
+        }
+    }
+
     // --- Testability hooks ---
 
     List<RecipeInfo> getOrderedRecipes() {
