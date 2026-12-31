@@ -2602,6 +2602,36 @@ cases:
       THEN writing fails and nothing is kept
     revision: "0.1.0"
 
+  - id: SVC_CORE_0029
+    requirement_ids: ["CORE_0029"]
+    title: The saved scan of an unchanged project is used
+    verification: automated-test
+    description: |
+      GIVEN a scanned project that did not change
+      WHEN it is scanned again
+      THEN the build tool is not asked and the result is the same
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0029.1
+    requirement_ids: ["CORE_0029.1"]
+    title: A changed or old saved scan is not used
+    verification: automated-test
+    description: |
+      GIVEN a saved scan
+      WHEN a build input changes or the scan is 24 hours old
+      THEN the build is scanned again
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0029.2
+    requirement_ids: ["CORE_0029.2"]
+    title: A failed or unreadable scan is not reused
+    verification: automated-test
+    description: |
+      GIVEN a scan with a warning, or a damaged saved scan
+      WHEN the project is scanned again
+      THEN the build tool is asked
+    revision: "0.1.0"
+
   - id: SVC_CORE_0010.6
     requirement_ids: ["CORE_0010.6"]
     title: A workspace run names the projects it leaves out
