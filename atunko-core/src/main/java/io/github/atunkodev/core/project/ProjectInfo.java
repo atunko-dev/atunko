@@ -1,7 +1,9 @@
 package io.github.atunkodev.core.project;
 
+import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,9 +12,11 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.marker.Marker;
@@ -29,6 +33,8 @@ import org.openrewrite.marker.Marker;
  * @param wholeDirectory whether the modules' directories are whole directory trees rather than source directories, so
  *     that build output and tool directories in them have to be skipped
  * @param warning why less is known about the project than its build should tell, or {@code null}
+ * @param rootDir directory of a scanned build, whose configuration files outside the source sets are parsed too;
+ *     {@code null} when the modules' directories already hold everything there is to parse
  */
 public record ProjectInfo(
         List<ProjectModule> modules,
@@ -37,9 +43,23 @@ public record ProjectInfo(
         List<Marker> markers,
         ScanInputs scanInputs,
         boolean wholeDirectory,
-        @Nullable String warning) {
+        @Nullable String warning,
+        @Nullable Path rootDir) {
 
     private static final Set<String> OUTPUT_DIRS = Set.of("target", "build", "out", "bin");
+
+    /** Configuration formats that are parsed wherever they are; code outside a source set has no classpath. */
+    private static final Set<String> CONFIGURATION_EXTENSIONS =
+            Set.of("yml", "yaml", "json", "xml", "properties", "toml");
+
+    /** Hidden directories that hold configuration of the project rather than of a tool on this machine. */
+    private static final Set<String> CONFIGURATION_DIRS = Set.of(".github", ".mvn");
+
+    private static final List<String> PROJECT_MARKS =
+            List.of("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", ".git");
+
+    /** As large a configuration file as is still worth holding in memory; generated data is often larger. */
+    private static final long MAX_CONFIGURATION_BYTES = 10L * 1024 * 1024;
 
     public ProjectInfo {
         modules = List.copyOf(modules);
@@ -81,6 +101,7 @@ public record ProjectInfo(
                 List.of(),
                 ScanInputs.NONE,
                 false,
+                null,
                 null);
     }
 
@@ -95,7 +116,8 @@ public record ProjectInfo(
                 List.of(),
                 ScanInputs.NONE,
                 true,
-                warning);
+                warning,
+                null);
     }
 
     /** Libraries of all modules; one list, because all Java sources are parsed together. */
@@ -128,13 +150,18 @@ public record ProjectInfo(
     }
 
     /**
-     * Every file below the project's directories. Both the parser and {@link ParsedSourcesCache} must derive their file
+     * Every file below the project's source and resource directories, and the configuration files elsewhere in a
+     * scanned build. Both the parser and {@link ParsedSourcesCache} must derive their file
      * sets from this single method so the fingerprinted files can never drift from the parsed ones.
      */
+    @Requirements({"atunko:CORE_0025.5"})
     public List<Path> files() {
         Set<Path> files = new LinkedHashSet<>();
         for (Path dir : allSourceAndResourceDirs()) {
             files.addAll(filesBelow(realPath(dir)));
+        }
+        if (rootDir != null) {
+            files.addAll(configurationFiles(realPath(rootDir)));
         }
         return List.copyOf(files);
     }
@@ -165,6 +192,58 @@ public record ProjectInfo(
             throw new UncheckedIOException(e);
         }
         return files.stream().sorted().toList();
+    }
+
+    private List<Path> configurationFiles(Path root) {
+        if (!Files.isDirectory(root)) {
+            return List.of();
+        }
+        Set<Path> moduleDirs = modules.stream().map(m -> realPath(m.dir())).collect(Collectors.toSet());
+        List<Path> files = new ArrayList<>();
+        try {
+            Files.walkFileTree(root, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                    boolean skip = !dir.equals(root)
+                            && (isOtherProject(dir, moduleDirs)
+                                    || (!CONFIGURATION_DIRS.contains(
+                                                    dir.getFileName().toString())
+                                            && isSkipped(root.relativize(dir))));
+                    return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                    String name = file.getFileName().toString();
+                    String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+                    // Not a link: it may lead out of the project, and a recipe would write through it.
+                    if (attrs.isRegularFile()
+                            && attrs.size() <= MAX_CONFIGURATION_BYTES
+                            && CONFIGURATION_EXTENSIONS.contains(extension)
+                            && Files.isReadable(file)) {
+                        files.add(file);
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException e) throws IOException {
+                    // Outside the source sets, something we may not read is left alone, not a reason to stop.
+                    if (e instanceof AccessDeniedException) {
+                        return FileVisitResult.CONTINUE;
+                    }
+                    throw e;
+                }
+            });
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return files.stream().sorted().toList();
+    }
+
+    /** A build or repository of its own inside the project, which a run on this project must leave alone. */
+    private static boolean isOtherProject(Path dir, Set<Path> moduleDirs) {
+        return !moduleDirs.contains(dir) && PROJECT_MARKS.stream().anyMatch(mark -> Files.exists(dir.resolve(mark)));
     }
 
     /** A directory named like build output is only skipped outside {@code src}, where it could be a package. */

@@ -66,7 +66,8 @@ class ScanCacheTest {
                 markers,
                 ScanInputs.of(List.of(root.resolve("build.gradle"))),
                 false,
-                warning);
+                warning,
+                root);
     }
 
     private ProjectInfo scan(Duration later) {
