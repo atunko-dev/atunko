@@ -35,6 +35,7 @@ import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.config.WorkspaceConfig;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ParsedSources;
@@ -499,6 +500,11 @@ public class RecipeBrowserView extends AppLayout {
                 ui.access(() -> {
                     progressDialog.close();
                     Notification.show("Error: " + e.getMessage(), 5000, Notification.Position.MIDDLE);
+                    // A failed run still shows what its recipes warned about, with no changes.
+                    if (e instanceof RecipeExecutionException failure
+                            && !failure.warnings().isEmpty()) {
+                        new DiffDialog(new ExecutionResult(List.of(), List.of(), failure.warnings()), dryRun).open();
+                    }
                     dryRunButton.setEnabled(true);
                     executeButton.setEnabled(true);
                 });

@@ -16,6 +16,8 @@ import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.config.RunConfig;
 import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.reqstool.annotations.Requirements;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,7 +49,8 @@ public class ExportConfigDialog extends Dialog {
      */
     public ExportConfigDialog(Set<RecipeInfo> selectedRecipes, Map<String, Map<String, Object>> options) {
         this.options = Map.copyOf(options);
-        this.selectedRecipes = Set.copyOf(selectedRecipes);
+        // Not Set.copyOf: the recipes are exported in the order given.
+        this.selectedRecipes = Collections.unmodifiableSet(new LinkedHashSet<>(selectedRecipes));
 
         setHeaderTitle("Export Configuration");
         setWidth("650px");
