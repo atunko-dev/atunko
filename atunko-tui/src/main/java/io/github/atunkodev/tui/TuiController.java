@@ -1196,10 +1196,11 @@ public class TuiController {
             setSourceCapabilities(parsed.capabilities());
             List<SourceFile> sources = parsed.sources();
 
-            ProjectInfo parsedInfo = projectInfo != null ? projectInfo : ProjectInfo.ofDirectory(projectDir, null);
+            ProjectInfo parsedInfo = sourceCache.parsedWith(
+                    projectDir, projectInfo != null ? projectInfo : ProjectInfo.ofDirectory(projectDir, null));
             combined = engine.execute(toEntries(recipesToRun), sources)
-                    .orThrow()
-                    .withWarnings(parsedInfo.sourceWarnings(projectDir));
+                    .withWarnings(parsedInfo.sourceWarnings(projectDir))
+                    .orThrow();
             if (!dryRun && changeApplier != null) {
                 changeApplier.apply(projectDir, combined.changes());
             }

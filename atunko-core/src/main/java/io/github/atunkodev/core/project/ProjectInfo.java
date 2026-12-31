@@ -197,7 +197,7 @@ public record ProjectInfo(
         }
         boolean mixed = parsed.stream().anyMatch(f -> "kt".equals(extension(f)))
                 && parsed.stream().anyMatch(f -> "java".equals(extension(f)));
-        if (mixed && compiledDirs().isEmpty()) {
+        if (mixed && compiledDirs().stream().noneMatch(ProjectInfo::hasClassFiles)) {
             warnings.add("No compiled classes found: build the project first, or references between Java and Kotlin"
                     + " are not changed.");
         }
@@ -222,6 +222,14 @@ public record ProjectInfo(
                 .filter(Files::isDirectory)
                 .distinct()
                 .toList();
+    }
+
+    private static boolean hasClassFiles(Path dir) {
+        try (Stream<Path> files = Files.walk(dir)) {
+            return files.anyMatch(f -> "class".equals(extension(f)));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static Stream<Path> subdirectories(Path dir) {

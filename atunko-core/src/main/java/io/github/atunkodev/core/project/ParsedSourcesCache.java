@@ -95,6 +95,15 @@ public class ParsedSourcesCache {
         return result[0];
     }
 
+    /**
+     * The description the last {@link #get} for this project parsed with, which is newer than {@code scanned} when a
+     * build file changed since.
+     */
+    public ProjectInfo parsedWith(Path projectDir, ProjectInfo scanned) {
+        Scan scan = scans.get(projectDir.toAbsolutePath().normalize());
+        return scan != null && scan.requested().equals(scanned) ? scan.current() : scanned;
+    }
+
     /** Callers keep the description of a project for a whole session, while a recipe may well change its build. */
     @Requirements({"atunko:CORE_0025.4"})
     private ProjectInfo upToDate(Path projectDir, ProjectInfo scanned) {

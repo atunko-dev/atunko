@@ -36,7 +36,7 @@ In both kinds of project, YAML, JSON, XML, properties and TOML files outside the
 [#kotlin]
 == Kotlin
 
-`.kt` files are parsed, and recipes change them along with the Java sources.
+`.kt` files are parsed, and recipes change them along with the Java sources. In a Maven or Gradle project, they must be in a source directory, such as `src/main/kotlin`. A run warns how many `.kt` files elsewhere it skipped.
 
 For a refactoring to follow references between Java and Kotlin, build the project first: atunko reads the types from `target/classes` or `build/classes`. Rebuild after sources change. Without compiled classes, a run warns and leaves those references as they are.
 
@@ -54,7 +54,7 @@ The same happens, with a warning, if a build can't be read.
 == Not supported
 
 * Groovy source code. A run warns how many `.groovy` files it skipped. Gradle build scripts are parsed and not counted.
-* Java files outside the source sets of a Maven or Gradle project
+* Java and Kotlin files outside the source sets of a Maven or Gradle project
 
 == Downloads
 

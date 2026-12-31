@@ -97,6 +97,7 @@ class ScanCacheTest {
                 () -> Files.writeString(
                         Files.createDirectories(root.resolve("libs")).resolve("local.jar"), "local"),
                 () -> Files.createDirectories(root.resolve("src/integrationTest/java")),
+                () -> Files.createDirectories(root.resolve("src/main/kotlin")),
                 () -> Files.writeString(jar, "rebuilt jar"),
                 () -> {
                     Files.createDirectories(temp.resolve("home/.m2"));

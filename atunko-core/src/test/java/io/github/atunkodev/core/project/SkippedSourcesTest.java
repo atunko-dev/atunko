@@ -46,6 +46,10 @@ class SkippedSourcesTest {
                 .asString()
                 .startsWith("No compiled classes found");
 
+        write("target/classes/application.properties");
+
+        assertThat(ProjectInfo.ofDirectory(dir, null).sourceWarnings(dir)).hasSize(1);
+
         write("target/classes/A.class");
 
         assertThat(ProjectInfo.ofDirectory(dir, null).sourceWarnings(dir)).isEmpty();

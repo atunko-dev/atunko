@@ -547,11 +547,14 @@ public class RecipeBrowserView extends AppLayout {
                 List<SourceFile> sources = parsed.sources();
 
                 // A failed recipe fails the whole run, so nothing is written — as in the CLI and the TUI.
-                ProjectInfo parsedInfo = projectInfo != null ? projectInfo : ProjectInfo.ofDirectory(projectDir, null);
+                ProjectInfo parsedInfo = AppServices.getSourceCache()
+                        .parsedWith(
+                                projectDir,
+                                projectInfo != null ? projectInfo : ProjectInfo.ofDirectory(projectDir, null));
                 ExecutionResult combined = AppServices.getEngine()
                         .execute(entries, sources)
-                        .orThrow()
-                        .withWarnings(parsedInfo.sourceWarnings(projectDir));
+                        .withWarnings(parsedInfo.sourceWarnings(projectDir))
+                        .orThrow();
 
                 if (!dryRun && AppServices.getChangeApplier() != null) {
                     AppServices.getChangeApplier().apply(projectDir, combined.changes());

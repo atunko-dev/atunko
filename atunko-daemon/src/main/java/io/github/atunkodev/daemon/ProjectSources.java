@@ -48,7 +48,7 @@ class ProjectSources {
         if (project.warning() != null) {
             warnings.add(project.warning());
         }
-        warnings.addAll(project.sourceWarnings(projectRoot));
+        warnings.addAll(cache.parsedWith(projectRoot, project).sourceWarnings(projectRoot));
         return new Loaded(parsed.sources(), warnings, fromCache);
     }
 
