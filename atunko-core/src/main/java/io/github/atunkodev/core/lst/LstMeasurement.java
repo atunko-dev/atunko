@@ -62,7 +62,7 @@ public final class LstMeasurement {
     /** Parses the project once, then saves it in every way and loads each result in a new JVM. */
     public static Report measure(Path projectDir, ProjectInfo project, Path workDir) {
         long start = System.nanoTime();
-        List<SourceFile> sources = new ProjectSourceParser().parse(projectDir, project);
+        List<SourceFile> sources = ProjectSourceParser.uncached().parse(projectDir, project);
         long parseMillis = millisSince(start);
 
         List<Row> rows = new ArrayList<>();
