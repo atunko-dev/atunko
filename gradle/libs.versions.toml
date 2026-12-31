@@ -28,6 +28,7 @@ openrewrite-core-bom = { module = "org.openrewrite:rewrite-bom", version.ref = "
 openrewrite-core = { module = "org.openrewrite:rewrite-core" }
 openrewrite-java = { module = "org.openrewrite:rewrite-java" }
 openrewrite-java21 = { module = "org.openrewrite:rewrite-java-21" }
+openrewrite-kotlin = { module = "org.openrewrite:rewrite-kotlin" }
 openrewrite-xml = { module = "org.openrewrite:rewrite-xml" }
 openrewrite-yaml = { module = "org.openrewrite:rewrite-yaml" }
 openrewrite-json = { module = "org.openrewrite:rewrite-json" }

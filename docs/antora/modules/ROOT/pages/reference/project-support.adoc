@@ -33,6 +33,15 @@ Without the plugin, atunko prints a warning, and recipes that need Gradle's depe
 
 In both kinds of project, YAML, JSON, XML, properties and TOML files outside the source sets are parsed too, such as `.github/workflows`. Left out are build output, `node_modules`, hidden directories other than `.github` and `.mvn`, directories that are a project or repository of their own, symbolic links, files over 10 MB, and anything atunko has no permission to read. `.gitignore` isn't consulted.
 
+[#kotlin]
+== Kotlin
+
+`.kt` files are parsed, and recipes change them along with the Java sources.
+
+For a refactoring to follow references between Java and Kotlin, build the project first: atunko reads the types from `target/classes` or `build/classes`. Rebuild after sources change. Without compiled classes, a run warns and leaves those references as they are.
+
+Many recipes were written for Java only. Check the result with a dry run, and compile after a run.
+
 [#no-build]
 == Directories without a build
 
@@ -44,7 +53,7 @@ The same happens, with a warning, if a build can't be read.
 
 == Not supported
 
-* Kotlin and Groovy source code
+* Groovy source code. A run warns how many `.groovy` files it skipped. Gradle build scripts are parsed and not counted.
 * Java files outside the source sets of a Maven or Gradle project
 
 == Downloads

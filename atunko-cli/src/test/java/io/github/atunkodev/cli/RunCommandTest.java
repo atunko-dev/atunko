@@ -44,6 +44,18 @@ class RunCommandTest {
     }
 
     @Test
+    @SVCs({"atunko:SVC_CORE_0030"})
+    void runWarnsAboutSkippedGroovyFiles() throws IOException {
+        Path workDir = copyFixtureToTemp();
+        Files.writeString(workDir.resolve("Extra.groovy"), "class Extra {}");
+        CommandLineFixture cli = CommandLineFixture.create();
+
+        cli.execute("run", "-r", "org.openrewrite.java.RemoveUnusedImports", "--project-dir", workDir.toString());
+
+        assertThat(cli.stderr()).contains("Warning: Skipped 1 Groovy source file(s)");
+    }
+
+    @Test
     @SVCs({"atunko:SVC_CLI_0003"})
     void runWithInvalidRecipeReportsError() throws IOException {
         Path workDir = copyFixtureToTemp();

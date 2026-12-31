@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.InMemoryExecutionContext;
@@ -28,6 +29,7 @@ import org.openrewrite.gradle.GradleParser;
 import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.json.JsonParser;
+import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.marker.Marker;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.properties.PropertiesParser;
@@ -46,6 +48,7 @@ public class ProjectSourceParser {
     private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
 
     private static final Set<String> JAVA_EXTENSIONS = Set.of("java");
+    private static final Set<String> KOTLIN_EXTENSIONS = Set.of("kt");
     private static final Set<String> XML_EXTENSIONS = Set.of("xml", "xsd", "xsl", "xslt", "wsdl", "tld");
     private static final Set<String> YAML_EXTENSIONS = Set.of("yml", "yaml");
     private static final Set<String> JSON_EXTENSIONS = Set.of("json");
@@ -136,8 +139,16 @@ public class ProjectSourceParser {
         List<SourceFile> sources = new ArrayList<>();
         ExecutionContext ctx = new InMemoryExecutionContext();
 
-        List<SourceFile> java = parseJavaFiles(files.with(JAVA_EXTENSIONS), projectInfo.classpath(), root, ctx);
+        List<Path> classpath = Stream.concat(projectInfo.classpath().stream(), projectInfo.compiledDirs().stream())
+                .toList();
+        List<SourceFile> java = parseJavaFiles(files.with(JAVA_EXTENSIONS), classpath, root, ctx);
         add(java, SourceCapability.JAVA, sources, capabilities);
+        // Java recipes act on Kotlin too.
+        add(
+                parseKotlinFiles(files.with(KOTLIN_EXTENSIONS), classpath, root, ctx),
+                SourceCapability.JAVA,
+                sources,
+                capabilities);
 
         List<SourceFile> poms = parsePomFiles(files.poms(), root, ctx);
         add(poms, SourceCapability.XML, sources, capabilities);
@@ -278,6 +289,16 @@ public class ProjectSourceParser {
                     .forEach(parsed::add);
         }
         return parsed;
+    }
+
+    @Requirements({"atunko:CORE_0031"})
+    private static List<SourceFile> parseKotlinFiles(
+            List<Path> files, List<Path> classpath, Path root, ExecutionContext ctx) {
+        KotlinParser.Builder builder = KotlinParser.builder();
+        if (!classpath.isEmpty()) {
+            builder.classpath(classpath);
+        }
+        return parse(builder, files, root, ctx);
     }
 
     private static String className(Path file) {

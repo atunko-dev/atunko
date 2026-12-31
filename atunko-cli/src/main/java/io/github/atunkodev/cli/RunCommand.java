@@ -241,6 +241,7 @@ public class RunCommand implements Runnable {
             if (project.warning() != null) {
                 warn(project.warning());
             }
+            project.sourceWarnings(projectDir).forEach(this::warn);
             List<SourceFile> sources = sourceParser.parse(projectDir, project);
             // Also without sources: a recipe or option that does not exist is an error wherever it is run.
             ExecutionResult result = effectiveEngine().execute(entries, sources).orThrow();

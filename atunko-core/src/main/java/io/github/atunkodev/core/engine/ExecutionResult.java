@@ -1,6 +1,7 @@
 package io.github.atunkodev.core.engine;
 
 import io.github.reqstool.annotations.Requirements;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,6 +21,13 @@ public record ExecutionResult(List<FileChange> changes, List<RecipeFailure> fail
 
     public ExecutionResult(List<FileChange> changes) {
         this(changes, List.of(), List.of());
+    }
+
+    /** This result with further warnings, listed first. */
+    public ExecutionResult withWarnings(List<String> more) {
+        List<String> all = new ArrayList<>(more);
+        all.addAll(warnings);
+        return new ExecutionResult(changes, failures, all);
     }
 
     /**

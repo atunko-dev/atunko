@@ -4,6 +4,7 @@ import io.github.reqstool.annotations.Requirements;
 import java.lang.ref.SoftReference;
 import java.nio.file.Path;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Session-lifetime in-memory cache of {@link ParsedSources}, keyed by project directory. Parsing dominates
@@ -112,7 +113,8 @@ public class ParsedSourcesCache {
         for (Path buildFile : info.buildFiles()) {
             builder.file(buildFile, true);
         }
-        for (Path entry : info.classpath()) {
+        for (Path entry : Stream.concat(info.classpath().stream(), info.compiledDirs().stream())
+                .toList()) {
             builder.fileOrTree(entry, false);
         }
         return builder.build();

@@ -35,12 +35,14 @@ public class WorkspaceExecutionEngine {
     }
 
     /** Runs the recipes on one project. Any failure, a failed recipe included, is captured as the project's failure. */
-    @Requirements({"atunko:CORE_0011.1", "atunko:CORE_0024"})
+    @Requirements({"atunko:CORE_0011.1", "atunko:CORE_0024", "atunko:CORE_0030"})
     public ProjectExecutionResult executeProject(List<RecipeEntry> recipes, ProjectEntry entry) {
         try {
             List<SourceFile> sources = sourceCache.get(entry).sources();
-            return new ProjectExecutionResult(
-                    entry, engine.execute(recipes, sources).orThrow(), null);
+            ExecutionResult result = engine.execute(recipes, sources)
+                    .orThrow()
+                    .withWarnings(entry.info().sourceWarnings(entry.projectDir()));
+            return new ProjectExecutionResult(entry, result, null);
         } catch (Exception e) {
             return new ProjectExecutionResult(entry, null, e);
         }
