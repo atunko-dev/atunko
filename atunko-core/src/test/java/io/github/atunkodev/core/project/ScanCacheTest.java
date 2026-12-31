@@ -97,7 +97,6 @@ class ScanCacheTest {
                 () -> Files.writeString(
                         Files.createDirectories(root.resolve("libs")).resolve("local.jar"), "local"),
                 () -> Files.createDirectories(root.resolve("src/integrationTest/java")),
-                () -> Files.createDirectories(root.resolve("src/main/kotlin")),
                 () -> Files.writeString(jar, "rebuilt jar"),
                 () -> {
                     Files.createDirectories(temp.resolve("home/.m2"));
@@ -109,6 +108,17 @@ class ScanCacheTest {
         }
 
         assertThat(scans.get()).isEqualTo(changes.size() + 1);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0029.1"})
+    void givenANewKotlinDirectoryTheProjectIsScannedAgain() throws IOException {
+        scan(Duration.ZERO);
+
+        Files.createDirectories(root.resolve("src/main/kotlin"));
+        scan(Duration.ZERO);
+
+        assertThat(scans).hasValue(2);
     }
 
     @Test
