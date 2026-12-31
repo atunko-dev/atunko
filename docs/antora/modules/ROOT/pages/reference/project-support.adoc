@@ -22,12 +22,16 @@ If Gradle can't reach Maven Central, set `atunko.gradle.model-repository` to a m
 
 [source,bash]
 ----
-java -Datunko.gradle.model-repository=https://repo.example.com/maven -jar atunko.jar run --no-daemon ...
+java -Datunko.gradle.model-repository=https://repo.example.com/maven -jar atunko.jar run ...
 ----
 
-A daemon doesn't get this setting, hence `--no-daemon`.
+A new daemon gets this setting from the command that starts it. After you change it, stop running daemons with `atunko daemon stop --all`.
 
 Without the plugin, atunko prints a warning, and recipes that need Gradle's dependency information find less.
+
+== Configuration files
+
+In both kinds of project, YAML, JSON, XML, properties and TOML files outside the source sets are parsed too, such as `.github/workflows`. Left out are build output, `node_modules`, hidden directories other than `.github` and `.mvn`, directories that are a project or repository of their own, symbolic links, files over 10 MB, and anything atunko has no permission to read. `.gitignore` isn't consulted.
 
 [#no-build]
 == Directories without a build
@@ -41,7 +45,7 @@ The same happens, with a warning, if a build can't be read.
 == Not supported
 
 * Kotlin and Groovy source code
-* Files outside the source and resource directories of a Maven or Gradle project, such as `.github/workflows`
+* Java files outside the source sets of a Maven or Gradle project
 
 == Downloads
 

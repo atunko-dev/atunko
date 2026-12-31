@@ -41,7 +41,4 @@ atunko checks the options of a recipe when that recipe starts. It fails if a req
 org.openrewrite.java.ChangePackage: missing required option oldPackageName, newPackageName
 ----
 
-What happens to the rest of the run depends on where you started it:
-
-* The terminal UI and the command line write nothing to that project.
-* The web UI writes the changes of the other recipes, and shows which one failed. In a workspace it leaves that project unchanged.
+Nothing is then written to that project, not even the changes of the other recipes.

@@ -6,7 +6,10 @@ import com.github.mvysny.kaributesting.v10.MockVaadin;
 import io.github.atunkodev.core.config.ConfigExportService.ExportMode;
 import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.reqstool.annotations.SVCs;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +53,21 @@ class ExportConfigDialogTest {
         assertThat(dialog.snippetArea.getValue()).contains("<groupId>org.openrewrite.maven</groupId>");
         assertThat(dialog.snippetArea.getValue()).contains("<activeRecipes>");
         assertThat(dialog.snippetArea.getValue()).contains("<recipe>org.test.Alpha</recipe>");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.29"})
+    void recipesAreExportedInTheGivenOrder() {
+        List<RecipeInfo> recipes = IntStream.range(0, 20)
+                .mapToObj(i -> new RecipeInfo("org.test.R" + i, "R" + i, "Recipe", Set.of()))
+                .toList()
+                .reversed();
+
+        ExportConfigDialog dialog = new ExportConfigDialog(new LinkedHashSet<>(recipes));
+
+        assertThat(dialog.snippetArea.getValue())
+                .containsSubsequence(
+                        recipes.stream().map(r -> "\"" + r.name() + "\"").toList());
     }
 
     @Test

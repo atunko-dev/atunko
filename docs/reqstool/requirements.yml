@@ -2144,6 +2144,18 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CORE_0025.5
+    title: "Core — Configuration Outside Source Sets"
+    significance: shall
+    description: >-
+      For a scanned build, the YAML, JSON, XML, properties and TOML files outside the source
+      sets, such as CI workflows, shall be parsed too, leaving out build output, hidden tool
+      directories and projects of their own inside the project
+    references:
+      requirement_ids: ["CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   - id: CORE_0010.6
     title: "Core — Unreadable Projects Are Reported"
     significance: shall
@@ -2253,6 +2265,47 @@ requirements:
     categories: [performance-efficiency]
     revision: 0.1.0
 
+  - id: CORE_0023.10
+    title: "Core — Daemon From Another Build Is Replaced"
+    significance: shall
+    description: >-
+      A daemon started by an earlier build of a snapshot version shall not be reused
+    references:
+      requirement_ids: ["CORE_0023.4"]
+    categories: [reliability]
+    revision: 0.1.0
+
+  - id: CORE_0023.11
+    title: "Core — Daemon Gets the Model Repository Setting"
+    significance: shall
+    description: >-
+      A spawned daemon shall use the Gradle model repository configured for the client
+    references:
+      requirement_ids: ["CORE_0023"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: WEB_0001.19
+    title: "Web UI — Run Configuration Order Kept"
+    significance: shall
+    description: >-
+      The Web UI shall keep the recipe order of a loaded run configuration when
+      proposing the run order and when saving or exporting the configuration
+    references:
+      requirement_ids: ["WEB_0001.10", "WEB_0001.12"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: WEB_0001.20
+    title: "Web UI — A Failed Recipe Writes Nothing"
+    significance: shall
+    description: >-
+      The Web UI shall write no changes to a project when any recipe of the run fails
+      on it, and shall report the failure
+    references:
+      requirement_ids: ["WEB_0001.9"]
+    categories: [reliability]
+    revision: 0.1.0
   # Saved parses (#11)
   - id: CORE_0028
     title: Core — Saved Parse Reuse
