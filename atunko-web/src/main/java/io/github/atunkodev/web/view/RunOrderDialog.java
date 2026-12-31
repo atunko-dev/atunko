@@ -26,13 +26,12 @@ public class RunOrderDialog extends Dialog {
     private final Runnable onCancel;
     private boolean flattened = false;
 
+    /** @param selected the recipes to run, iterated in the order to propose */
     public RunOrderDialog(
             Set<RecipeInfo> selected, boolean dryRun, Consumer<List<RecipeInfo>> onConfirm, Runnable onCancel) {
         this.onConfirm = onConfirm;
         this.onCancel = onCancel;
-        this.originalRecipes = selected.stream()
-                .sorted((a, b) -> a.displayName().compareToIgnoreCase(b.displayName()))
-                .toList();
+        this.originalRecipes = List.copyOf(selected);
         this.orderedRecipes = new ArrayList<>(originalRecipes);
 
         setHeaderTitle(dryRun ? "Review Dry Run Order" : "Review Execution Order");

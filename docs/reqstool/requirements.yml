@@ -2288,6 +2288,28 @@ requirements:
     categories: [performance-efficiency]
     revision: 0.1.0
 
+  - id: WEB_0001.19
+    title: "Web UI — Run Configuration Order Kept"
+    significance: shall
+    description: >-
+      The Web UI shall keep the recipe order of a loaded run configuration when
+      proposing the run order and when saving or exporting the configuration
+    references:
+      requirement_ids: ["WEB_0001.10", "WEB_0001.12"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: WEB_0001.20
+    title: "Web UI — A Failed Recipe Writes Nothing"
+    significance: shall
+    description: >-
+      The Web UI shall write no changes to a project when any recipe of the run fails
+      on it, and shall report the failure
+    references:
+      requirement_ids: ["WEB_0001.9"]
+    categories: [reliability]
+    revision: 0.1.0
+
   # Saved parses (#11)
   - id: CORE_0028
     title: Core — Saved Parse Reuse

@@ -35,6 +35,7 @@ import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.config.WorkspaceConfig;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ParsedSources;
@@ -51,8 +52,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -88,6 +91,10 @@ public class RecipeBrowserView extends AppLayout {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final boolean workspaceMode;
     private final Map<String, Map<String, Object>> loadedOptions = new HashMap<>();
+
+    /** Recipe names of the loaded run configuration, in its order. */
+    private final List<String> loadedOrder = new ArrayList<>();
+
     private Set<ProjectEntry> selectedWorkspaceProjects = new HashSet<>();
 
     public RecipeBrowserView() {
@@ -416,7 +423,7 @@ public class RecipeBrowserView extends AppLayout {
         if (AppServices.getEngine() == null || AppServices.getSourceParser() == null) {
             return;
         }
-        Set<RecipeInfo> selected = cascadeHandler.getSelectedItems();
+        Set<RecipeInfo> selected = orderedSelection();
         if (selected.isEmpty()) {
             Notification.show("No recipes selected", 3000, Notification.Position.MIDDLE);
             return;
@@ -441,7 +448,7 @@ public class RecipeBrowserView extends AppLayout {
         }
     }
 
-    @Requirements({"atunko:WEB_0004"})
+    @Requirements({"atunko:WEB_0004", "atunko:WEB_0001.20"})
     private void executeSingleProject(List<RecipeInfo> recipes, boolean dryRun) {
         Dialog progressDialog = new Dialog();
         progressDialog.setCloseOnEsc(false);
@@ -475,10 +482,9 @@ public class RecipeBrowserView extends AppLayout {
                 AppServices.setSourceCapabilities(parsed.capabilities());
                 List<SourceFile> sources = parsed.sources();
 
-                ExecutionResult combined = AppServices.getEngine().execute(entries, sources);
-                List<String> failedRecipes = combined.failures().stream()
-                        .map(f -> f.recipeName() + ": " + f.message())
-                        .toList();
+                // A failed recipe fails the whole run, so nothing is written — as in the CLI and the TUI.
+                ExecutionResult combined =
+                        AppServices.getEngine().execute(entries, sources).orThrow();
 
                 if (!dryRun && AppServices.getChangeApplier() != null) {
                     AppServices.getChangeApplier().apply(projectDir, combined.changes());
@@ -487,12 +493,6 @@ public class RecipeBrowserView extends AppLayout {
                 ui.access(() -> {
                     progressDialog.close();
                     new DiffDialog(combined, dryRun).open();
-                    if (!failedRecipes.isEmpty()) {
-                        Notification.show(
-                                failedRecipes.size() + " recipe(s) failed:\n" + String.join("\n", failedRecipes),
-                                8000,
-                                Notification.Position.MIDDLE);
-                    }
                     dryRunButton.setEnabled(true);
                     executeButton.setEnabled(true);
                 });
@@ -500,6 +500,11 @@ public class RecipeBrowserView extends AppLayout {
                 ui.access(() -> {
                     progressDialog.close();
                     Notification.show("Error: " + e.getMessage(), 5000, Notification.Position.MIDDLE);
+                    // A failed run still shows what its recipes warned about, with no changes.
+                    if (e instanceof RecipeExecutionException failure
+                            && !failure.warnings().isEmpty()) {
+                        new DiffDialog(new ExecutionResult(List.of(), List.of(), failure.warnings()), dryRun).open();
+                    }
                     dryRunButton.setEnabled(true);
                     executeButton.setEnabled(true);
                 });
@@ -701,7 +706,7 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        Set<RecipeInfo> selected = cascadeHandler.getSelectedItems();
+        Set<RecipeInfo> selected = orderedSelection();
         if (selected.isEmpty()) {
             Notification.show("No recipes selected", 3000, Notification.Position.MIDDLE);
             return;
@@ -820,12 +825,30 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        new ExportConfigDialog(cascadeHandler.getSelectedItems(), loadedOptions).open();
+        new ExportConfigDialog(orderedSelection(), loadedOptions).open();
+    }
+
+    /**
+     * The selected recipes: those of the loaded run configuration first and in its order, as the CLI and the TUI run
+     * them, then the others by display name.
+     */
+    @Requirements({"atunko:WEB_0001.19"})
+    Set<RecipeInfo> orderedSelection() {
+        Comparator<RecipeInfo> loaded = Comparator.comparingInt(r -> {
+            int index = loadedOrder.indexOf(r.name());
+            return index < 0 ? Integer.MAX_VALUE : index;
+        });
+        return cascadeHandler.getSelectedItems().stream()
+                .sorted(loaded.thenComparing(RecipeInfo::displayName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(RecipeInfo::name))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     @Requirements({"atunko:WEB_0001.18"})
     void applyRunConfig(RunConfig config) {
         loadedOptions.clear();
+        loadedOrder.clear();
+        config.recipes().forEach(entry -> loadedOrder.add(entry.name()));
         for (RecipeEntry entry : config.recipes()) {
             if (entry.options() != null && !entry.options().isEmpty()) {
                 loadedOptions.put(entry.name(), entry.options());
