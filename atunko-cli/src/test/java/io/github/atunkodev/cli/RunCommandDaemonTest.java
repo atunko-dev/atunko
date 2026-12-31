@@ -199,7 +199,7 @@ class RunCommandDaemonTest {
         int exit = fixture.execute("run", "-r", RECIPE, "--project-dir", projectDir.toString(), "--dry-run");
 
         assertThat(exit).isZero();
-        assertThat(fixture.stderr()).doesNotContain("running in this process");
+        assertThat(fixture.stderr()).contains("Started an atunko daemon").doesNotContain("running in this process");
         assertThat(fixture.stdout()).contains("-import java.util.List;").contains("Nothing was written");
         assertThat(sourceNow()).isEqualTo(original);
     }

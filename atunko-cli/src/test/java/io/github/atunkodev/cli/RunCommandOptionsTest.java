@@ -70,6 +70,14 @@ class RunCommandOptionsTest {
     }
 
     @Test
+    @SVCs({"atunko:SVC_CLI_0012"})
+    void unknownOptionFailsWithoutSourcesToo() {
+        CommandLineFixture cli = run(1, "-r", RECIPE, "--option", "nope=1");
+
+        assertThat(cli.stderr()).contains("unknown option nope");
+    }
+
+    @Test
     @SVCs({"atunko:SVC_CLI_0011"})
     void dryRunPrintsTheDiffAndWritesNothing() throws IOException {
         Path file = source();

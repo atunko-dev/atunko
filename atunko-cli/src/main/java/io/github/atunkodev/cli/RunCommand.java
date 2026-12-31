@@ -241,12 +241,13 @@ public class RunCommand implements Runnable {
                 warn(project.warning());
             }
             List<SourceFile> sources = sourceParser.parse(projectDir, project);
+            // Also without sources: a recipe or option that does not exist is an error wherever it is run.
+            ExecutionResult result = effectiveEngine().execute(entries, sources).orThrow();
             if (sources.isEmpty()) {
                 out.println("No source files found in " + projectDir);
                 out.flush();
                 return;
             }
-            ExecutionResult result = effectiveEngine().execute(entries, sources).orThrow();
             result.warnings().forEach(this::warn);
             changes = result.changes();
         }
