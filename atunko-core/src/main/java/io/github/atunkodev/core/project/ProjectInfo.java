@@ -243,6 +243,22 @@ public record ProjectInfo(
         }
     }
 
+    /**
+     * Whether a module has a Kotlin source directory that this description does not list, because it was created
+     * after the scan. Adding one changes no build file.
+     */
+    boolean lacksKotlinDir() {
+        if (wholeDirectory) {
+            return false;
+        }
+        Set<Path> listed =
+                allSourceAndResourceDirs().stream().map(ProjectInfo::realPath).collect(Collectors.toSet());
+        return modules.stream()
+                .flatMap(m -> subdirectories(realPath(m.dir()).resolve("src")))
+                .map(set -> set.resolve("kotlin"))
+                .anyMatch(dir -> Files.isDirectory(dir) && !listed.contains(realPath(dir)));
+    }
+
     private static String extension(Path file) {
         String name = file.getFileName().toString();
         return name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);

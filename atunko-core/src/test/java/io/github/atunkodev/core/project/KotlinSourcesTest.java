@@ -65,6 +65,28 @@ class KotlinSourcesTest {
                 .anySatisfy(source -> assertThat(source).contains("foo.renamed()"));
     }
 
+    @Test
+    @SVCs({"atunko:SVC_CORE_0031"})
+    void aKotlinDirectoryCreatedDuringASessionIsFoundByTheNextRun() throws IOException {
+        write("src/main/java/a/Foo.java", "package a; public class Foo {}");
+        ProjectScanner scanner = root -> new ProjectInfo(
+                List.of(new ProjectModule(root, SourceSetConvention.complete(root, List.of()), List.of())),
+                List.of(),
+                Map.of(),
+                List.of(),
+                ScanInputs.NONE,
+                false,
+                null,
+                null);
+        ProjectInfo scanned = scanner.scan(dir);
+        ParsedSourcesCache cache = new ParsedSourcesCache(ProjectSourceParser.uncached(), true, scanner);
+        assertThat(cache.get(dir, scanned).sources()).hasSize(1);
+
+        write("src/main/kotlin/b/Bar.kt", "package b");
+
+        assertThat(cache.get(dir, scanned).sources()).hasSize(2);
+    }
+
     private Path write(String file, String content) throws IOException {
         Path path = dir.resolve(file);
         Files.createDirectories(path.getParent());

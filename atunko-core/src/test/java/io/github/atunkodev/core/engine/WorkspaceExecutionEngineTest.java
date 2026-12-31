@@ -131,6 +131,8 @@ class WorkspaceExecutionEngineTest {
         WorkspaceExecutionResult result = new WorkspaceExecutionEngine(failing, new ParsedSourcesCache(emptyParser()))
                 .execute(RECIPE, new Workspace(dir, List.of(project)));
 
+        assertThat(result.results().getFirst().succeeded()).isFalse();
+        assertThat(result.results().getFirst().failure()).isInstanceOf(RecipeExecutionException.class);
         assertThat(result.results().getFirst().warnings())
                 .singleElement()
                 .asString()

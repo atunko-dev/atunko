@@ -109,7 +109,9 @@ public class ParsedSourcesCache {
     private ProjectInfo upToDate(Path projectDir, ProjectInfo scanned) {
         return scans.compute(projectDir, (dir, last) -> {
                     Scan scan = last != null && last.requested().equals(scanned) ? last : new Scan(scanned, scanned);
-                    return scan.current().scanInputs().changed() ? new Scan(scanned, scanner.scan(dir)) : scan;
+                    boolean stale = scan.current().scanInputs().changed()
+                            || scan.current().lacksKotlinDir();
+                    return stale ? new Scan(scanned, scanner.scan(dir)) : scan;
                 })
                 .current();
     }
