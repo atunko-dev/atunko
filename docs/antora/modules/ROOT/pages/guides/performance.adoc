@@ -1,9 +1,18 @@
 = Faster repeated runs
 :description: How atunko remembers a parsed project, and how to configure the daemon.
 
-Reading and parsing a project takes much longer than running a recipe on it. atunko therefore keeps the parsed project in memory, and reads it again only when something has changed.
+Reading and parsing a project takes much longer than running a recipe on it. atunko therefore keeps the parsed project on disk and in memory, and parses it again only when something has changed.
 
 For example, _Remove unused imports_ on atunko's own source code took 52 seconds the first time and 1.6 seconds when it was repeated.
+
+[#disk-cache]
+== Between runs
+
+Every parse is saved under `~/.cache/atunko/lst`, and the next atunko process that finds the project unchanged loads it instead of parsing: `run` with or without a daemon, a restarted daemon, workspace runs, the terminal UI and the web UI. The build is still read first.
+
+A saved parse is used only when nothing the parse read has changed: the content of every file, the libraries, and the atunko, OpenRewrite and Java versions. Each project keeps one. Nothing is saved when a `pom.xml` of the build doesn't resolve, because it may resolve next time, or when the parse holds a repository password, which is never written to disk.
+
+The entries contain your source code. Only your user can access the directory, and you can delete it at any time. Entries of projects you no longer use stay until you do.
 
 == In the terminal and web UI
 
@@ -73,7 +82,7 @@ java -Datunko.daemon.max-heap=2g -jar atunko.jar run -r <recipe> --project-dir .
 
 | `atunko.lst.cache.disabled`
 | `false`
-| `true` makes the terminal and web UI parse the project on every run. It has no effect on a daemon. Use `--no-daemon` for that.
+| `true` parses the project on every run, without saving the parse or using a daemon.
 |===
 
 xref:reference/system-properties.adoc[] lists all properties.

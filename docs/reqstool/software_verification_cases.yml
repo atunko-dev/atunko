@@ -2552,6 +2552,56 @@ cases:
       THEN no change is applied
     revision: "0.1.0"
 
+  - id: SVC_CORE_0028
+    requirement_ids: ["CORE_0028"]
+    title: A second parser reads the saved parse
+    verification: automated-test
+    description: |
+      GIVEN a project parsed once
+      WHEN another parser parses it
+      THEN it returns the saved trees, printing the same as a fresh parse
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.1
+    requirement_ids: ["CORE_0028.1"]
+    title: A changed file is parsed again
+    verification: automated-test
+    description: |
+      GIVEN a saved parse
+      WHEN a file of the project changes
+      THEN the project is parsed again and only the new entry is kept
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.2
+    requirement_ids: ["CORE_0028.2"]
+    title: A damaged entry does not fail the run
+    verification: automated-test
+    description: |
+      GIVEN a saved parse
+      WHEN the entry is damaged, or its directory is inspected
+      THEN the project is parsed again, and only the owner can access the directory
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.3
+    requirement_ids: ["CORE_0028.3"]
+    title: The disabled cache saves nothing
+    verification: automated-test
+    description: |
+      GIVEN the LST cache is disabled
+      WHEN a project is parsed
+      THEN nothing is written
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.4
+    requirement_ids: ["CORE_0028.4"]
+    title: A repository password is not written
+    verification: automated-test
+    description: |
+      GIVEN a tree or marker that holds a repository with a password
+      WHEN it is written to the cache
+      THEN writing fails and nothing is kept
+    revision: "0.1.0"
+
   - id: SVC_CORE_0010.6
     requirement_ids: ["CORE_0010.6"]
     title: A workspace run names the projects it leaves out

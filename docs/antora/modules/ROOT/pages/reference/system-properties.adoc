@@ -22,7 +22,7 @@ See xref:guides/performance.adoc[]. A daemon keeps the settings it was started w
 | `atunko.daemon.idle-timeout` | `PT30M` | How long an idle daemon stays, in seconds or as a duration
 | `atunko.daemon.max` | `3` | How many daemons to keep
 | `atunko.daemon.max-heap` | Java's default | The most memory for each daemon, such as `2g`
-| `atunko.lst.cache.disabled` | `false` | `true` makes the terminal and web UI parse the project on every run. For the command line, use `--no-daemon`
+| `atunko.lst.cache.disabled` | `false` | `true` parses the project on every run, without saving the parse or using a daemon
 |===
 
 == Gradle
@@ -43,6 +43,6 @@ See xref:reference/files.adoc[].
 | Property | Default | Meaning
 
 | `atunko.config.dir` | `~/.config/atunko` | Your configuration, except `theme.tcss`
-| `atunko.cache.dir` | `~/.cache/atunko` | Downloaded recipe modules
+| `atunko.cache.dir` | `~/.cache/atunko` | Downloaded recipe modules and saved parses
 | `atunko.daemon.registry.dir` | `~/.local/state/atunko/daemons` | Daemon state and logs
 |===
