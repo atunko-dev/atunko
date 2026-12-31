@@ -44,7 +44,6 @@ public class WorkspaceResultsDialog extends Dialog {
         add(grid);
 
         Button closeButton = new Button("Close", VaadinIcon.CLOSE.create(), e -> close());
-        closeButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
         getFooter().add(closeButton);
     }
 
@@ -55,7 +54,7 @@ public class WorkspaceResultsDialog extends Dialog {
                     pr.result().changes().isEmpty() ? "View Warnings" : "View Diff",
                     pr.result().changes().isEmpty() ? VaadinIcon.WARNING.create() : VaadinIcon.CODE.create(),
                     e -> new DiffDialog(pr.result(), dryRun).open());
-            viewButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+            viewButton.addThemeVariants(ButtonVariant.SMALL);
             return viewButton;
         } else if (pr.succeeded()) {
             return new Span("No changes");
@@ -69,7 +68,7 @@ public class WorkspaceResultsDialog extends Dialog {
             ExecutionResult warnings = new ExecutionResult(List.of(), List.of(), pr.warnings());
             Button viewButton = new Button(
                     "View Warnings", VaadinIcon.WARNING.create(), e -> new DiffDialog(warnings, dryRun).open());
-            viewButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+            viewButton.addThemeVariants(ButtonVariant.SMALL);
             return new HorizontalLayout(message, viewButton);
         }
     }

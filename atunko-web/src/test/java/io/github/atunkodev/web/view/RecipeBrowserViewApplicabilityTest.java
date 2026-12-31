@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.mvysny.kaributesting.v10.MockVaadin;
 import com.github.mvysny.kaributesting.v10.Routes;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.badge.Badge;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import io.github.atunkodev.core.AppServices;
@@ -79,17 +80,12 @@ class RecipeBrowserViewApplicabilityTest {
 
         assertThat(cell).isInstanceOf(HorizontalLayout.class);
         HorizontalLayout row = (HorizontalLayout) cell;
-        List<Span> spans = row.getChildren()
-                .filter(Span.class::isInstance)
-                .map(Span.class::cast)
-                .toList();
-        assertThat(spans).hasSize(2);
-        assertThat(spans.get(0).getText()).isEqualTo("Change Maven property value");
-        assertThat(spans.get(0).getStyle().get("color")).isEqualTo("var(--lumo-disabled-text-color)");
-        assertThat(spans.get(1).getText()).isEqualTo("needs Maven");
-        assertThat(spans.get(1).getElement().getThemeList()).contains("badge");
-        assertThat(spans.get(1).getTitle())
-                .hasValueSatisfying(t -> assertThat(t).contains("Requires Maven build model"));
+        Span name = (Span) row.getComponentAt(0);
+        assertThat(name.getText()).isEqualTo("Change Maven property value");
+        assertThat(name.getClassNames()).contains("atunko-muted");
+        Badge badge = (Badge) row.getComponentAt(1);
+        assertThat(badge.getText()).isEqualTo("needs Maven");
+        assertThat(badge.getElement().getAttribute("title")).contains("Requires Maven build model");
     }
 
     @Test
@@ -102,7 +98,7 @@ class RecipeBrowserViewApplicabilityTest {
         assertThat(cell).isInstanceOf(Span.class);
         Span name = (Span) cell;
         assertThat(name.getText()).isEqualTo("Remove unused imports");
-        assertThat(name.getStyle().get("color")).isNull();
+        assertThat(name.getClassNames()).doesNotContain("atunko-muted");
     }
 
     @Test

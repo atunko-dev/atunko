@@ -10,6 +10,7 @@ window.atunkoDiff = {
             outputFormat: outputFormat || 'side-by-side',
             renderNothingWhenEmpty: false,
             diffStyle: 'char',
+            colorScheme: 'auto',
         });
         ui.draw();
     },

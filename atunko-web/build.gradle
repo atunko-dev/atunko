@@ -8,6 +8,14 @@ vaadin {
     productionMode = true
 }
 
+// The logo and icon are the ones in docs/brand, not copies of them
+tasks.named('processResources') {
+    from(rootProject.file('docs/brand')) {
+        include 'atunko-lockup-light.svg', 'atunko-lockup-dark.svg', 'atunko-icon.svg'
+        into 'META-INF/resources/brand'
+    }
+}
+
 dependencies {
     api project(':atunko-core')
 

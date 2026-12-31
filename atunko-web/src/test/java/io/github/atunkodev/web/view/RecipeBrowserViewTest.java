@@ -1091,7 +1091,7 @@ class RecipeBrowserViewTest {
     void exportButtonHasCorrectThemeVariants() {
         RecipeBrowserView view = setupView(List.of(ALPHA));
 
-        assertThat(view.getExportButton().getThemeNames()).contains("small", "primary");
+        assertThat(view.getExportButton().getThemeNames()).containsExactly("tertiary");
     }
 
     // ==========================================================================

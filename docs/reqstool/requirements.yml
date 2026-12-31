@@ -2419,3 +2419,31 @@ requirements:
       requirement_ids: ["CORE_0029"]
     categories: [functional-suitability]
     revision: 0.1.0
+
+  - id: WEB_0005
+    title: "Web UI — Visual Design"
+    significance: shall
+    description: >-
+      The Web UI shall present a consistent visual design in the atunko brand
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: WEB_0005.1
+    title: "Web UI — Theme"
+    significance: shall
+    description: >-
+      The Web UI shall use the Aura theme with the brand teal as accent colour, and follow the light or dark preference of the browser
+    references:
+      requirement_ids: ["WEB_0005"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: WEB_0005.2
+    title: "Web UI — Action Hierarchy"
+    significance: shall
+    description: >-
+      The main view of the Web UI shall style only the preview action, Dry Run, as its primary action
+    references:
+      requirement_ids: ["WEB_0005"]
+    categories: [interaction-capability]
+    revision: 0.1.0

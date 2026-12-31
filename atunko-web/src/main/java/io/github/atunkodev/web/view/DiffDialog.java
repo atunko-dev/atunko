@@ -2,7 +2,6 @@ package io.github.atunkodev.web.view;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.dependency.NpmPackage;
@@ -74,7 +73,6 @@ public class DiffDialog extends Dialog {
         }
 
         Button closeButton = new Button("Close", VaadinIcon.CLOSE.create(), e -> close());
-        closeButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
         getFooter().add(closeButton);
     }
 
@@ -109,7 +107,7 @@ public class DiffDialog extends Dialog {
         panel.setHeightFull();
         panel.setPadding(false);
         panel.setSpacing(false);
-        panel.getStyle().set("border-right", "1px solid var(--lumo-contrast-20pct)");
+        panel.getStyle().set("border-right", "1px solid var(--vaadin-border-color-secondary)");
 
         TextField filter = new TextField();
         filter.setPlaceholder("Filter files...");
@@ -153,34 +151,21 @@ public class DiffDialog extends Dialog {
                 change.path().getParent() != null ? change.path().getParent().toString() : "";
 
         Div item = new Div();
-        item.getStyle()
-                .set("padding", "6px 12px")
-                .set("cursor", "pointer")
-                .set("border-bottom", "1px solid var(--lumo-contrast-10pct)")
-                .set("border-left", selected ? "3px solid var(--lumo-primary-color)" : "3px solid transparent")
-                .set("background-color", selected ? "var(--lumo-primary-color-10pct)" : "transparent");
+        item.addClassName("atunko-file");
+        if (selected) {
+            item.addClassName("atunko-file-selected");
+        }
 
         if (!dir.isEmpty()) {
             Div dirLabel = new Div();
             dirLabel.setText(dir);
-            dirLabel.getStyle()
-                    .set("font-size", "11px")
-                    .set("color", "var(--lumo-secondary-text-color)")
-                    .set("white-space", "nowrap")
-                    .set("overflow", "hidden")
-                    .set("text-overflow", "ellipsis");
+            dirLabel.addClassNames("atunko-file-dir", "atunko-secondary");
             item.add(dirLabel);
         }
 
         Div nameLabel = new Div();
         nameLabel.setText(fileName);
-        nameLabel
-                .getStyle()
-                .set("font-family", "monospace")
-                .set("font-size", "12px")
-                .set("white-space", "nowrap")
-                .set("overflow", "hidden")
-                .set("text-overflow", "ellipsis");
+        nameLabel.addClassName("atunko-file-name");
         item.add(nameLabel);
 
         item.addClickListener(e -> selectChange(change));

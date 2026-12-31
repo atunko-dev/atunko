@@ -58,11 +58,13 @@ public class ExportConfigDialog extends Dialog {
         setCloseOnOutsideClick(true);
 
         formatSelector = new RadioButtonGroup<>();
+        formatSelector.setLabel("Build tool");
         formatSelector.setItems(ExportFormat.GRADLE, ExportFormat.MAVEN);
         formatSelector.setValue(ExportFormat.GRADLE);
         formatSelector.setItemLabelGenerator(f -> f == ExportFormat.GRADLE ? "Gradle" : "Maven");
 
         modeSelector = new RadioButtonGroup<>();
+        modeSelector.setLabel("Output");
         modeSelector.setItems(ExportMode.MINIMAL, ExportMode.FULL);
         modeSelector.setValue(ExportMode.MINIMAL);
         modeSelector.setItemLabelGenerator(
@@ -74,7 +76,7 @@ public class ExportConfigDialog extends Dialog {
         snippetArea.setMinHeight("220px");
 
         copyButton = new Button("Copy to Clipboard", VaadinIcon.COPY.create());
-        copyButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        copyButton.addThemeVariants(ButtonVariant.PRIMARY);
 
         if (this.selectedRecipes.isEmpty()) {
             snippetArea.setValue("No recipes selected.");
@@ -97,10 +99,10 @@ public class ExportConfigDialog extends Dialog {
         add(new VerticalLayout(selectors, snippetArea));
 
         Button closeButton = new Button("Close", VaadinIcon.CLOSE.create());
-        closeButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        closeButton.addThemeVariants(ButtonVariant.TERTIARY);
         closeButton.addClickListener(e -> close());
 
-        getFooter().add(new HorizontalLayout(copyButton, closeButton));
+        getFooter().add(new HorizontalLayout(closeButton, copyButton));
     }
 
     private void updateSnippet() {
