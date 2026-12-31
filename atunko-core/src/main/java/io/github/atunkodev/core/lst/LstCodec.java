@@ -2,16 +2,23 @@ package io.github.atunkodev.core.lst;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.core.StreamWriteConstraints;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.cfg.MapperConfig;
 import com.fasterxml.jackson.databind.deser.std.FromStringDeserializer;
 import com.fasterxml.jackson.databind.introspect.Annotated;
@@ -34,6 +41,7 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.Constructor;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
@@ -41,6 +49,7 @@ import java.util.concurrent.FutureTask;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import org.openrewrite.SourceFile;
+import org.openrewrite.maven.tree.MavenRepository;
 
 /**
  * Writes parsed LSTs to a file and reads them back without parsing.
@@ -89,6 +98,30 @@ public class LstCodec {
             try (InputStream raw = new BufferedInputStream(Files.newInputStream(file));
                     InputStream in = gzip ? new GZIPInputStream(raw) : raw) {
                 return mapper.readerFor(SOURCES).readValue(in);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    /** Writes any value made of OpenRewrite objects, such as the markers of a project. */
+    public void writeValue(Object value, Path file) {
+        onDeepStack(() -> {
+            try (OutputStream raw = new BufferedOutputStream(Files.newOutputStream(file));
+                    OutputStream out = gzip ? new GZIPOutputStream(raw) : raw) {
+                mapper.writeValue(out, value);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return null;
+        });
+    }
+
+    public <T> T readValue(Path file, Class<T> type) {
+        return onDeepStack(() -> {
+            try (InputStream raw = new BufferedInputStream(Files.newInputStream(file));
+                    InputStream in = gzip ? new GZIPInputStream(raw) : raw) {
+                return mapper.readValue(in, type);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -172,7 +205,43 @@ public class LstCodec {
         @Override
         public void setupModule(SetupContext context) {
             super.setupModule(context);
+            context.setMixInAnnotations(MavenRepository.class, RepositoryMixin.class);
             context.appendAnnotationIntrospector(new FullConstructorIntrospector());
+        }
+    }
+
+    /**
+     * OpenRewrite marks the widest constructor of MavenRepository as ignored, which would leave no way to read one.
+     * Also
+     * refuses to write a tree or marker that holds a repository password, so that no password ends up in a cache.
+     */
+    private abstract static class RepositoryMixin {
+        // OpenRewrite never writes the two, which would read back a repository without its credentials.
+        @JsonProperty(access = JsonProperty.Access.AUTO)
+        private String username;
+
+        @JsonProperty(access = JsonProperty.Access.AUTO)
+        @JsonSerialize(using = RefusePassword.class)
+        private String password;
+
+        @JsonIgnore(false)
+        RepositoryMixin(
+                String id,
+                String uri,
+                String releases,
+                String snapshots,
+                boolean knownToExist,
+                String username,
+                String password,
+                Duration timeout,
+                Boolean deriveMetadataIfMissing) {}
+    }
+
+    private static final class RefusePassword extends JsonSerializer<String> {
+        @Override
+        public void serialize(String value, JsonGenerator generator, SerializerProvider serializers)
+                throws IOException {
+            throw JsonMappingException.from(generator, "Not writing a repository password to disk");
         }
     }
 

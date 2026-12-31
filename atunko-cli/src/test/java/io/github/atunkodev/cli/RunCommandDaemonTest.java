@@ -134,6 +134,22 @@ class RunCommandDaemonTest {
     }
 
     @Test
+    @Timeout(300)
+    @SVCs({"atunko:SVC_CORE_0028.3"})
+    void disabledCacheStartsNoDaemon() {
+        System.setProperty("atunko.lst.cache.disabled", "true");
+        try {
+            CommandLineFixture fixture = CommandLineFixture.create();
+            int exit = fixture.execute("run", "-r", RECIPE, "--project-dir", projectDir.toString());
+
+            assertThat(exit).isZero();
+            assertThat(new DaemonRegistry(registryDir).list()).isEmpty();
+        } finally {
+            System.clearProperty("atunko.lst.cache.disabled");
+        }
+    }
+
+    @Test
     @Timeout(600)
     void announcesTheDaemonItStarted() {
         CommandLineFixture fixture = CommandLineFixture.create();
