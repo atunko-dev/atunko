@@ -134,6 +134,22 @@ class RunCommandDaemonTest {
     }
 
     @Test
+    @Timeout(300)
+    @SVCs({"atunko:SVC_CORE_0028.3"})
+    void disabledCacheStartsNoDaemon() {
+        System.setProperty("atunko.lst.cache.disabled", "true");
+        try {
+            CommandLineFixture fixture = CommandLineFixture.create();
+            int exit = fixture.execute("run", "-r", RECIPE, "--project-dir", projectDir.toString());
+
+            assertThat(exit).isZero();
+            assertThat(new DaemonRegistry(registryDir).list()).isEmpty();
+        } finally {
+            System.clearProperty("atunko.lst.cache.disabled");
+        }
+    }
+
+    @Test
     @Timeout(600)
     void announcesTheDaemonItStarted() {
         CommandLineFixture fixture = CommandLineFixture.create();
@@ -171,6 +187,21 @@ class RunCommandDaemonTest {
         assertThat(new DaemonRegistry(registryDir).list())
                 .as("the daemon builds its environment from its own classpath and would not see this recipe")
                 .isEmpty();
+    }
+
+    @Test
+    @Timeout(600)
+    @SVCs({"atunko:SVC_CLI_0011"})
+    void dryRunThroughTheDaemonWritesNothing() throws Exception {
+        String original = sourceNow();
+
+        CommandLineFixture fixture = CommandLineFixture.create();
+        int exit = fixture.execute("run", "-r", RECIPE, "--project-dir", projectDir.toString(), "--dry-run");
+
+        assertThat(exit).isZero();
+        assertThat(fixture.stderr()).contains("Started an atunko daemon").doesNotContain("running in this process");
+        assertThat(fixture.stdout()).contains("-import java.util.List;").contains("Nothing was written");
+        assertThat(sourceNow()).isEqualTo(original);
     }
 
     private static int unusedPort() {

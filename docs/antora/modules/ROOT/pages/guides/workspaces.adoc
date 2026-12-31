@@ -1,0 +1,93 @@
+= Work on many projects
+:description: Run the same recipes on every Maven and Gradle project below a directory.
+
+A _workspace_ is a directory with several projects in it, for example the directory where you keep all your clones. atunko finds the projects and runs the same recipes on each of them.
+
+== See what is found
+
+[source,bash]
+----
+atunko list --workspace ~/projects
+----
+
+[source,text]
+----
+Projects in workspace /home/me/projects:
+  /home/me/projects/billing
+  /home/me/projects/shop
+----
+
+== Run
+
+[tabs]
+====
+Command line::
++
+[source,bash]
+----
+atunko run -r org.openrewrite.java.RemoveUnusedImports --workspace ~/projects
+----
++
+[source,text]
+----
+Project                                             Changes  Status
+----------------------------------------------------------------------
+billing                                                   1  PASS
+shop                                                      2  PASS
+----------------------------------------------------------------------
+Total: 2 project(s), 3 change(s), 0 failure(s)
+----
+
+Terminal UI::
++
+[source,bash]
+----
+atunko tui --workspace ~/projects
+----
++
+Select recipes as usual. The run dialog lists the projects, and the result shows the changes for each one.
+
+Web UI::
++
+[source,bash]
+----
+atunko webui --workspace ~/projects
+----
++
+Choose projects with the check boxes at the top of the page.
+====
+
+One project that fails doesn't stop the others. On the command line, the exit code is `1` if any project failed. Projects that <<unreadable,can't be read>> don't count.
+
+[#discovery]
+== How projects are found
+
+atunko looks through the directory and everything below it. A directory is a project if it has a `pom.xml`, `settings.gradle(.kts)` or `build.gradle(.kts)`.
+
+* The modules of a Maven or Gradle multi-module build belong to that build, and aren't listed on their own.
+* `build`, `target`, `node_modules` and hidden directories are skipped.
+
+=== Leave out a directory
+
+Put an empty file named `.atunkoignore` in it:
+
+[source,bash]
+----
+touch ~/projects/old-experiments/.atunkoignore
+----
+
+[#unreadable]
+=== Projects that can't be read
+
+`atunko list --workspace` shows every directory with a build file. When you run recipes, a project whose build can't be read is left out. `atunko run` names it, with the reason:
+
+[source,text]
+----
+Warning: Project skipped, its build could not be read: <directory>: <reason>
+----
+
+The terminal UI and web UI show the same message with the results of a run.
+
+== Undo
+
+With `--git-checkpoint`, atunko makes a checkpoint in each project right before it changes that project. See xref:guides/undo.adoc[].

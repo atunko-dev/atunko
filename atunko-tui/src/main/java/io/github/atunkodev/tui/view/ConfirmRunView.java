@@ -79,6 +79,10 @@ public final class ConfirmRunView implements TuiView {
             return (StyledElement<?>) ExportConfigView.render(controller);
         }
 
+        if (controller.isShowOptions()) {
+            return (StyledElement<?>) RecipeOptionsView.render(controller);
+        }
+
         List<DisplayRow> displayRows = controller.runDisplayRows();
         Set<String> selected = controller.selectedRecipes();
         if (displayRows.isEmpty()) {
@@ -156,6 +160,10 @@ public final class ConfirmRunView implements TuiView {
 
     private static EventResult handleKeyEvent(
             TuiController controller, boolean hasRecipes, dev.tamboui.tui.event.KeyEvent event) {
+        // The option editor takes its own keys; this screen's `q`, Esc and `r` must not act behind it.
+        if (controller.isShowOptions()) {
+            return EventResult.UNHANDLED;
+        }
         if (controller.isShowHelp()) {
             controller.toggleHelp();
             return EventResult.HANDLED;

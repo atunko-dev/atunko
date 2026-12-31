@@ -5,11 +5,16 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
+import io.github.atunkodev.core.project.SessionHolder;
 import io.github.reqstool.annotations.Requirements;
+import java.util.List;
 
 @Requirements({"atunko:WEB_0002.2", "atunko:WEB_0002.3"})
 public class WorkspaceResultsDialog extends Dialog {
@@ -35,6 +40,7 @@ public class WorkspaceResultsDialog extends Dialog {
                 .setAutoWidth(true);
         grid.addComponentColumn(pr -> buildDetailsCell(pr, dryRun)).setHeader("Details");
         grid.setAllRowsVisible(true);
+        SessionHolder.getWorkspaceWarnings().forEach(warning -> add(new Div(warning)));
         add(grid);
 
         Button closeButton = new Button("Close", VaadinIcon.CLOSE.create(), e -> close());
@@ -56,7 +62,15 @@ public class WorkspaceResultsDialog extends Dialog {
         } else {
             Throwable f = pr.failure();
             String msg = f.getMessage() != null ? f.getMessage() : f.getClass().getSimpleName();
-            return new Span(msg.length() > 120 ? msg.substring(0, 120) + "…" : msg);
+            Span message = new Span(msg.length() > 120 ? msg.substring(0, 120) + "…" : msg);
+            if (pr.warnings().isEmpty()) {
+                return message;
+            }
+            ExecutionResult warnings = new ExecutionResult(List.of(), List.of(), pr.warnings());
+            Button viewButton = new Button(
+                    "View Warnings", VaadinIcon.WARNING.create(), e -> new DiffDialog(warnings, dryRun).open());
+            viewButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+            return new HorizontalLayout(message, viewButton);
         }
     }
 }

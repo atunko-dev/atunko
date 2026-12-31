@@ -1,0 +1,101 @@
+= Quick start
+:description: Find a recipe, preview it and run it on your own project in five minutes.
+
+This page takes you from a search to a changed file. It uses the recipe _Remove unused imports_, which is safe to try on any Java project.
+
+You need the xref:installation.adoc#command[`atunko` command] and a Maven or Gradle project. Commit your work first, so that you can see exactly what the recipe changed.
+
+== 1. Find a recipe
+
+[source,bash]
+----
+atunko search "unused"
+----
+
+[source,text]
+----
+org.openrewrite.java.RemoveUnusedImports - Remove imports for types that are not referenced. [...]
+org.openrewrite.maven.RemoveUnusedProperties - Detect and remove Maven property declarations [...]
+org.openrewrite.yaml.cleanup.RemoveUnused - Remove YAML mappings and sequence keys that have no value.
+
+3 recipe(s) found.
+----
+
+The first word of each line is the recipe's full name. You use it to run the recipe.
+
+== 2. Preview the change
+
+Open the terminal UI in your project:
+
+[source,bash]
+----
+cd /path/to/project
+atunko
+----
+
+. Press `/`, type `unused` and press `Enter`.
+. Press `Space` to select _Remove unused imports_.
+. Press `r` to open the run dialog.
+. Press `d` for a dry run. Nothing is written.
+
+.The files that would change
+image::tui-results.png[Dry run preview that lists two changed Java files,role=shot]
+
+Press `Enter` on a file to see it before and after.
+
+.One file, before and after
+image::tui-diff.png[Two panes with the same Java file before and after the run. Two imports are gone on the right,role=shot]
+
+Press `Esc` to go back to the list of files, and `Esc` again for the recipe browser.
+
+== 3. Run it
+
+The recipe is still selected. Press `r` to open the run dialog, and `r` again to write the changes. Or leave the terminal UI and run the recipe by name:
+
+[source,bash]
+----
+atunko run -r org.openrewrite.java.RemoveUnusedImports --project-dir .
+----
+
+[source,text]
+----
+Changed: src/main/java/com/example/shop/Cart.java
+Changed: src/main/java/com/example/shop/Price.java
+
+2 file(s) changed.
+----
+
+Look at the result with `git diff`, and undo it with `git restore .` if you don't want it.
+
+== 4. Get more recipes
+
+atunko comes with about 480 recipes. The well-known ones for Spring Boot, Java upgrades and testing have a licence that doesn't let atunko ship them, so you add them with a short file. See xref:recipes/modules.adoc[].
+
+== Where to go next
+
+[.cards]
+--
+[.card]
+****
+.xref:tui/index.adoc[Terminal UI]
+Every screen, filter and shortcut.
+****
+
+[.card]
+****
+.xref:guides/run-configurations.adoc[Save and share a run]
+Keep a set of recipes and their options in your repository.
+****
+
+[.card]
+****
+.xref:guides/workspaces.adoc[Work on many projects]
+Run one recipe on every project below a directory.
+****
+
+[.card]
+****
+.xref:guides/undo.adoc[Preview and undo changes]
+Dry runs and Git checkpoints.
+****
+--

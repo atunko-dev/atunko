@@ -1,0 +1,103 @@
+= Move a run to Maven or Gradle
+:description: Export selected recipes as configuration for OpenRewrite's own build plugins.
+
+When a set of recipes should be part of the build, or run for people who don't use atunko, export it to OpenRewrite's own Maven or Gradle plugin.
+
+== Export
+
+[tabs]
+====
+Command line::
++
+[source,bash]
+----
+atunko config export -f atunko/runs/cleanup.yml --maven
+----
++
+Use `--gradle` for Gradle. See xref:cli/config-export.adoc[`atunko config export`].
+
+Terminal UI::
++
+Press `x` in the run dialog. `m` and `g` switch between Maven and Gradle, and `Tab` between a snippet and a complete build file.
++
+image::tui-export.png[Export screen with a Maven plugin snippet,role=shot]
+
+Web UI::
++
+Select *Export*, choose the format, and select *Copy to Clipboard*.
+====
+
+== Add it to the build
+
+[tabs]
+====
+Maven::
++
+Paste the snippet into `<build><plugins>` in `pom.xml`:
++
+[source,xml]
+----
+<plugin>
+  <groupId>org.openrewrite.maven</groupId>
+  <artifactId>rewrite-maven-plugin</artifactId>
+  <version>6.46.1</version>
+  <configuration>
+    <activeRecipes>
+      <recipe>org.openrewrite.java.OrderImports</recipe>
+      <recipe>org.openrewrite.java.RemoveUnusedImports</recipe>
+    </activeRecipes>
+  </configuration>
+</plugin>
+----
++
+Preview with `mvn rewrite:dryRun`, and change the files with `mvn rewrite:run`.
+
+Gradle::
++
+The snippet doesn't include the plugin itself, so add that to `build.gradle` too. `--full` shows a complete file:
++
+[source,groovy]
+----
+plugins {
+    id 'java'
+    id 'org.openrewrite.rewrite' version '7.39.0'
+}
+
+repositories {
+    mavenCentral()
+}
+
+rewrite {
+    activeRecipe("org.openrewrite.java.OrderImports")
+    activeRecipe("org.openrewrite.java.RemoveUnusedImports")
+}
+----
++
+Preview with `./gradlew rewriteDryRun`, and change the files with `./gradlew rewriteRun`.
+====
+
+The export includes the modules that the recipes come from. If atunko doesn't know the module, for example for a recipe of your own, it leaves a comment where you have to add it.
+
+== Recipes with options
+
+The build plugins read options from a separate file. If a recipe has options, the export has a second part for you to save as `rewrite.yml` next to the build file:
+
+[source,yaml]
+.rewrite.yml
+----
+type: "specs.openrewrite.org/v1beta/recipe"
+name: "io.github.atunkodev.ExportedRecipes"
+displayName: "Recipes exported by atunko"
+description: "Runs the exported recipes with their options."
+recipeList:
+- "org.openrewrite.java.RemoveUnusedImports"
+- org.openrewrite.java.ChangePackage:
+    oldPackageName: "com.example.shop"
+    newPackageName: "com.example.store"
+----
+
+On the command line, `--rewrite-yml rewrite.yml` writes that file for you.
+
+== Plugin versions
+
+atunko exports the newest plugin versions that work with libraries on Maven Central: 6.46.1 for Maven and 7.39.0 for Gradle. Newer ones need a version of OpenRewrite that isn't published there.

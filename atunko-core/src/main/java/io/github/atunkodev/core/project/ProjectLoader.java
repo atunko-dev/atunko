@@ -22,7 +22,7 @@ public final class ProjectLoader {
             return ProjectInfo.ofDirectory(projectDir, null);
         }
         try {
-            return ProjectScannerFactory.detect(projectDir).scan(projectDir);
+            return ScanCache.scan(projectDir, ProjectScannerFactory.detect(projectDir));
         } catch (RuntimeException e) {
             return ProjectInfo.ofDirectory(
                     projectDir,

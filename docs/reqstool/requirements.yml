@@ -71,8 +71,8 @@ requirements:
     significance: shall
     description: >-
       The Web UI shall support multi-select with cascade-both-ways checkbox logic:
-      selecting a parent selects all children; selecting all children selects the parent;
-      deselecting one child puts the parent into indeterminate state
+      selecting a parent selects all children; checking all children under a parent selects
+      that parent and no other; deselecting one child puts the parent into indeterminate state
     references:
       requirement_ids: ["WEB_0001"]
     categories: [interaction-capability]
@@ -150,7 +150,7 @@ requirements:
     title: Web UI — Load Named Run Configuration
     significance: shall
     description: >-
-      The Web UI shall allow loading a saved run configuration from atunko/runs/*.yaml,
+      The Web UI shall allow loading a saved run configuration from atunko/runs/*.yaml or *.yml,
       resolving recipe names to available recipes and selecting them in the tree grid
     references:
       requirement_ids: ["WEB_0001"]
@@ -406,7 +406,8 @@ requirements:
     description: >-
       The TUI shall support cascade-both-ways checkbox selection for composite
       recipes: selecting a composite selects all transitive sub-recipes; selecting
-      all sub-recipes of a composite auto-selects the composite; deselecting any
+      all sub-recipes under a composite auto-selects that composite and no other;
+      deselecting any
       sub-recipe without deselecting all puts the composite in an indeterminate
       (partial) visual state
     references:
@@ -769,7 +770,7 @@ requirements:
     description: >-
       The run subcommand should accept a --git-checkpoint flag that creates the
       safety checkpoint before execution and prints the stash reference together
-      with the restore command; when the target is not a git repository the command
+      with the restore command on stderr; when the target is not a git repository the command
       should print a clear message and continue without a checkpoint
     references:
       requirement_ids: ["CORE_0006"]
@@ -1825,6 +1826,40 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CLI_0010
+    title: CLI — Run a Run Configuration
+    significance: shall
+    description: >-
+      The run command shall execute the recipes of a saved run configuration file, in order and
+      with their options, against a project or a workspace, and shall refuse a configuration it
+      cannot execute as written
+    references:
+      requirement_ids: ["CLI_0003", "CORE_0008"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CLI_0011
+    title: CLI — Dry Run
+    significance: shall
+    description: >-
+      On request the run command shall show the changes a run would make as unified diffs and
+      shall write nothing to the project
+    references:
+      requirement_ids: ["CLI_0003"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: CLI_0012
+    title: CLI — Recipe Options
+    significance: shall
+    description: >-
+      The run command shall accept values for the options of the recipe it runs, with several
+      values of a list option separated by commas
+    references:
+      requirement_ids: ["CLI_0003"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
   # TUI layout and interaction baseline requirements
   - id: TUI_0009
     title: TUI — Shared View Contract
@@ -2143,6 +2178,40 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CORE_0025.5
+    title: "Core — Configuration Outside Source Sets"
+    significance: shall
+    description: >-
+      For a scanned build, the YAML, JSON, XML, properties and TOML files outside the source
+      sets, such as CI workflows, shall be parsed too, leaving out build output, hidden tool
+      directories and projects of their own inside the project
+    references:
+      requirement_ids: ["CORE_0025"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0010.6
+    title: "Core — Unreadable Projects Are Reported"
+    significance: shall
+    description: >-
+      A workspace scan shall report every project it leaves out because its build cannot be
+      read, with the reason, and the run command, the TUI and the web UI shall show them
+    references:
+      requirement_ids: ["CORE_0010"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: CLI_0013
+    title: "CLI — Version"
+    significance: shall
+    description: >-
+      `atunko --version` shall print the version of the tool, or say that it is a development
+      build when it carries none
+    references:
+      requirement_ids: ["CLI_0001"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
   - id: CLI_0003.1
     title: "CLI — Run Parses the Complete Project"
     significance: shall
@@ -2194,8 +2263,8 @@ requirements:
     significance: shall
     description: >-
       Warnings that a recipe attaches to files shall be part of the result, each once
-      with the recipe, the file and the reason, and the CLI, with or without a daemon,
-      the TUI and the Web UI shall show them
+      with the recipe, the file and the reason, also when the run fails, and the CLI, with
+      or without a daemon, the TUI and the Web UI shall show them
     references:
       requirement_ids: ["CORE_0024", "CORE_0024.8"]
     categories: [functional-suitability]
@@ -2228,4 +2297,125 @@ requirements:
     references:
       requirement_ids: ["CORE_0026"]
     categories: [performance-efficiency]
+    revision: 0.1.0
+
+  - id: CORE_0023.10
+    title: "Core — Daemon From Another Build Is Replaced"
+    significance: shall
+    description: >-
+      A daemon started by an earlier build of a snapshot version shall not be reused
+    references:
+      requirement_ids: ["CORE_0023.4"]
+    categories: [reliability]
+    revision: 0.1.0
+
+  - id: CORE_0023.11
+    title: "Core — Daemon Gets the Model Repository Setting"
+    significance: shall
+    description: >-
+      A spawned daemon shall use the Gradle model repository configured for the client
+    references:
+      requirement_ids: ["CORE_0023"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: WEB_0001.19
+    title: "Web UI — Run Configuration Order Kept"
+    significance: shall
+    description: >-
+      The Web UI shall keep the recipe order of a loaded run configuration when
+      proposing the run order and when saving or exporting the configuration
+    references:
+      requirement_ids: ["WEB_0001.10", "WEB_0001.12"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: WEB_0001.20
+    title: "Web UI — A Failed Recipe Writes Nothing"
+    significance: shall
+    description: >-
+      The Web UI shall write no changes to a project when any recipe of the run fails
+      on it, and shall report the failure
+    references:
+      requirement_ids: ["WEB_0001.9"]
+    categories: [reliability]
+    revision: 0.1.0
+  # Saved parses (#11)
+  - id: CORE_0028
+    title: Core — Saved Parse Reuse
+    significance: shall
+    description: >-
+      A parse shall be saved to disk and reused by a later process for the same project, with the markers of the build and
+      the checkout applied anew
+    categories: [performance-efficiency]
+    revision: 0.1.0
+
+  - id: CORE_0028.1
+    title: Core — Saved Parse Invalidation
+    significance: shall
+    description: >-
+      A saved parse shall be reused only while the content of the project files, the classpath and the tool versions are
+      unchanged
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0028.2
+    title: Core — Saved Parse Safety
+    significance: shall
+    description: >-
+      Saved parses shall be accessible to their owner only, and one that cannot be read or written shall cost a parse
+      instead of failing the run
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [security]
+    revision: 0.1.0
+
+  - id: CORE_0028.3
+    title: Core — Saved Parse Disable
+    significance: shall
+    description: >-
+      Nothing shall be saved or reused when the LST cache is disabled
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0028.4
+    title: Core — No Passwords In The Cache
+    significance: shall
+    description: >-
+      A repository password shall never be written to the cache
+    references:
+      requirement_ids: ["CORE_0028"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0029
+    title: Core — Saved Build Scan
+    significance: shall
+    description: >-
+      A scan of an unchanged build shall be reused across processes instead of asking the build tool again
+    categories: [performance-efficiency]
+    revision: 0.1.0
+
+  - id: CORE_0029.1
+    title: Core — Saved Build Scan Freshness
+    significance: shall
+    description: >-
+      A saved build scan shall not be reused when a build input, local jar, source directory, user build setting or classpath jar changed, or when it is 24 hours old
+    references:
+      requirement_ids: ["CORE_0029"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0029.2
+    title: Core — Saved Build Scan Failures
+    significance: shall
+    description: >-
+      A scan with a warning shall not be saved, and an unreadable saved scan shall lead to a new scan
+    references:
+      requirement_ids: ["CORE_0029"]
+    categories: [functional-suitability]
     revision: 0.1.0

@@ -1,0 +1,5 @@
+| `--recipe-jar <path>`
+| Add a jar with your own recipes. Repeatable. See xref:recipes/your-own.adoc[].
+
+| `--recipes-file <path>`
+| Add a YAML file with your own recipes. Repeatable. See xref:recipes/your-own.adoc[].

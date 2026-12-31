@@ -73,13 +73,14 @@ public class RecipeExecutionEngine {
                 RecipeRun run = activator
                         .activate(entry)
                         .run(new InMemoryLargeSourceSet(state.sources()), new InMemoryExecutionContext());
+                List<Result> results = run.getChangeset().getAllResults();
+                // Also of a recipe that failed: what it warned about may be why.
+                warnings.addAll(RecipeProblems.describeWarnings(entry.name(), results));
                 Optional<String> error = RecipeProblems.describeErrors(run);
                 if (error.isPresent()) {
                     failures.add(new RecipeFailure(entry.name(), error.get()));
                 } else {
-                    List<Result> results = run.getChangeset().getAllResults();
                     state.accept(entry.name(), results);
-                    warnings.addAll(RecipeProblems.describeWarnings(entry.name(), results));
                 }
             } catch (RuntimeException e) {
                 failures.add(new RecipeFailure(entry.name(), describe(e)));

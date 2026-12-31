@@ -16,7 +16,7 @@ import java.nio.file.Path;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
-@Command(name = "webui", description = "Launch browser-based recipe browser")
+@Command(name = "webui", description = "Launch browser-based recipe browser", mixinStandardHelpOptions = true)
 public class WebUiCommand implements Runnable {
 
     private final RecipeDiscoveryService discoveryService;
@@ -66,7 +66,7 @@ public class WebUiCommand implements Runnable {
         if (workspaceDir != null) {
             Workspace workspace =
                     WorkspaceScanner.scan(workspaceDir.toAbsolutePath().normalize());
-            SessionHolder.initWorkspace(workspace.root(), workspace.projects());
+            SessionHolder.initWorkspace(workspace);
         } else {
             // Detect fails fast on a directory without build files, but the scan itself is the
             // expensive part and is deferred to the first recipe execution.

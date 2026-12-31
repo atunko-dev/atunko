@@ -1,2 +1,39 @@
-* xref:index.adoc[Overview]
-* xref:cli.adoc[CLI Usage]
+* xref:index.adoc[Home]
+* Get started
+** xref:installation.adoc[Installation]
+** xref:quick-start.adoc[Quick start]
+** xref:how-it-works.adoc[How it works]
+* Interfaces
+** xref:tui/index.adoc[Terminal UI]
+*** xref:tui/key-bindings.adoc[Key bindings]
+*** xref:tui/themes.adoc[Themes]
+** xref:web-ui.adoc[Web UI]
+** xref:cli/index.adoc[Command line]
+* Commands
+** xref:cli/tui.adoc[tui]
+** xref:cli/webui.adoc[webui]
+** xref:cli/list.adoc[list]
+** xref:cli/search.adoc[search]
+** xref:cli/run.adoc[run]
+** xref:cli/config-export.adoc[config export]
+** xref:cli/daemon.adoc[daemon]
+* Recipes
+** xref:recipes/index.adoc[Recipes in atunko]
+** xref:recipes/options.adoc[Recipe options]
+** xref:recipes/modules.adoc[Add recipe modules]
+** xref:recipes/your-own.adoc[Use your own recipes]
+* Guides
+** xref:guides/run-configurations.adoc[Save and share a run]
+** xref:guides/build-plugins.adoc[Move a run to Maven or Gradle]
+** xref:guides/workspaces.adoc[Work on many projects]
+** xref:guides/undo.adoc[Preview and undo changes]
+** xref:guides/scripting.adoc[Scripts and CI]
+** xref:guides/performance.adoc[Faster repeated runs]
+** xref:guides/troubleshooting.adoc[Troubleshooting]
+* Reference
+** xref:reference/project-support.adoc[What is parsed]
+** xref:reference/run-configuration.adoc[Run configuration file]
+** xref:reference/files.adoc[Files and directories]
+** xref:reference/system-properties.adoc[System properties]
+* About
+** xref:about.adoc[About atunko]

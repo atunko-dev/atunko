@@ -64,7 +64,7 @@ class RunCommandGitCheckpointTest {
         assertThat(exitCode)
                 .as("stderr: %s, stdout: %s", cli.stderr(), cli.stdout())
                 .isZero();
-        assertThat(cli.stdout()).contains("Not a git repository").contains("continuing without checkpoint");
+        assertThat(cli.stderr()).contains("Not a git repository").contains("continuing without checkpoint");
         assertThat(cli.stdout()).contains("Changed:");
     }
 
@@ -89,7 +89,7 @@ class RunCommandGitCheckpointTest {
         assertThat(exitCode)
                 .as("stderr: %s, stdout: %s", cli.stderr(), cli.stdout())
                 .isZero();
-        assertThat(cli.stdout()).contains("Git checkpoint created: ").contains("Restore with: git restore --source=");
+        assertThat(cli.stderr()).contains("Git checkpoint created: ").contains("Restore with: git restore --source=");
 
         Process stashList = new ProcessBuilder("git", "stash", "list")
                 .directory(workDir.toFile())
@@ -118,7 +118,7 @@ class RunCommandGitCheckpointTest {
         assertThat(exitCode)
                 .as("stderr: %s, stdout: %s", cli.stderr(), cli.stdout())
                 .isZero();
-        assertThat(cli.stdout())
+        assertThat(cli.stderr())
                 .contains("Git checkpoint FAILED (You do not have the initial commit yet)")
                 .doesNotContain("Working tree clean");
         assertThat(cli.stdout()).contains("Changed:");
@@ -140,7 +140,7 @@ class RunCommandGitCheckpointTest {
         int exitCode = cli.execute("run", "-r", RECIPE, "--project-dir", workDir.toString(), "--git-checkpoint");
 
         assertThat(exitCode).isZero();
-        assertThat(cli.stdout()).contains("untracked files are NOT covered").doesNotContain("Working tree clean");
+        assertThat(cli.stderr()).contains("untracked files are NOT covered").doesNotContain("Working tree clean");
     }
 
     private static picocli.CommandLine.IFactory factoryWithCheckpointService(GitCheckpointService service) {

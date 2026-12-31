@@ -16,11 +16,13 @@ import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.MultiSelectComboBox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.treegrid.TreeGrid;
+import com.vaadin.flow.data.provider.hierarchy.TreeData;
 import io.github.atunkodev.core.AppServices;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.config.RunConfig;
@@ -29,6 +31,7 @@ import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.FileChange;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.engine.RecipeFailure;
 import io.github.atunkodev.core.project.ParsedSources;
 import io.github.atunkodev.core.project.ProjectEntry;
 import io.github.atunkodev.core.project.ProjectInfo;
@@ -41,6 +44,7 @@ import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -172,8 +176,8 @@ class RecipeBrowserViewTest {
     @SVCs({"atunko:SVC_WEB_0001.5"})
     void cascadeSelectionCheckAllChildrenChecksParent() {
         RecipeBrowserView view = setupView(List.of(COMPOSITE));
-        view.getCascadeHandler().selectItem(CHILD_1);
-        view.getCascadeHandler().selectItem(CHILD_2);
+        checkInTree(view, COMPOSITE, CHILD_1);
+        checkInTree(view, COMPOSITE, CHILD_2);
         assertThat(view.getSelectedRecipes()).contains(COMPOSITE);
     }
 
@@ -392,6 +396,15 @@ class RecipeBrowserViewTest {
         assertThat(texts).anyMatch(t -> t.startsWith("Included in:") && t.contains("ParentA") && t.contains("ParentB"));
     }
 
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.17"})
+    void runLabelKeepsTheSuffixOnlyWhenNamesCollide() {
+        List<Path> files = List.of(Path.of("a.yaml"), Path.of("a.yml"), Path.of("b.yml"));
+
+        assertThat(files.stream().map(f -> RecipeBrowserView.runLabel(f, files)))
+                .containsExactly("a.yaml", "a.yml", "b");
+    }
+
     // --- Save/Load run config (SVC_WEB_0001.17, SVC_WEB_0001.18, SVC_WEB_0001.19) ---
 
     @Test
@@ -499,6 +512,104 @@ class RecipeBrowserViewTest {
         view.runRecipes(true);
 
         assertThat(appliedChanges[0]).isNull();
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.36"})
+    void loadedRunConfigKeepsItsRecipeOrder() {
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA, GAMMA));
+        view.applyRunConfig(new RunConfig(List.of(new RecipeEntry(GAMMA.name()), new RecipeEntry(ALPHA.name()))));
+        view.getCascadeHandler().selectItem(BETA);
+
+        assertThat(view.orderedSelection()).containsExactly(GAMMA, ALPHA, BETA);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.37"})
+    void aFailedRecipeWritesNothing() throws InterruptedException {
+        List<List<FileChange>> applied = new ArrayList<>();
+        ChangeApplier trackingApplier = new ChangeApplier() {
+            @Override
+            public void apply(Path projectDir, List<FileChange> changes) {
+                applied.add(changes);
+            }
+        };
+        RecipeExecutionEngine failingEngine = new RecipeExecutionEngine(null) {
+            @Override
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<org.openrewrite.SourceFile> sources) {
+                return new ExecutionResult(
+                        List.of(new FileChange(Path.of("A.java"), "a", "b")),
+                        List.of(new RecipeFailure(BETA.name(), "boom")),
+                        List.of());
+            }
+        };
+        ProjectSourceParser noOpParser = new ProjectSourceParser() {
+            @Override
+            public ParsedSources parseWithCapabilities(
+                    Path projectDir, io.github.atunkodev.core.project.ProjectInfo info) {
+                return ParsedSources.empty();
+            }
+        };
+        AppServices.init(failingEngine, noOpParser, trackingApplier);
+        SessionHolder.init(Path.of("."), new ProjectInfo(List.of(), List.of(Path.of("."))));
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA));
+        view.selectAllVisible();
+        clearNotifications();
+
+        _click(_get(Button.class, spec -> spec.withText("Execute")));
+        _click(_get(Button.class, spec -> spec.withText("Confirm")));
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        do {
+            Thread.sleep(20);
+            MockVaadin.runUIQueue();
+        } while (!view.getExecuteButton().isEnabled() && System.nanoTime() < deadline);
+
+        assertThat(applied).isEmpty();
+        assertThat(view.getExecuteButton().isEnabled()).isTrue();
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.37"})
+    void aFailedRunStillShowsItsWarnings() throws InterruptedException {
+        List<List<FileChange>> applied = new ArrayList<>();
+        ChangeApplier trackingApplier = new ChangeApplier() {
+            @Override
+            public void apply(Path projectDir, List<FileChange> changes) {
+                applied.add(changes);
+            }
+        };
+        RecipeExecutionEngine failingEngine = new RecipeExecutionEngine(null) {
+            @Override
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<org.openrewrite.SourceFile> sources) {
+                return new ExecutionResult(
+                        List.of(new FileChange(Path.of("A.java"), "a", "b")),
+                        List.of(new RecipeFailure(BETA.name(), "boom")),
+                        List.of("careful"));
+            }
+        };
+        ProjectSourceParser noOpParser = new ProjectSourceParser() {
+            @Override
+            public ParsedSources parseWithCapabilities(
+                    Path projectDir, io.github.atunkodev.core.project.ProjectInfo info) {
+                return ParsedSources.empty();
+            }
+        };
+        AppServices.init(failingEngine, noOpParser, trackingApplier);
+        SessionHolder.init(Path.of("."), new ProjectInfo(List.of(), List.of(Path.of("."))));
+        RecipeBrowserView view = setupView(List.of(ALPHA, BETA));
+        view.selectAllVisible();
+        clearNotifications();
+
+        _click(_get(Button.class, spec -> spec.withText("Execute")));
+        _click(_get(Button.class, spec -> spec.withText("Confirm")));
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        do {
+            Thread.sleep(20);
+            MockVaadin.runUIQueue();
+        } while (!view.getExecuteButton().isEnabled() && System.nanoTime() < deadline);
+
+        assertThat(applied).isEmpty();
+        assertThat(_find(ListItem.class)).extracting(ListItem::getText).containsExactly("careful");
     }
 
     // ==========================================================================
@@ -1009,6 +1120,15 @@ class RecipeBrowserViewTest {
 
     @Test
     @SVCs({"atunko:SVC_WEB_0002"})
+    void aWorkspaceWithOneReadableProjectStaysAWorkspace() {
+        setupWorkspaceView(List.of(ALPHA), Path.of("/workspace"), List.of(makeProjectEntry("alpha")));
+
+        List<String> spanTexts = _find(Span.class).stream().map(Span::getText).toList();
+        assertThat(spanTexts).anyMatch(text -> text.startsWith("Workspace:"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0002"})
     void workspaceModeListsAllProjects() {
         Path root = Path.of("/workspace");
         List<ProjectEntry> projects = List.of(makeProjectEntry("alpha"), makeProjectEntry("beta"));
@@ -1111,5 +1231,32 @@ class RecipeBrowserViewTest {
 
         view.applyRunConfig(new RunConfig(List.of(new RecipeEntry("org.test.Alpha"))));
         assertThat(view.toEntries(List.of(ALPHA))).containsExactly(new RecipeEntry("org.test.Alpha"));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.9"})
+    void checkingAllPartsSelectsOnlyTheCompositeTheyWereCheckedUnder() {
+        RecipeInfo other = new RecipeInfo(
+                "org.example.Other", "Other", "Same parts", Set.of(), List.of(CHILD_1, CHILD_2), List.of());
+        RecipeBrowserView view = setupView(List.of(COMPOSITE, other));
+
+        checkInTree(view, COMPOSITE, CHILD_1);
+        checkInTree(view, COMPOSITE, CHILD_2);
+
+        assertThat(view.getSelectedRecipes()).contains(COMPOSITE).doesNotContain(other);
+    }
+
+    /** Checks the child's row under the given composite, as a click on its checkbox does. */
+    private static void checkInTree(RecipeBrowserView view, RecipeInfo parent, RecipeInfo child) {
+        TreeData<TreeNode> tree = view.getTreeGrid().getTreeData();
+        TreeNode parentRow = tree.getRootItems().stream()
+                .filter(node -> node.recipe().equals(parent))
+                .findFirst()
+                .orElseThrow();
+        view.getTreeGrid()
+                .select(tree.getChildren(parentRow).stream()
+                        .filter(node -> node.recipe().equals(child))
+                        .findFirst()
+                        .orElseThrow());
     }
 }

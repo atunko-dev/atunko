@@ -8,6 +8,7 @@ import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.engine.ChangeApplier;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ParsedSources;
@@ -137,7 +138,9 @@ public class TuiController {
                     }
                 }
                 if (cascade) {
-                    recomputePartialState();
+                    // The composites the toggled row is listed under; its path is composite/.../recipe.
+                    List<String> path = List.of(row.path().split("/"));
+                    recomputePartialState(Set.copyOf(path.subList(0, path.size() - 1)));
                 }
             });
         }
@@ -147,14 +150,14 @@ public class TuiController {
                     displayRows().stream().map(r -> r.recipe().name()).collect(Collectors.toSet());
             selectedRecipes.addAll(visibleNames);
             if (cascade) {
-                recomputePartialState();
+                recomputePartialState(Set.of());
             }
         }
 
         public void deselectAll() {
             selectedRecipes.clear();
             if (cascade) {
-                recomputePartialState();
+                recomputePartialState(Set.of());
             }
         }
 
@@ -181,7 +184,7 @@ public class TuiController {
                 selectedRecipes.addAll(visibleNames);
             }
             if (cascade) {
-                recomputePartialState();
+                recomputePartialState(Set.of());
             }
         }
 
@@ -194,19 +197,20 @@ public class TuiController {
             }
         }
 
-        private void recomputePartialState() {
+        /** @param toggledUnder composites that may become selected because all of their sub-recipes now are */
+        private void recomputePartialState(Set<String> toggledUnder) {
             partialRecipes.clear();
             for (RecipeInfo r : source.topLevelRecipes()) {
                 if (r.isComposite()) {
-                    recomputeForComposite(r);
+                    recomputeForComposite(r, toggledUnder);
                 }
             }
         }
 
-        private void recomputeForComposite(RecipeInfo composite) {
+        private void recomputeForComposite(RecipeInfo composite, Set<String> toggledUnder) {
             for (RecipeInfo sub : composite.recipeList()) {
                 if (sub.isComposite()) {
-                    recomputeForComposite(sub);
+                    recomputeForComposite(sub, toggledUnder);
                 }
             }
             Set<String> allSubs = new LinkedHashSet<>();
@@ -217,8 +221,11 @@ public class TuiController {
             long selectedCount =
                     allSubs.stream().filter(selectedRecipes::contains).count();
             if (selectedCount == allSubs.size()) {
-                // All sub-recipes selected → ensure composite is selected (cascade-up)
-                selectedRecipes.add(composite.name());
+                // Cascade-up only for the composites the user is working in. Another composite can consist of the
+                // same recipes, configured differently; selecting it would run it instead of what was picked.
+                if (toggledUnder.contains(composite.name())) {
+                    selectedRecipes.add(composite.name());
+                }
                 partialRecipes.remove(composite.name());
             } else if (selectedCount > 0) {
                 // Some but not all sub-recipes selected → partial/indeterminate
@@ -331,6 +338,10 @@ public class TuiController {
     private ExecutionResult executionResult;
     private WorkspaceExecutionResult workspaceResult;
     private String executionError;
+    private List<String> errorWarnings = List.of();
+    private int warningScroll;
+    // Until the panel has been drawn: what fits an 80 column terminal.
+    private int warningWidth = 78;
     private boolean lastRunWasDryRun;
     private int selectedFileIndex = 0;
     private final RecipeApplicabilityService applicabilityService = new RecipeApplicabilityService();
@@ -805,8 +816,9 @@ public class TuiController {
         // Deduplicate: omit sub-recipes whose parent composite is also selected,
         // since running the composite already executes its sub-recipes.
         Set<String> coveredBySelectedComposites = coveredRecipes();
+        // A recipe with options of its own is not the same run as the one inside a composite.
         runOrder = selectedRecipes.stream()
-                .filter(name -> !coveredBySelectedComposites.contains(name))
+                .filter(name -> !coveredBySelectedComposites.contains(name) || recipeOptions.containsKey(name))
                 .collect(Collectors.toCollection(ArrayList::new));
         runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
         currentScreen = Screen.CONFIRM_RUN;
@@ -992,6 +1004,8 @@ public class TuiController {
             List<String> subNames =
                     recipe.get().recipeList().stream().map(RecipeInfo::name).toList();
             runOrder.addAll(orderIndex, subNames);
+            // A sub-recipe with options of its own is already listed beside its composite.
+            runOrder = new ArrayList<>(new LinkedHashSet<>(runOrder));
             if (selectedRecipes.remove(name)) {
                 selectedRecipes.addAll(subNames);
             }
@@ -1003,6 +1017,31 @@ public class TuiController {
 
     public Optional<ExecutionResult> executionResult() {
         return Optional.ofNullable(executionResult);
+    }
+
+    /** The warnings of a failed run. */
+    @Requirements({"atunko:CORE_0024.9"})
+    public List<String> errorWarnings() {
+        return errorWarnings;
+    }
+
+    /** The columns inside the warnings panel, as last drawn. */
+    public int warningWidth() {
+        return warningWidth;
+    }
+
+    public void warningWidth(int columns) {
+        warningWidth = Math.max(1, columns);
+    }
+
+    /** The index of the first warning row shown. */
+    public int warningScroll() {
+        return warningScroll;
+    }
+
+    @Requirements({"atunko:CORE_0024.9"})
+    public void scrollWarnings(int count, int last) {
+        warningScroll = Math.max(0, Math.min(last, warningScroll + count));
     }
 
     /** The message of the last run that could not produce a result, e.g. a failed project scan. */
@@ -1070,6 +1109,14 @@ public class TuiController {
      */
     @Requirements({"atunko:TUI_0005.1"})
     public void showExecutionError(String message) {
+        showExecutionError(message, List.of());
+    }
+
+    /** Shows a failed run together with what its recipes warned about. */
+    @Requirements({"atunko:TUI_0005.1", "atunko:CORE_0024.9"})
+    public void showExecutionError(String message, List<String> warnings) {
+        this.errorWarnings = List.copyOf(warnings);
+        this.warningScroll = 0;
         this.executionError = message;
         this.executionResult = null;
         this.workspaceResult = null;
@@ -1079,6 +1126,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.8"})
     public void showDryRunResult(ExecutionResult result) {
+        this.warningScroll = 0;
         this.executionError = null;
         this.executionResult = result;
         this.lastRunWasDryRun = true;
@@ -1088,6 +1136,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.9"})
     public void showExecutionResult(ExecutionResult result) {
+        this.warningScroll = 0;
         this.executionError = null;
         this.executionResult = result;
         this.lastRunWasDryRun = false;
@@ -1118,6 +1167,7 @@ public class TuiController {
                                 r.entry().projectDir(), r.result().changes()));
             }
             this.workspaceResult = wsResult;
+            this.warningScroll = 0;
             this.lastRunWasDryRun = dryRun;
             this.currentScreen = Screen.WORKSPACE_RESULTS;
             return;
@@ -1137,7 +1187,7 @@ public class TuiController {
         }
 
         ProjectInfo projectInfo = SessionHolder.getProjectInfo();
-        ExecutionResult combined;
+        ExecutionResult combined = null;
         // Parse (or fingerprint-check) and execute inside a guard: a file vanishing mid-walk or a parse
         // failure must land on the error screen like a scan failure does, not escape into the event loop.
         try {
@@ -1152,7 +1202,12 @@ public class TuiController {
             }
         } catch (RuntimeException e) {
             LOG.warning(() -> "Recipe execution failed: " + e);
-            showExecutionError("Execution failed: " + describe(e));
+            // A result here means the recipes ran and writing their changes failed.
+            List<String> warnings = combined != null ? combined.warnings() : List.of();
+            if (e instanceof RecipeExecutionException failed) {
+                warnings = failed.warnings();
+            }
+            showExecutionError("Execution failed: " + describe(e), warnings);
             return;
         }
         // Recorded only after the run actually executed — an aborted run must not surface under Sort:Recent.
@@ -1209,12 +1264,8 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.19", "atunko:TUI_0002.5"})
     public List<Path> listRunConfigs() {
-        Path dir = runsDir();
-        if (!Files.isDirectory(dir)) {
-            return List.of();
-        }
-        try (var stream = Files.list(dir)) {
-            return stream.filter(p -> p.toString().endsWith(".yml")).sorted().toList();
+        try {
+            return new RunConfigService().list(runsDir());
         } catch (IOException e) {
             return List.of();
         }

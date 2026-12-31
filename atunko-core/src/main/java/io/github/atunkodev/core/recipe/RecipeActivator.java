@@ -2,6 +2,7 @@ package io.github.atunkodev.core.recipe;
 
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.reqstool.annotations.Requirements;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,7 +41,7 @@ public class RecipeActivator {
         Map<String, Object> options = entry.options() == null ? Map.of() : entry.options();
         rejectUnknown(options.keySet(), declared);
         if (!options.isEmpty()) {
-            recipe = bind(recipe, options);
+            recipe = bind(recipe, splitLists(options, declared));
         }
         validate(recipe, options, declared);
         return recipe;
@@ -61,6 +62,17 @@ public class RecipeActivator {
         if (!unknown.isEmpty()) {
             throw new IllegalArgumentException("unknown option " + unknown);
         }
+    }
+
+    /** A list option given as text, from a command line or a hand-written file, becomes a list. */
+    private static Map<String, Object> splitLists(Map<String, Object> options, List<OptionDescriptor> declared) {
+        Map<String, Object> result = new LinkedHashMap<>(options);
+        for (OptionDescriptor option : declared) {
+            if (OptionValues.isListType(option.getType()) && result.get(option.getName()) instanceof String text) {
+                result.put(option.getName(), OptionValues.splitList(text));
+            }
+        }
+        return result;
     }
 
     private static Recipe bind(Recipe recipe, Map<String, Object> options) {

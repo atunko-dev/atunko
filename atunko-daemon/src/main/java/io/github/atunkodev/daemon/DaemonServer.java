@@ -261,7 +261,7 @@ public class DaemonServer implements AutoCloseable {
             return new DaemonMessage.ExecuteResult(changed, warnings, project.fromCache());
         } catch (RecipeExecutionException e) {
             // The recipe itself is at fault, so running it in-process would only fail again.
-            return new DaemonMessage.RecipeFailed(e.getMessage());
+            return new DaemonMessage.RecipeFailed(e.getMessage(), e.warnings());
         } catch (RuntimeException e) {
             // Reported as retryable: the client can still get a correct answer by running in-process.
             return new DaemonMessage.Failure(String.valueOf(e.getMessage()), true);

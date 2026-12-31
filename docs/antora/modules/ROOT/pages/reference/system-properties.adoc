@@ -1,0 +1,49 @@
+= System properties
+:description: All Java system properties that change how atunko works.
+
+Set a property with `-D` before `-jar`:
+
+[source,bash]
+----
+java -Datunko.daemon.disabled=true -jar atunko.jar run -r <recipe> --project-dir .
+----
+
+To set one for every run, add it to the xref:installation.adoc#command[wrapper] or to the environment variable `JDK_JAVA_OPTIONS`.
+
+== Daemon and cache
+
+See xref:guides/performance.adoc[]. A daemon keeps the settings it was started with. After you change one, stop all daemons with xref:cli/daemon.adoc[`atunko daemon stop --all`].
+
+[cols="2,1,3"]
+|===
+| Property | Default | Meaning
+
+| `atunko.daemon.disabled` | `false` | `true` never uses a daemon
+| `atunko.daemon.idle-timeout` | `PT30M` | How long an idle daemon stays, in seconds or as a duration
+| `atunko.daemon.max` | `3` | How many daemons to keep
+| `atunko.daemon.max-heap` | Java's default | The most memory for each daemon, such as `2g`
+| `atunko.lst.cache.disabled` | `false` | `true` parses the project on every run, without saving the parse or using a daemon
+| `atunko.scan.cache.disabled` | `false` | `true` asks Gradle or Maven about the project every time, without using a daemon
+|===
+
+== Gradle
+
+[cols="2,1,3"]
+|===
+| Property | Default | Meaning
+
+| `atunko.gradle.model-repository` | Maven Central | Where to load OpenRewrite's xref:reference/project-support.adoc[Gradle model plugin] from
+|===
+
+== Directories
+
+See xref:reference/files.adoc[].
+
+[cols="2,2,2"]
+|===
+| Property | Default | Meaning
+
+| `atunko.config.dir` | `~/.config/atunko` | Your configuration, except `theme.tcss`
+| `atunko.cache.dir` | `~/.cache/atunko` | Downloaded recipe modules, saved parses and saved build scans
+| `atunko.daemon.registry.dir` | `~/.local/state/atunko/daemons` | Daemon state and logs
+|===

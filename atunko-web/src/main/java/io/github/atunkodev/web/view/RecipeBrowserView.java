@@ -35,6 +35,7 @@ import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.config.WorkspaceConfig;
 import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.ProjectExecutionResult;
+import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ParsedSources;
@@ -51,8 +52,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -60,7 +63,6 @@ import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.openrewrite.SourceFile;
 
 @Route("")
@@ -89,12 +91,17 @@ public class RecipeBrowserView extends AppLayout {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final boolean workspaceMode;
     private final Map<String, Map<String, Object>> loadedOptions = new HashMap<>();
+
+    /** Recipe names of the loaded run configuration, in its order. */
+    private final List<String> loadedOrder = new ArrayList<>();
+
     private Set<ProjectEntry> selectedWorkspaceProjects = new HashSet<>();
 
     public RecipeBrowserView() {
         allRecipes = RecipeHolder.getRecipes();
         childToParents = RecipeCoverageUtils.buildReverseIndex(allRecipes);
-        workspaceMode = SessionHolder.getProjectEntries().size() > 1;
+        // A workspace stays one when only one of its builds could be read.
+        workspaceMode = SessionHolder.getWorkspaceRoot() != null;
         if (workspaceMode) {
             selectedWorkspaceProjects = new HashSet<>(SessionHolder.getProjectEntries());
         }
@@ -245,13 +252,9 @@ public class RecipeBrowserView extends AppLayout {
             }
             inCascadeUpdate = true;
             try {
-                Set<RecipeInfo> added =
-                        e.getAddedSelection().stream().map(TreeNode::recipe).collect(Collectors.toSet());
                 Set<RecipeInfo> removed =
                         e.getRemovedSelection().stream().map(TreeNode::recipe).collect(Collectors.toSet());
-                for (RecipeInfo recipe : added) {
-                    cascadeHandler.selectItem(recipe);
-                }
+                e.getAddedSelection().forEach(cascadeHandler::selectNode);
                 for (RecipeInfo recipe : removed) {
                     cascadeHandler.deselectItem(recipe);
                 }
@@ -417,7 +420,7 @@ public class RecipeBrowserView extends AppLayout {
         if (AppServices.getEngine() == null || AppServices.getSourceParser() == null) {
             return;
         }
-        Set<RecipeInfo> selected = cascadeHandler.getSelectedItems();
+        Set<RecipeInfo> selected = orderedSelection();
         if (selected.isEmpty()) {
             Notification.show("No recipes selected", 3000, Notification.Position.MIDDLE);
             return;
@@ -442,7 +445,7 @@ public class RecipeBrowserView extends AppLayout {
         }
     }
 
-    @Requirements({"atunko:WEB_0004"})
+    @Requirements({"atunko:WEB_0004", "atunko:WEB_0001.20"})
     private void executeSingleProject(List<RecipeInfo> recipes, boolean dryRun) {
         Dialog progressDialog = new Dialog();
         progressDialog.setCloseOnEsc(false);
@@ -476,10 +479,9 @@ public class RecipeBrowserView extends AppLayout {
                 AppServices.setSourceCapabilities(parsed.capabilities());
                 List<SourceFile> sources = parsed.sources();
 
-                ExecutionResult combined = AppServices.getEngine().execute(entries, sources);
-                List<String> failedRecipes = combined.failures().stream()
-                        .map(f -> f.recipeName() + ": " + f.message())
-                        .toList();
+                // A failed recipe fails the whole run, so nothing is written — as in the CLI and the TUI.
+                ExecutionResult combined =
+                        AppServices.getEngine().execute(entries, sources).orThrow();
 
                 if (!dryRun && AppServices.getChangeApplier() != null) {
                     AppServices.getChangeApplier().apply(projectDir, combined.changes());
@@ -488,12 +490,6 @@ public class RecipeBrowserView extends AppLayout {
                 ui.access(() -> {
                     progressDialog.close();
                     new DiffDialog(combined, dryRun).open();
-                    if (!failedRecipes.isEmpty()) {
-                        Notification.show(
-                                failedRecipes.size() + " recipe(s) failed:\n" + String.join("\n", failedRecipes),
-                                8000,
-                                Notification.Position.MIDDLE);
-                    }
                     dryRunButton.setEnabled(true);
                     executeButton.setEnabled(true);
                 });
@@ -501,6 +497,11 @@ public class RecipeBrowserView extends AppLayout {
                 ui.access(() -> {
                     progressDialog.close();
                     Notification.show("Error: " + e.getMessage(), 5000, Notification.Position.MIDDLE);
+                    // A failed run still shows what its recipes warned about, with no changes.
+                    if (e instanceof RecipeExecutionException failure
+                            && !failure.warnings().isEmpty()) {
+                        new DiffDialog(new ExecutionResult(List.of(), List.of(), failure.warnings()), dryRun).open();
+                    }
                     dryRunButton.setEnabled(true);
                     executeButton.setEnabled(true);
                 });
@@ -516,7 +517,12 @@ public class RecipeBrowserView extends AppLayout {
     private void executeWorkspace(List<RecipeInfo> recipes, boolean dryRun) {
         List<ProjectEntry> projectsToRun = new ArrayList<>(selectedWorkspaceProjects);
         if (projectsToRun.isEmpty()) {
-            Notification.show("No projects selected", 3000, Notification.Position.MIDDLE);
+            List<String> warnings = SessionHolder.getWorkspaceWarnings();
+            boolean noneReadable = SessionHolder.getProjectEntries().isEmpty() && !warnings.isEmpty();
+            Notification.show(
+                    noneReadable ? String.join("; ", warnings) : "No projects selected",
+                    noneReadable ? 10000 : 3000,
+                    Notification.Position.MIDDLE);
             dryRunButton.setEnabled(true);
             executeButton.setEnabled(true);
             return;
@@ -702,7 +708,7 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        Set<RecipeInfo> selected = cascadeHandler.getSelectedItems();
+        Set<RecipeInfo> selected = orderedSelection();
         if (selected.isEmpty()) {
             Notification.show("No recipes selected", 3000, Notification.Position.MIDDLE);
             return;
@@ -750,6 +756,18 @@ public class RecipeBrowserView extends AppLayout {
         nameDialog.open();
     }
 
+    /** The file name without its suffix, unless a {@code .yml} and a {@code .yaml} file share that name. */
+    static String runLabel(Path file, List<Path> files) {
+        String name = file.getFileName().toString();
+        String base = name.replaceFirst("\\.ya?ml$", "");
+        boolean shared = files.stream()
+                        .map(f -> f.getFileName().toString().replaceFirst("\\.ya?ml$", ""))
+                        .filter(base::equals)
+                        .count()
+                > 1;
+        return shared ? name : base;
+    }
+
     @Requirements({"atunko:WEB_0001.12", "atunko:WEB_0002.4"})
     void loadConfig() {
         Path baseDir = workspaceMode && SessionHolder.getWorkspaceRoot() != null
@@ -762,9 +780,8 @@ public class RecipeBrowserView extends AppLayout {
         }
 
         List<Path> yamlFiles;
-        try (Stream<Path> stream = Files.list(runsDir)) {
-            yamlFiles =
-                    stream.filter(p -> p.toString().endsWith(".yaml")).sorted().toList();
+        try {
+            yamlFiles = runConfigService.list(runsDir);
         } catch (IOException ex) {
             Notification.show("Failed to list runs: " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
             return;
@@ -779,7 +796,7 @@ public class RecipeBrowserView extends AppLayout {
 
         Select<Path> fileSelect = new Select<>();
         fileSelect.setItems(yamlFiles);
-        fileSelect.setItemLabelGenerator(p -> p.getFileName().toString().replace(".yaml", ""));
+        fileSelect.setItemLabelGenerator(p -> runLabel(p, yamlFiles));
         fileSelect.setWidthFull();
         pickerDialog.add(fileSelect);
 
@@ -795,10 +812,7 @@ public class RecipeBrowserView extends AppLayout {
                 RunConfig config = runConfigService.load(selected);
                 applyRunConfig(config);
                 pickerDialog.close();
-                Notification.show(
-                        "Loaded: " + selected.getFileName().toString().replace(".yaml", ""),
-                        3000,
-                        Notification.Position.MIDDLE);
+                Notification.show("Loaded: " + runLabel(selected, yamlFiles), 3000, Notification.Position.MIDDLE);
             } catch (IOException ex) {
                 Notification.show("Load failed: " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
             }
@@ -813,12 +827,30 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        new ExportConfigDialog(cascadeHandler.getSelectedItems(), loadedOptions).open();
+        new ExportConfigDialog(orderedSelection(), loadedOptions).open();
+    }
+
+    /**
+     * The selected recipes: those of the loaded run configuration first and in its order, as the CLI and the TUI run
+     * them, then the others by display name.
+     */
+    @Requirements({"atunko:WEB_0001.19"})
+    Set<RecipeInfo> orderedSelection() {
+        Comparator<RecipeInfo> loaded = Comparator.comparingInt(r -> {
+            int index = loadedOrder.indexOf(r.name());
+            return index < 0 ? Integer.MAX_VALUE : index;
+        });
+        return cascadeHandler.getSelectedItems().stream()
+                .sorted(loaded.thenComparing(RecipeInfo::displayName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(RecipeInfo::name))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     @Requirements({"atunko:WEB_0001.18"})
     void applyRunConfig(RunConfig config) {
         loadedOptions.clear();
+        loadedOrder.clear();
+        config.recipes().forEach(entry -> loadedOrder.add(entry.name()));
         for (RecipeEntry entry : config.recipes()) {
             if (entry.options() != null && !entry.options().isEmpty()) {
                 loadedOptions.put(entry.name(), entry.options());

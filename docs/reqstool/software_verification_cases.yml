@@ -931,6 +931,16 @@ cases:
       THEN the view mouse-event handler processes it correctly
     revision: "0.1.0"
 
+  - id: SVC_CLI_0013
+    requirement_ids: ["CLI_0013"]
+    title: The version option prints a version
+    verification: automated-test
+    description: |
+      GIVEN the atunko CLI
+      WHEN it is run with --version
+      THEN it prints "atunko" followed by a version
+    revision: "0.1.0"
+
   - id: SVC_CLI_0001
     requirement_ids: ["CLI_0001"]
     title: No-args invocation delegates to TUI subcommand
@@ -2498,6 +2508,8 @@ cases:
       THEN the result has the warning once, with the recipe, a file and the reason
       AND the CLI prints it with and without a daemon and for a workspace
       AND the TUI and the Web UI show it with the result
+      AND a failed run keeps the warnings, a later recipe's equal warning counts, and the
+      TUI can scroll to every warning
     revision: "0.1.0"
 
   - id: SVC_CORE_0026
@@ -2528,4 +2540,191 @@ cases:
       GIVEN a project directory
       WHEN the measurement is run
       THEN it reports file count, parse time, write time, load time and bytes on disk
+    revision: "0.1.0"
+
+  - id: SVC_CLI_0010
+    requirement_ids: ["CLI_0010"]
+    title: "Run executes a saved run configuration"
+    verification: automated-test
+    description: |
+      GIVEN a run configuration with a recipe that has options
+      WHEN it is run against a project
+      THEN the project is changed as the recipes and options say
+      AND a configuration that excludes sub-recipes, has no recipes or cannot be read
+      changes nothing and ends with an error
+    revision: "0.1.0"
+
+  - id: SVC_CLI_0011
+    requirement_ids: ["CLI_0011"]
+    title: "Dry run shows the changes and writes nothing"
+    verification: automated-test
+    description: |
+      GIVEN a project a recipe would change
+      WHEN the recipe is run as a dry run
+      THEN a unified diff of each file is printed
+      AND the files are unchanged, with and without a daemon and for a workspace
+    revision: "0.1.0"
+
+  - id: SVC_CLI_0012
+    requirement_ids: ["CLI_0012"]
+    title: "Run passes option values to the recipe"
+    verification: automated-test
+    description: |
+      GIVEN a recipe with options
+      WHEN it is run with values for them
+      THEN the change it makes follows the values
+      AND an unknown option ends with an error
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0023.10
+    requirement_ids: ["CORE_0023.10"]
+    title: Snapshot builds have distinct daemon identities
+    verification: automated-test
+    description: |
+      GIVEN a declared version
+      WHEN the daemon identity is computed
+      THEN a snapshot version also identifies the build and a release version is used as is
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0023.11
+    requirement_ids: ["CORE_0023.11"]
+    title: Model repository is forwarded to the daemon
+    verification: automated-test
+    description: |
+      GIVEN a model repository is configured
+      WHEN the launcher builds the command for a daemon JVM
+      THEN the command forwards the setting
+    revision: "0.1.0"
+
+  - id: SVC_WEB_0001.36
+    requirement_ids: ["WEB_0001.19"]
+    title: Loaded run configuration keeps its order
+    verification: automated-test
+    description: |
+      GIVEN a run configuration whose recipes are not in alphabetical order
+      WHEN it is loaded and another recipe is selected
+      THEN the configuration's recipes come first in its order, followed by the other one
+    revision: "0.1.0"
+
+  - id: SVC_WEB_0001.37
+    requirement_ids: ["WEB_0001.20"]
+    title: A failed recipe writes nothing
+    verification: automated-test
+    description: |
+      GIVEN a run in which one recipe changes a file and another fails
+      WHEN the user executes it
+      THEN no change is applied
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0025.5
+    requirement_ids: ["CORE_0025.5"]
+    title: Configuration outside the source sets is parsed
+    verification: automated-test
+    description: |
+      GIVEN a Maven project with a GitHub workflow, a compose file, build output, a tool
+      directory and another project inside it
+      WHEN it is scanned and parsed
+      THEN the workflow and the compose file are parsed, and nothing from the others
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028
+    requirement_ids: ["CORE_0028"]
+    title: A second parser reads the saved parse
+    verification: automated-test
+    description: |
+      GIVEN a project parsed once
+      WHEN another parser parses it
+      THEN it returns the saved trees, printing the same as a fresh parse
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.1
+    requirement_ids: ["CORE_0028.1"]
+    title: A changed file is parsed again
+    verification: automated-test
+    description: |
+      GIVEN a saved parse
+      WHEN a file of the project changes
+      THEN the project is parsed again and only the new entry is kept
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.2
+    requirement_ids: ["CORE_0028.2"]
+    title: A damaged entry does not fail the run
+    verification: automated-test
+    description: |
+      GIVEN a saved parse
+      WHEN the entry is damaged, or its directory is inspected
+      THEN the project is parsed again, and only the owner can access the directory
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.3
+    requirement_ids: ["CORE_0028.3"]
+    title: The disabled cache saves nothing
+    verification: automated-test
+    description: |
+      GIVEN the LST cache is disabled
+      WHEN a project is parsed
+      THEN nothing is written
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0028.4
+    requirement_ids: ["CORE_0028.4"]
+    title: A repository password is not written
+    verification: automated-test
+    description: |
+      GIVEN a tree or marker that holds a repository with a password
+      WHEN it is written to the cache
+      THEN writing fails and nothing is kept
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0029
+    requirement_ids: ["CORE_0029"]
+    title: The saved scan of an unchanged project is used
+    verification: automated-test
+    description: |
+      GIVEN a scanned project that did not change
+      WHEN it is scanned again
+      THEN the build tool is not asked and the result is the same
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0029.1
+    requirement_ids: ["CORE_0029.1"]
+    title: A changed or old saved scan is not used
+    verification: automated-test
+    description: |
+      GIVEN a saved scan
+      WHEN a build input changes or the scan is 24 hours old
+      THEN the build is scanned again
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0029.2
+    requirement_ids: ["CORE_0029.2"]
+    title: A failed or unreadable scan is not reused
+    verification: automated-test
+    description: |
+      GIVEN a scan with a warning, or a damaged saved scan
+      WHEN the project is scanned again
+      THEN the build tool is asked
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0010.6
+    requirement_ids: ["CORE_0010.6"]
+    title: A workspace run names the projects it leaves out
+    verification: automated-test
+    description: |
+      GIVEN a workspace with a project whose pom cannot be read
+      WHEN a recipe is run on the workspace
+      THEN a warning names that project and the reason
+    revision: "0.1.0"
+
+  - id: SVC_TUI_0001.17.4
+    requirement_ids: ["TUI_0001.17"]
+    title: Selecting a recipe does not select composites that happen to consist of it
+    verification: automated-test
+    description: |
+      GIVEN a composite whose sub-recipes are all the same recipe
+      WHEN that recipe is selected on its own, in its top-level row
+      THEN the composite stays unselected and the recipe is what runs
+      AND a recipe with configured options is not left out of a run because a selected
+      composite contains a recipe of the same name
     revision: "0.1.0"
