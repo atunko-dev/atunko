@@ -13,6 +13,7 @@ import io.github.atunkodev.core.engine.WorkspaceExecutionEngine;
 import io.github.atunkodev.core.engine.WorkspaceExecutionResult;
 import io.github.atunkodev.core.project.ProjectEntry;
 import io.github.atunkodev.core.project.ProjectInfo;
+import io.github.atunkodev.core.project.SessionHolder;
 import io.github.atunkodev.core.project.Workspace;
 import io.github.reqstool.annotations.SVCs;
 import java.nio.file.Path;
@@ -121,6 +122,48 @@ class AtunkoTuiWarningsPilotTest {
             for (int i = 1; i <= 8; i++) {
                 assertThat(seen).contains("end" + i + ".");
             }
+        }
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0010.6"})
+    void workspaceResultsNameTheSkippedProjects() throws Exception {
+        SessionHolder.initWorkspace(new Workspace(Path.of("/ws"), List.of(), List.of("/ws/broken: bad pom")));
+        WorkspaceExecutionEngine engine = new WorkspaceExecutionEngine(null, null) {
+            @Override
+            public WorkspaceExecutionResult execute(List<RecipeEntry> recipes, Workspace workspace) {
+                return new WorkspaceExecutionResult(List.of());
+            }
+        };
+        TuiController controller =
+                new TuiController(PilotTestSupport.RECIPES, null, null, null, null, engine, List.of(), Path.of("/ws"));
+
+        try (PilotTestSupport tui = PilotTestSupport.launch(controller)) {
+            controller.toggleSelection();
+            controller.openConfirmRun();
+            controller.runSelectedRecipes(true);
+            redraw(tui);
+
+            assertThat(tui.screen()).contains("Project skipped", "/ws/broken: bad pom");
+        } finally {
+            SessionHolder.init(List.of());
+        }
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.24"})
+    void optionsOpenInTheRunDialog() throws Exception {
+        TuiController controller = new TuiController(PilotTestSupport.RECIPES);
+
+        try (PilotTestSupport tui = PilotTestSupport.launch(controller)) {
+            controller.toggleSelection();
+            controller.openConfirmRun();
+            redraw(tui);
+            tui.dispatch(KeyEvent.ofChar('o'));
+            assertThat(tui.screen()).contains("Recipe Options");
+
+            tui.dispatch(KeyEvent.ofKey(KeyCode.ESCAPE));
+            assertThat(tui.screen()).contains("Execution Order").doesNotContain("Recipe Options");
         }
     }
 

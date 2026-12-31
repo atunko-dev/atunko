@@ -86,7 +86,7 @@ touch ~/projects/old-experiments/.atunkoignore
 Warning: Project skipped, its build could not be read: <directory>: <reason>
 ----
 
-The terminal UI and web UI leave it out _without a message_. If a project is missing there, run a recipe on the workspace with `atunko run` to see why.
+The terminal UI and web UI show the same message with the results of a run.
 
 == Undo
 

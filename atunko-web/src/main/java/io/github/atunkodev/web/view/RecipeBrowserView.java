@@ -100,7 +100,8 @@ public class RecipeBrowserView extends AppLayout {
     public RecipeBrowserView() {
         allRecipes = RecipeHolder.getRecipes();
         childToParents = RecipeCoverageUtils.buildReverseIndex(allRecipes);
-        workspaceMode = SessionHolder.getProjectEntries().size() > 1;
+        // A workspace stays one when only one of its builds could be read.
+        workspaceMode = SessionHolder.getWorkspaceRoot() != null;
         if (workspaceMode) {
             selectedWorkspaceProjects = new HashSet<>(SessionHolder.getProjectEntries());
         }
@@ -251,13 +252,9 @@ public class RecipeBrowserView extends AppLayout {
             }
             inCascadeUpdate = true;
             try {
-                Set<RecipeInfo> added =
-                        e.getAddedSelection().stream().map(TreeNode::recipe).collect(Collectors.toSet());
                 Set<RecipeInfo> removed =
                         e.getRemovedSelection().stream().map(TreeNode::recipe).collect(Collectors.toSet());
-                for (RecipeInfo recipe : added) {
-                    cascadeHandler.selectItem(recipe);
-                }
+                e.getAddedSelection().forEach(cascadeHandler::selectNode);
                 for (RecipeInfo recipe : removed) {
                     cascadeHandler.deselectItem(recipe);
                 }
@@ -520,7 +517,12 @@ public class RecipeBrowserView extends AppLayout {
     private void executeWorkspace(List<RecipeInfo> recipes, boolean dryRun) {
         List<ProjectEntry> projectsToRun = new ArrayList<>(selectedWorkspaceProjects);
         if (projectsToRun.isEmpty()) {
-            Notification.show("No projects selected", 3000, Notification.Position.MIDDLE);
+            List<String> warnings = SessionHolder.getWorkspaceWarnings();
+            boolean noneReadable = SessionHolder.getProjectEntries().isEmpty() && !warnings.isEmpty();
+            Notification.show(
+                    noneReadable ? String.join("; ", warnings) : "No projects selected",
+                    noneReadable ? 10000 : 3000,
+                    Notification.Position.MIDDLE);
             dryRunButton.setEnabled(true);
             executeButton.setEnabled(true);
             return;

@@ -73,7 +73,7 @@ NOTE: There are no vim- or emacs-style keys. `j` and `k` do nothing.
 | `←` `<` | Close a composite recipe
 | `l` | Replace the composite recipe with its sub-recipes
 | `L` | Do that for all composite recipes
-| `o` | Edit the recipe's options. The editor opens when you go back to the browser
+| `o` | Edit the recipe's options
 | `x` | Export as Maven or Gradle configuration
 | `d` | Dry run: preview without writing
 | `r` | Run and write the changes

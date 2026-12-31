@@ -20,4 +20,11 @@ public record Workspace(Path root, List<ProjectEntry> projects, List<String> ski
     public Workspace(Path root, List<ProjectEntry> projects) {
         this(root, projects, List.of());
     }
+
+    /** One warning per skipped project, worded the same in the CLI, the TUI and the web UI. */
+    public List<String> skippedWarnings() {
+        return skipped.stream()
+                .map(project -> "Project skipped, its build could not be read: " + project)
+                .toList();
+    }
 }

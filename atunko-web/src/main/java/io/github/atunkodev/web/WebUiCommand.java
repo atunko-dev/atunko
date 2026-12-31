@@ -66,7 +66,7 @@ public class WebUiCommand implements Runnable {
         if (workspaceDir != null) {
             Workspace workspace =
                     WorkspaceScanner.scan(workspaceDir.toAbsolutePath().normalize());
-            SessionHolder.initWorkspace(workspace.root(), workspace.projects());
+            SessionHolder.initWorkspace(workspace);
         } else {
             // Detect fails fast on a directory without build files, but the scan itself is the
             // expensive part and is deferred to the first recipe execution.
