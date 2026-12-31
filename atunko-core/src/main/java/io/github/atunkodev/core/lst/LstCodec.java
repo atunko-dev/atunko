@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.KeyDeserializer;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -187,6 +188,12 @@ public class LstCodec {
         LstModule() {
             // Jackson's own Path support writes absolute file URIs; source paths must stay relative.
             addSerializer(Path.class, new ToStringSerializer(Path.class));
+            addKeyDeserializer(Path.class, new KeyDeserializer() {
+                @Override
+                public Path deserializeKey(String key, DeserializationContext context) {
+                    return Path.of(key);
+                }
+            });
             addDeserializer(Path.class, new FromStringDeserializer<Path>(Path.class) {
                 private static final long serialVersionUID = 1L;
 

@@ -7,6 +7,7 @@ import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,6 +86,21 @@ class ConfigurationFilesTest {
         } finally {
             locked.forEach(dir -> dir.toFile().setReadable(true, false));
         }
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0025.5"})
+    void savedScanStillListsConfigurationFiles(@TempDir Path cache, @TempDir Path home) throws IOException {
+        file("pom.xml", pom("app"));
+        file("docker-compose.yaml", "services: {}\n");
+        ScanCache scans = new ScanCache(cache, home, Clock.systemUTC());
+        List<Path> scanned = scans.cached(project, new MavenProjectScanner()).files();
+
+        ProjectInfo saved = scans.cached(project, directory -> {
+            throw new AssertionError("not taken from the saved scan");
+        });
+
+        assertThat(saved.files()).isEqualTo(scanned).hasSize(2);
     }
 
     private List<String> scannedFiles() {

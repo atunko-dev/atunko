@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
@@ -74,7 +76,12 @@ public class MavenProjectScanner implements ProjectScanner {
             }
             modules.add(module(pom.getParent(), resolution, byPath, jars));
         }
-        return new ProjectInfo(modules, poms, Map.of(), List.of(), inputs, false, null, projectDir);
+        // Said rather than left to be found out; it also keeps the incomplete scan from being saved for later.
+        String warning = jars.failures.isEmpty()
+                ? null
+                : "Some dependencies of " + root + " cannot be downloaded, their types are unknown: "
+                        + jars.failures.peek().getMessage();
+        return new ProjectInfo(modules, poms, Map.of(), List.of(), inputs, false, warning, projectDir);
     }
 
     private static String reason(List<Throwable> problems) {
@@ -203,14 +210,15 @@ public class MavenProjectScanner implements ProjectScanner {
     private static final class Jars {
 
         private final MavenArtifactDownloader downloader;
+        private final Queue<Throwable> failures = new ConcurrentLinkedQueue<>();
 
         Jars(ExecutionContext ctx) {
             MavenExecutionContextView maven = MavenExecutionContextView.view(ctx);
             Path localRepository =
                     Path.of(java.net.URI.create(maven.getLocalRepository().getUri()));
             // A jar that cannot be fetched is left out: types from it are unknown, but the project is parsed.
-            this.downloader =
-                    new MavenArtifactDownloader(new MavenJars(localRepository), maven.getSettings(), e -> {}, ctx);
+            this.downloader = new MavenArtifactDownloader(
+                    new MavenJars(localRepository), maven.getSettings(), failures::add, ctx);
         }
 
         List<Path> of(MavenResolutionResult resolution, Scope... scopes) {
