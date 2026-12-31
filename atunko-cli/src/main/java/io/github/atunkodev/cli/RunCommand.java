@@ -15,6 +15,7 @@ import io.github.atunkodev.core.project.ParsedSourcesCache;
 import io.github.atunkodev.core.project.ProjectInfo;
 import io.github.atunkodev.core.project.ProjectLoader;
 import io.github.atunkodev.core.project.ProjectSourceParser;
+import io.github.atunkodev.core.project.ScanCache;
 import io.github.atunkodev.core.project.Workspace;
 import io.github.atunkodev.core.project.WorkspaceScanner;
 import io.github.atunkodev.daemon.AtunkoVersion;
@@ -258,6 +259,7 @@ public class RunCommand implements Runnable {
         return !noDaemon
                 && !DaemonClient.disabledByConfiguration()
                 && !Boolean.getBoolean(ParsedSourcesCache.DISABLE_PROPERTY)
+                && !Boolean.getBoolean(ScanCache.DISABLE_PROPERTY)
                 && recipeJars.isEmpty()
                 && recipeFiles.isEmpty();
     }

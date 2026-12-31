@@ -57,6 +57,9 @@ In `~/.cache/atunko`, or `$XDG_CACHE_HOME/atunko` if that variable is set:
 
 | `lst`
 | xref:guides/performance.adoc#disk-cache[Saved parses] of your projects. They contain your source code
+
+| `scan`
+| xref:guides/performance.adoc#scan-cache[What Gradle or Maven said] about your projects
 |===
 
 It is safe to delete this directory. atunko downloads and parses what it needs again.
