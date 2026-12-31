@@ -84,8 +84,10 @@ leave it untouched.
 
 ## Web UI Conventions
 
-- **Buttons**: Use `VaadinIcon` for all action buttons. Use `LUMO_SMALL` for all buttons;
-  add `LUMO_PRIMARY` for all buttons (uniform filled look). Never use `LUMO_TERTIARY_INLINE`.
+- **Theme**: Aura, with the brand teal as accent (`atunko-web/.../META-INF/resources/atunko.css`), light and dark.
+  Style with `--vaadin-*` and `--aura-*` properties and CSS classes; no `--lumo-*` properties or inline colours.
+- **Buttons**: Use `VaadinIcon` for all action buttons. At most one `ButtonVariant.PRIMARY` per view or dialog;
+  `TERTIARY` for secondary actions such as Cancel, Close and toolbar actions.
 - **Progress**: Use a centered modal `Dialog` with an indeterminate `ProgressBar` for
   long-running operations. Run execution in a background thread with `UI.access()` push.
   Disable action buttons while running.

@@ -1,0 +1,81 @@
+/* Brand colours: docs/brand/BRAND.md. Everything else comes from the Aura theme. */
+html {
+  --aura-accent-color-light: #0c4147;
+  --aura-accent-color-dark: #5fbfb2;
+}
+
+.atunko-header {
+  display: flex;
+  align-items: center;
+  gap: var(--vaadin-gap-m);
+  width: 100%;
+  padding: var(--vaadin-padding-s) var(--vaadin-padding-l);
+  box-sizing: border-box;
+}
+
+.atunko-logo {
+  height: 2rem;
+}
+
+.atunko-path,
+.atunko-secondary {
+  color: var(--vaadin-text-color-secondary);
+  font-size: var(--aura-font-size-s);
+}
+
+.atunko-path {
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atunko-bar {
+  padding: var(--vaadin-padding-s) var(--vaadin-padding-l);
+  box-sizing: border-box;
+}
+
+.atunko-actions {
+  border-top: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.atunko-workspace {
+  border-block: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.atunko-detail {
+  padding: var(--vaadin-padding-l);
+  overflow: auto;
+}
+
+.atunko-muted {
+  color: var(--vaadin-text-color-disabled);
+}
+
+.atunko-error {
+  color: var(--aura-red-text);
+}
+
+.atunko-file {
+  padding: var(--vaadin-padding-xs) var(--vaadin-padding-m);
+  cursor: pointer;
+  border-inline-start: 3px solid transparent;
+  border-bottom: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.atunko-file-selected {
+  border-inline-start-color: var(--aura-accent-color);
+  background: var(--vaadin-background-container);
+}
+
+.atunko-file-dir,
+.atunko-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atunko-file-name {
+  font-family: monospace;
+  font-size: var(--aura-font-size-s);
+}

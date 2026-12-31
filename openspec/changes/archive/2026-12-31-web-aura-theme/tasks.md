@@ -1,0 +1,4 @@
+- [x] Aura theme, accent colour and colour scheme, with `@Requirements` WEB_0005.1
+- [x] Button hierarchy and layout, with `@Requirements` WEB_0005.2
+- [x] Tests with `@SVCs` SVC_WEB_0005 and SVC_WEB_0005.1
+- [x] Update the web UI docs page and `CLAUDE.md`

@@ -54,10 +54,12 @@ public class RunOrderDialog extends Dialog {
         orderGrid.setWidthFull();
 
         Button upButton = new Button(VaadinIcon.ARROW_UP.create(), e -> moveSelected(-1));
-        upButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        upButton.addThemeVariants(ButtonVariant.TERTIARY);
+        upButton.setAriaLabel("Move up");
 
         Button downButton = new Button(VaadinIcon.ARROW_DOWN.create(), e -> moveSelected(1));
-        downButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        downButton.addThemeVariants(ButtonVariant.TERTIARY);
+        downButton.setAriaLabel("Move down");
 
         Checkbox flattenToggle = new Checkbox("Flatten composites");
         flattenToggle.addValueChangeListener(e -> {
@@ -84,13 +86,13 @@ public class RunOrderDialog extends Dialog {
             close();
             onCancel.run();
         });
-        cancelButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        cancelButton.addThemeVariants(ButtonVariant.TERTIARY);
 
         Button confirmButton = new Button("Confirm", VaadinIcon.CHECK.create(), e -> {
             close();
             onConfirm.accept(List.copyOf(orderedRecipes));
         });
-        confirmButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        confirmButton.addThemeVariants(ButtonVariant.PRIMARY);
 
         getFooter().add(cancelButton, confirmButton);
     }
@@ -126,6 +128,19 @@ public class RunOrderDialog extends Dialog {
             }
         } else {
             result.add(recipe);
+        }
+    }
+
+    /** The recipe and everything it consists of, at any depth. */
+    static Set<RecipeInfo> withParts(RecipeInfo recipe) {
+        Set<RecipeInfo> parts = new LinkedHashSet<>();
+        addWithParts(recipe, parts);
+        return parts;
+    }
+
+    private static void addWithParts(RecipeInfo recipe, Set<RecipeInfo> parts) {
+        if (parts.add(recipe)) {
+            recipe.recipeList().forEach(part -> addWithParts(part, parts));
         }
     }
 

@@ -3,15 +3,15 @@ package io.github.atunkodev.web.view;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.applayout.AppLayout;
+import com.vaadin.flow.component.badge.Badge;
+import com.vaadin.flow.component.badge.BadgeVariant;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.CheckboxGroup;
 import com.vaadin.flow.component.combobox.MultiSelectComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
-import com.vaadin.flow.component.grid.HeaderRow;
-import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
@@ -27,6 +27,7 @@ import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.data.provider.hierarchy.TreeData;
 import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
 import com.vaadin.flow.data.value.ValueChangeMode;
+import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.router.Route;
 import io.github.atunkodev.core.AppServices;
 import io.github.atunkodev.core.config.RecipeEntry;
@@ -50,9 +51,11 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -71,6 +74,7 @@ public class RecipeBrowserView extends AppLayout {
 
     private final TreeGrid<TreeNode> treeGrid = new TreeGrid<>();
     private final Span statusBar = new Span();
+    private final Span selectionCount = new Span();
     private final VerticalLayout detailPanel = new VerticalLayout();
     private final MultiSelectComboBox<String> tagFilter = new MultiSelectComboBox<>();
     private final TextField searchField = new TextField();
@@ -83,6 +87,13 @@ public class RecipeBrowserView extends AppLayout {
     private Set<String> currentTagFilter = Set.of();
     private RecipeInfo detailRecipe;
     private CascadeSelectionHandler cascadeHandler;
+
+    /** Selected recipes that the search or tag filter currently leaves out of the tree. */
+    private final Set<RecipeInfo> hiddenSelection = new HashSet<>();
+
+    /** The recipes that have at least one row in the tree. */
+    private Set<RecipeInfo> shownRecipes = Set.of();
+
     private boolean inCascadeUpdate = false;
     private Map<RecipeInfo, List<RecipeInfo>> childToParents;
     private Set<RecipeInfo> coveredRecipes = Set.of();
@@ -106,9 +117,7 @@ public class RecipeBrowserView extends AppLayout {
             selectedWorkspaceProjects = new HashSet<>(SessionHolder.getProjectEntries());
         }
 
-        H2 title = new H2("atunko");
-        title.getStyle().set("margin", "0 auto");
-        addToNavbar(title);
+        addToNavbar(buildHeader());
 
         VerticalLayout content = new VerticalLayout();
         content.setSizeFull();
@@ -121,7 +130,7 @@ public class RecipeBrowserView extends AppLayout {
         }
         content.add(buildSearchBar());
         content.addAndExpand(buildSplitLayout());
-        content.add(buildStatusBar());
+        content.add(buildActionBar());
 
         setContent(content);
 
@@ -130,13 +139,50 @@ public class RecipeBrowserView extends AppLayout {
         applyFilters();
     }
 
+    /** The logo and the directory that runs will act on. */
+    private Component buildHeader() {
+        Element picture = new Element("picture");
+        Element dark = new Element("source");
+        dark.setAttribute("srcset", "brand/atunko-lockup-dark.svg");
+        dark.setAttribute("media", "(prefers-color-scheme: dark)");
+        Element logo = new Element("img");
+        logo.setAttribute("src", "brand/atunko-lockup-light.svg");
+        logo.setAttribute("alt", "atunko");
+        logo.getClassList().add("atunko-logo");
+        picture.appendChild(dark, logo);
+
+        Path root = workspaceMode ? SessionHolder.getWorkspaceRoot() : SessionHolder.getProjectDir();
+        String prefix = workspaceMode ? "Workspace: " : "Project: ";
+        Span path = new Span(prefix + root.toAbsolutePath().normalize());
+        path.addClassName("atunko-path");
+
+        Div header = new Div();
+        header.addClassName("atunko-header");
+        header.getElement().appendChild(picture);
+        header.add(path);
+        return header;
+    }
+
     @Requirements({"atunko:WEB_0001.13"})
     private Component buildSearchBar() {
         searchField.setPlaceholder("Search recipes...");
-        searchField.setWidthFull();
+        searchField.setAriaLabel("Search recipes");
+        searchField.setPrefixComponent(VaadinIcon.SEARCH.create());
+        searchField.setClearButtonVisible(true);
         searchField.setValueChangeMode(ValueChangeMode.EAGER);
         searchField.addValueChangeListener(e -> {
             currentTextQuery = e.getValue();
+            applyFilters();
+        });
+
+        Set<String> allTags =
+                allRecipes.stream().flatMap(r -> r.tags().stream()).collect(Collectors.toCollection(TreeSet::new));
+        tagFilter.setPlaceholder("Filter by tag...");
+        tagFilter.setAriaLabel("Filter by tag");
+        tagFilter.setItems(allTags);
+        tagFilter.setWidth("16rem");
+        tagFilter.addValueChangeListener(e -> {
+            currentTagFilter = e.getValue();
             applyFilters();
         });
 
@@ -155,7 +201,8 @@ public class RecipeBrowserView extends AppLayout {
             applyFilters();
         });
 
-        HorizontalLayout bar = new HorizontalLayout(searchField, sortSelect);
+        HorizontalLayout bar = new HorizontalLayout(searchField, tagFilter, sortSelect);
+        bar.addClassName("atunko-bar");
         bar.setWidthFull();
         bar.expand(searchField);
         return bar;
@@ -164,11 +211,15 @@ public class RecipeBrowserView extends AppLayout {
     private Component buildSplitLayout() {
         SplitLayout split = new SplitLayout();
         split.setSizeFull();
+        split.setSplitterPosition(60);
 
-        VerticalLayout leftPane = new VerticalLayout(treeGrid);
+        VerticalLayout leftPane = new VerticalLayout(buildListBar(), treeGrid);
         leftPane.setSizeFull();
         leftPane.setPadding(false);
+        leftPane.setSpacing(false);
+        leftPane.expand(treeGrid);
 
+        detailPanel.addClassName("atunko-detail");
         detailPanel.setWidth("100%");
         detailPanel.setHeightFull();
 
@@ -177,74 +228,80 @@ public class RecipeBrowserView extends AppLayout {
         return split;
     }
 
+    /** What the list shows, and the actions on the selection. */
+    @Requirements({"atunko:WEB_0001.14"})
+    private Component buildListBar() {
+        Button selectAllButton = new Button("Select All", VaadinIcon.CHECK_SQUARE_O.create(), e -> selectAllVisible());
+        selectAllButton.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
+
+        Button deselectAllButton = new Button("Deselect All", VaadinIcon.THIN_SQUARE.create(), e -> deselectAll());
+        deselectAllButton.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
+
+        statusBar.addClassName("atunko-secondary");
+        HorizontalLayout bar = new HorizontalLayout(statusBar, selectAllButton, deselectAllButton);
+        bar.addClassName("atunko-bar");
+        bar.setWidthFull();
+        bar.setAlignItems(HorizontalLayout.Alignment.CENTER);
+        bar.expand(statusBar);
+        return bar;
+    }
+
+    /** Configuration actions on the left, run actions on the right. Only Dry Run, which writes nothing, is primary. */
     @Requirements({
         "atunko:WEB_0001.9",
         "atunko:WEB_0001.11",
         "atunko:WEB_0001.12",
-        "atunko:WEB_0001.14",
-        "atunko:WEB_0001.17"
+        "atunko:WEB_0001.17",
+        "atunko:WEB_0005.2"
     })
-    private Component buildStatusBar() {
-        Button selectAllButton = new Button("Select All", VaadinIcon.CHECK_SQUARE_O.create(), e -> selectAllVisible());
-        selectAllButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
-
-        Button deselectAllButton = new Button("Deselect All", VaadinIcon.THIN_SQUARE.create(), e -> deselectAll());
-        deselectAllButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+    private Component buildActionBar() {
+        Button loadButton = new Button("Load", VaadinIcon.UPLOAD.create(), e -> loadConfig());
+        loadButton.addThemeVariants(ButtonVariant.TERTIARY);
 
         Button saveButton = new Button("Save", VaadinIcon.DOWNLOAD.create(), e -> saveConfig());
-        saveButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        saveButton.addThemeVariants(ButtonVariant.TERTIARY);
 
-        Button loadButton = new Button("Load", VaadinIcon.UPLOAD.create(), e -> loadConfig());
-        loadButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
-
-        exportButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        exportButton.addThemeVariants(ButtonVariant.TERTIARY);
         exportButton.addClickListener(e -> openExportDialog());
 
-        dryRunButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        dryRunButton.addThemeVariants(ButtonVariant.PRIMARY);
         dryRunButton.addClickListener(e -> runRecipes(true));
 
-        executeButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
         executeButton.addClickListener(e -> runRecipes(false));
 
+        selectionCount.addClassName("atunko-secondary");
+        Div spacer = new Div();
         HorizontalLayout bar = new HorizontalLayout(
-                statusBar,
-                selectAllButton,
-                deselectAllButton,
-                saveButton,
-                loadButton,
-                exportButton,
-                dryRunButton,
-                executeButton);
+                loadButton, saveButton, exportButton, spacer, selectionCount, executeButton, dryRunButton);
+        bar.addClassNames("atunko-bar", "atunko-actions");
         bar.setWidthFull();
         bar.setAlignItems(HorizontalLayout.Alignment.CENTER);
+        bar.expand(spacer);
         return bar;
+    }
+
+    private void updateSelectionCount() {
+        Set<RecipeInfo> selected = getSelectedRecipes();
+        long hidden = selected.stream().filter(r -> !shownRecipes.contains(r)).count();
+        // Hidden recipes run too, so say that there are some
+        selectionCount.setText(selected.size() + " selected" + (hidden == 0 ? "" : " (" + hidden + " not shown)"));
     }
 
     @Requirements({"atunko:WEB_0001.1", "atunko:WEB_0001.4"})
     private void buildTreeGrid() {
         treeGrid.setSizeFull();
-        treeGrid.addThemeVariants(GridVariant.LUMO_ROW_STRIPES);
+        treeGrid.addThemeVariants(GridVariant.NO_BORDER);
         treeGrid.setSelectionMode(TreeGrid.SelectionMode.MULTI);
 
         treeGrid.addComponentHierarchyColumn(this::renderRecipeName)
                 .setHeader("Name")
+                .setFlexGrow(3)
                 .setSortable(true);
 
-        Grid.Column<TreeNode> tagsColumn = treeGrid.addColumn(
-                        node -> String.join(", ", node.recipe().tags()))
+        treeGrid.addColumn(node -> String.join(", ", node.recipe().tags()))
                 .setHeader("Tags")
+                .setFlexGrow(1)
                 .setSortable(false);
-
-        Set<String> allTags =
-                allRecipes.stream().flatMap(r -> r.tags().stream()).collect(Collectors.toCollection(TreeSet::new));
-        tagFilter.setPlaceholder("Filter by tag...");
-        tagFilter.setItems(allTags);
-        tagFilter.addValueChangeListener(e -> {
-            currentTagFilter = e.getValue();
-            applyFilters();
-        });
-        HeaderRow filterRow = treeGrid.appendHeaderRow();
-        filterRow.getCell(tagsColumn).setComponent(tagFilter);
 
         treeGrid.asMultiSelect().addSelectionListener(e -> {
             if (inCascadeUpdate || cascadeHandler == null) {
@@ -257,6 +314,7 @@ public class RecipeBrowserView extends AppLayout {
                 e.getAddedSelection().forEach(cascadeHandler::selectNode);
                 for (RecipeInfo recipe : removed) {
                     cascadeHandler.deselectItem(recipe);
+                    dropHiddenCompositesOf(recipe);
                 }
             } finally {
                 inCascadeUpdate = false;
@@ -285,15 +343,15 @@ public class RecipeBrowserView extends AppLayout {
         Span name = new Span(recipe.displayName());
         List<Component> badges = new ArrayList<>();
         if (coveredRecipes.contains(recipe)) {
-            Span covered = new Span("covered");
-            covered.getElement().getThemeList().addAll(List.of("badge", "contrast", "small"));
+            Badge covered = new Badge("covered");
+            covered.addThemeVariants(BadgeVariant.SMALL);
             badges.add(covered);
         }
         if (!applicability.applicable()) {
-            name.getStyle().set("color", "var(--lumo-disabled-text-color)");
-            Span badge = new Span(applicability.badgeLabel());
-            badge.getElement().getThemeList().addAll(List.of("badge", "contrast", "small"));
-            badge.setTitle(applicability.reason());
+            name.addClassName("atunko-muted");
+            Badge badge = new Badge(applicability.badgeLabel());
+            badge.addThemeVariants(BadgeVariant.SMALL, BadgeVariant.WARNING);
+            badge.getElement().setAttribute("title", applicability.reason());
             badges.add(badge);
         }
         if (badges.isEmpty()) {
@@ -331,17 +389,10 @@ public class RecipeBrowserView extends AppLayout {
         projectCheckboxes.setValue(new HashSet<>(entries));
         projectCheckboxes.addValueChangeListener(event -> selectedWorkspaceProjects = event.getValue());
 
-        Path root = SessionHolder.getWorkspaceRoot();
-        Span rootLabel = new Span("Workspace: " + (root != null ? root.toString() : ""));
-        rootLabel.getStyle().set("font-size", "12px").set("color", "var(--lumo-secondary-text-color)");
-
-        HorizontalLayout panel = new HorizontalLayout(rootLabel, projectCheckboxes);
+        HorizontalLayout panel = new HorizontalLayout(projectCheckboxes);
         panel.setAlignItems(HorizontalLayout.Alignment.CENTER);
         panel.setWidthFull();
-        panel.setPadding(true);
-        panel.getStyle()
-                .set("background", "var(--lumo-contrast-5pct)")
-                .set("border-bottom", "1px solid var(--lumo-contrast-20pct)");
+        panel.addClassNames("atunko-bar", "atunko-workspace");
         return panel;
     }
 
@@ -350,11 +401,14 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        coveredRecipes = RecipeCoverageUtils.computeCovered(cascadeHandler.getSelectedItems());
+        coveredRecipes = RecipeCoverageUtils.computeCovered(getSelectedRecipes());
         treeGrid.getDataProvider().refreshAll();
+        updateSelectionCount();
     }
 
+    @Requirements({"atunko:WEB_0001.21"})
     private void applyFilters() {
+        Set<RecipeInfo> selected = getSelectedRecipes();
         List<RecipeInfo> filtered = RecipeFilter.filter(allRecipes, currentTextQuery, currentTagFilter).stream()
                 .sorted(currentSortOrder.comparator())
                 .toList();
@@ -374,9 +428,22 @@ public class RecipeBrowserView extends AppLayout {
             addChildren(rootNode, recipe, treeData, recipeToNodes, parentMap, childrenMap, ancestors);
         }
 
-        treeGrid.setDataProvider(new TreeDataProvider<>(treeData));
-        cascadeHandler = new CascadeSelectionHandler(treeGrid, recipeToNodes, parentMap, childrenMap);
+        // The new tree has new rows: check those of the recipes selected before, exactly, without cascading
+        inCascadeUpdate = true;
+        try {
+            treeGrid.deselectAll();
+            treeGrid.setDataProvider(new TreeDataProvider<>(treeData));
+            cascadeHandler = new CascadeSelectionHandler(treeGrid, recipeToNodes, parentMap, childrenMap);
+            shownRecipes = recipeToNodes.keySet();
+            selected.forEach(
+                    recipe -> recipeToNodes.getOrDefault(recipe, List.of()).forEach(treeGrid::select));
+        } finally {
+            inCascadeUpdate = false;
+        }
+        hiddenSelection.clear();
+        selected.stream().filter(r -> !shownRecipes.contains(r)).forEach(hiddenSelection::add);
         statusBar.setText("Showing " + filtered.size() + " recipes");
+        updateCoveredRecipes();
     }
 
     private void addChildren(
@@ -621,11 +688,12 @@ public class RecipeBrowserView extends AppLayout {
         detailPanel.add(new H3(recipe.displayName()));
         detailPanel.add(new Paragraph(recipe.description()));
         Span tags = new Span("Tags: " + String.join(", ", recipe.tags()));
+        tags.addClassName("atunko-secondary");
         detailPanel.add(tags);
         RecipeApplicability recipeApplicability = applicability(recipe);
         if (!recipeApplicability.applicable()) {
             Span reason = new Span("Applicability: " + recipeApplicability.reason());
-            reason.getStyle().set("color", "var(--lumo-error-text-color)");
+            reason.addClassName("atunko-error");
             detailPanel.add(reason);
         }
         if (recipe.isComposite()) {
@@ -651,8 +719,30 @@ public class RecipeBrowserView extends AppLayout {
         return cascadeHandler;
     }
 
+    /** Everything selected, whether or not the search and tag filter show it. */
     public Set<RecipeInfo> getSelectedRecipes() {
-        return cascadeHandler.getSelectedItems();
+        Set<RecipeInfo> selected = new HashSet<>(hiddenSelection);
+        if (cascadeHandler != null) {
+            selected.addAll(cascadeHandler.getSelectedItems());
+        }
+        return selected;
+    }
+
+    /**
+     * A hidden composite would still run a recipe that was just unchecked, so it is no longer selected. That goes for
+     * what the unchecked recipe consists of, too.
+     */
+    private void dropHiddenCompositesOf(RecipeInfo unchecked) {
+        Deque<RecipeInfo> pending = new ArrayDeque<>(RunOrderDialog.withParts(unchecked));
+        Set<RecipeInfo> seen = new HashSet<>();
+        while (!pending.isEmpty()) {
+            for (RecipeInfo parent : childToParents.getOrDefault(pending.pop(), List.of())) {
+                if (seen.add(parent)) {
+                    hiddenSelection.remove(parent);
+                    pending.add(parent);
+                }
+            }
+        }
     }
 
     public Button getExportButton() {
@@ -692,6 +782,7 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
+        hiddenSelection.clear();
         inCascadeUpdate = true;
         try {
             for (RecipeInfo recipe : Set.copyOf(cascadeHandler.getSelectedItems())) {
@@ -721,7 +812,7 @@ public class RecipeBrowserView extends AppLayout {
         nameDialog.add(nameField);
 
         Button cancelButton = new Button("Cancel", e -> nameDialog.close());
-        cancelButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        cancelButton.addThemeVariants(ButtonVariant.TERTIARY);
         Button confirmButton = new Button("Save", e -> {
             String name = nameField.getValue().trim();
             if (name.isEmpty()) {
@@ -751,7 +842,7 @@ public class RecipeBrowserView extends AppLayout {
                 Notification.show("Save failed: " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
             }
         });
-        confirmButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        confirmButton.addThemeVariants(ButtonVariant.PRIMARY);
         nameDialog.getFooter().add(cancelButton, confirmButton);
         nameDialog.open();
     }
@@ -801,7 +892,7 @@ public class RecipeBrowserView extends AppLayout {
         pickerDialog.add(fileSelect);
 
         Button cancelButton = new Button("Cancel", e -> pickerDialog.close());
-        cancelButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        cancelButton.addThemeVariants(ButtonVariant.TERTIARY);
         Button confirmButton = new Button("Load", e -> {
             Path selected = fileSelect.getValue();
             if (selected == null) {
@@ -817,7 +908,7 @@ public class RecipeBrowserView extends AppLayout {
                 Notification.show("Load failed: " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
             }
         });
-        confirmButton.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+        confirmButton.addThemeVariants(ButtonVariant.PRIMARY);
         pickerDialog.getFooter().add(cancelButton, confirmButton);
         pickerDialog.open();
     }
@@ -840,7 +931,7 @@ public class RecipeBrowserView extends AppLayout {
             int index = loadedOrder.indexOf(r.name());
             return index < 0 ? Integer.MAX_VALUE : index;
         });
-        return cascadeHandler.getSelectedItems().stream()
+        return getSelectedRecipes().stream()
                 .sorted(loaded.thenComparing(RecipeInfo::displayName, String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(RecipeInfo::name))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -865,12 +956,20 @@ public class RecipeBrowserView extends AppLayout {
                 RecipeInfo recipe = recipeLookup.get(entry.name());
                 if (recipe != null) {
                     cascadeHandler.selectItem(recipe);
+                    selectHidden(recipe);
                 }
             }
         } finally {
             inCascadeUpdate = false;
         }
         updateCoveredRecipes();
+    }
+
+    /** Selects what {@link CascadeSelectionHandler#selectItem} cannot, for want of a row. */
+    private void selectHidden(RecipeInfo recipe) {
+        if (!shownRecipes.contains(recipe) && hiddenSelection.add(recipe)) {
+            recipe.recipeList().forEach(this::selectHidden);
+        }
     }
 
     /** The recipes together with the options of the loaded run configuration; there is no option editor here. */
