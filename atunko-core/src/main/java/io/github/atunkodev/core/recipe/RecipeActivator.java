@@ -29,9 +29,10 @@ public class RecipeActivator {
     }
 
     /**
-     * Creates the recipe the entry names and applies the entry's options to it.
+     * Creates the recipe the entry names, applies the entry's options to it and leaves out its excluded sub-recipes.
      *
-     * @throws IllegalArgumentException when an option is unknown, missing or has an unusable value
+     * @throws IllegalArgumentException when an option is unknown, missing or has an unusable value, or a sub-recipe
+     *     cannot be excluded
      * @throws RuntimeException when no recipe has the given name
      */
     @Requirements({"atunko:CORE_0024.4", "atunko:CORE_0024.5"})
@@ -44,7 +45,8 @@ public class RecipeActivator {
             recipe = bind(recipe, splitLists(options, declared));
         }
         validate(recipe, options, declared);
-        return recipe;
+        // After validating: the copy that excluding creates no longer knows what was wrong with the recipe file.
+        return SubRecipeExclusion.apply(recipe, entry.exclude());
     }
 
     @Requirements({"atunko:CORE_0027.2"})

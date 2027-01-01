@@ -148,8 +148,37 @@ class RunCommandOptionsTest {
     }
 
     @Test
-    @SVCs({"atunko:SVC_CLI_0010"})
-    void configThatExcludesSubRecipesIsRefused() throws IOException {
+    @SVCs({"atunko:SVC_CORE_0008.2"})
+    void configExclusionsAreNotRun() throws IOException {
+        Path file = Files.writeString(
+                project.resolve("Example.java"),
+                "package com.old;\n\nimport java.util.Map;\n\npublic class Example {}\n");
+        Path recipes = Files.writeString(configDir.resolve("rewrite.yml"), """
+            type: specs.openrewrite.org/v1beta/recipe
+            name: test.Both
+            displayName: Both
+            description: Both.
+            recipeList:
+              - org.openrewrite.java.RemoveUnusedImports
+              - org.openrewrite.java.ChangePackage:
+                  oldPackageName: com.old
+                  newPackageName: com.fresh
+            """);
+        Path config = config("""
+            version: 1
+            recipes:
+              - name: test.Both
+                exclude: [org.openrewrite.java.RemoveUnusedImports]
+            """);
+
+        run(0, "--config", config.toString(), "--recipes-file", recipes.toString());
+
+        assertThat(file).content().contains("package com.fresh;", "import java.util.Map;");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.3"})
+    void configThatExcludesAnUnknownSubRecipeChangesNothing() throws IOException {
         Path file = source();
         Path config = config("""
             version: 1
@@ -158,9 +187,9 @@ class RunCommandOptionsTest {
                 exclude: [some.Recipe]
             """);
 
-        CommandLineFixture cli = run(2, "--config", config.toString());
+        CommandLineFixture cli = run(1, "--config", config.toString());
 
-        assertThat(cli.stderr()).contains("cannot exclude sub-recipes");
+        assertThat(cli.stderr()).contains("cannot exclude some.Recipe");
         assertThat(file).content().isEqualTo(SOURCE);
     }
 

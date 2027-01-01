@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -792,6 +793,8 @@ public class TuiController {
         this.selectedTags.clear();
         this.selectedRecipes.clear();
         this.recipeOptions.clear();
+        this.recipeExcludes.clear();
+        this.loadedRecipes.clear();
         this.sourceFilter = RecipeSourceFilter.ALL;
         this.favoritesFilter = FavoritesFilter.ALL;
         browserState.resetHighlight();
@@ -818,11 +821,42 @@ public class TuiController {
         Set<String> coveredBySelectedComposites = coveredRecipes();
         // A recipe with options of its own is not the same run as the one inside a composite.
         runOrder = selectedRecipes.stream()
-                .filter(name -> !coveredBySelectedComposites.contains(name) || recipeOptions.containsKey(name))
+                .filter(name -> !coveredBySelectedComposites.contains(name)
+                        || recipeOptions.containsKey(name)
+                        || isListedBesideExclusion(name))
                 .collect(Collectors.toCollection(ArrayList::new));
         runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
         currentScreen = Screen.CONFIRM_RUN;
         LOG.fine(() -> "Opened run dialog with " + runOrder.size() + " recipes");
+    }
+
+    /** A recipe that one loaded entry excludes and another lists is still meant to run. */
+    private boolean isListedBesideExclusion(String name) {
+        return loadedRecipes.contains(name)
+                && recipeExcludes.entrySet().stream()
+                        .anyMatch(e -> selectedRecipes.contains(e.getKey())
+                                && e.getValue().contains(name));
+    }
+
+    /**
+     * What replaces a composite when it is flattened: its sub-recipes except the excluded ones. A composite among
+     * them takes over the exclusions that apply inside it.
+     */
+    @Requirements({"atunko:CORE_0008.2"})
+    private List<String> flattenedSubRecipes(RecipeInfo composite) {
+        List<String> excluded = recipeExcludes.getOrDefault(composite.name(), List.of());
+        List<RecipeInfo> kept = composite.recipeList().stream()
+                .filter(sub -> !excluded.contains(sub.name()))
+                .toList();
+        for (RecipeInfo sub : kept) {
+            Set<String> inside = new HashSet<>();
+            RecipeListState.collectAllSubRecipeNames(sub, inside);
+            List<String> inherited = excluded.stream().filter(inside::contains).toList();
+            if (!inherited.isEmpty()) {
+                recipeExcludes.putIfAbsent(sub.name(), inherited);
+            }
+        }
+        return kept.stream().map(RecipeInfo::name).toList();
     }
 
     private List<RecipeInfo> resolveRunRecipes() {
@@ -963,8 +997,7 @@ public class TuiController {
             for (String name : runOrder) {
                 Optional<RecipeInfo> r = findRecipeDeep(name);
                 if (r.isPresent() && r.get().isComposite()) {
-                    List<String> subs =
-                            r.get().recipeList().stream().map(RecipeInfo::name).toList();
+                    List<String> subs = flattenedSubRecipes(r.get());
                     next.addAll(subs);
                     if (selectedRecipes.remove(name)) {
                         selectedRecipes.addAll(subs);
@@ -1001,8 +1034,7 @@ public class TuiController {
         if (recipe.isPresent() && recipe.get().isComposite()) {
             int orderIndex = runOrder.indexOf(name);
             runOrder.remove(orderIndex);
-            List<String> subNames =
-                    recipe.get().recipeList().stream().map(RecipeInfo::name).toList();
+            List<String> subNames = flattenedSubRecipes(recipe.get());
             runOrder.addAll(orderIndex, subNames);
             // A sub-recipe with options of its own is already listed beside its composite.
             runOrder = new ArrayList<>(new LinkedHashSet<>(runOrder));
@@ -1243,12 +1275,13 @@ public class TuiController {
     }
 
     /** The recipes together with the options configured for them. */
-    @Requirements({"atunko:TUI_0001.26"})
+    @Requirements({"atunko:TUI_0001.26", "atunko:CORE_0008.2"})
     private List<RecipeEntry> toEntries(Collection<String> recipeNames) {
         return recipeNames.stream()
                 .map(name -> {
                     Map<String, Object> opts = recipeOptions.get(name);
-                    return new RecipeEntry(name, (opts != null && !opts.isEmpty()) ? opts : null, null);
+                    return new RecipeEntry(
+                            name, (opts != null && !opts.isEmpty()) ? opts : null, recipeExcludes.get(name));
                 })
                 .toList();
     }
@@ -1257,8 +1290,14 @@ public class TuiController {
     public void loadRunConfig(RunConfig config) {
         selectedRecipes.clear();
         recipeOptions.clear();
+        recipeExcludes.clear();
+        loadedRecipes.clear();
         for (RecipeEntry entry : config.recipes()) {
             selectedRecipes.add(entry.name());
+            loadedRecipes.add(entry.name());
+            if (entry.exclude() != null && !entry.exclude().isEmpty()) {
+                recipeExcludes.put(entry.name(), List.copyOf(entry.exclude()));
+            }
             if (entry.options() != null && !entry.options().isEmpty()) {
                 recipeOptions.put(entry.name(), new LinkedHashMap<>(entry.options()));
             }
@@ -1369,6 +1408,9 @@ public class TuiController {
 
     // Recipe options state
     private final Map<String, Map<String, Object>> recipeOptions = new HashMap<>();
+    // Exclusions only come from a loaded run configuration, as do the recipes it lists in their own right.
+    private final Map<String, List<String>> recipeExcludes = new HashMap<>();
+    private final Set<String> loadedRecipes = new HashSet<>();
     private boolean showOptions = false;
     private boolean optionsEditing = false;
     private final TextInputState optionsEditState = new TextInputState();

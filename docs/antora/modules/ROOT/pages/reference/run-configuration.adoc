@@ -55,11 +55,25 @@ recipes:
 
 | `exclude`
 | list
-| Sub-recipes to leave out. *Not used yet:* atunko reads the field but runs the whole recipe, and refuses to export the file.
+| Names of sub-recipes to leave out, at any depth. See <<exclude>>.
 |===
 
-To leave out parts of a composite recipe today, press `l` in the run dialog and deselect them.
+[[exclude]]
+== Leaving out sub-recipes
+
+[source,yaml]
+----
+version: 1
+recipes:
+  - name: org.openrewrite.java.format.AutoFormat
+    exclude:
+      - org.openrewrite.java.format.BlankLines
+----
+
+The other sub-recipes run as before, with the composite's preconditions. A run fails, and writes nothing, if a name is not a sub-recipe of the recipe, or if it is inside a composite written in Java: only composites defined in recipe files can be changed.
+
+The TUI and web UI keep the exclusions of a loaded configuration when they run or save it. They don't show or edit them. A configuration with `exclude` can't be exported.
 
 == Schema
 
-There is a https://github.com/atunko-dev/atunko/blob/main/atunko-core/src/main/resources/run.schema.json[JSON Schema] for editors. It doesn't have the `workspace` field yet.
+There is a https://github.com/atunko-dev/atunko/blob/main/atunko-core/src/main/resources/run.schema.json[JSON Schema] for editors.

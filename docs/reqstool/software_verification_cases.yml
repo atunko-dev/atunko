@@ -1279,6 +1279,36 @@ cases:
       THEN the resulting RunConfig has a non-null workspace with the correct root and filters
     revision: "0.1.0"
 
+  - id: SVC_CORE_0008.2
+    requirement_ids: ["CORE_0008.2"]
+    title: Excluded sub-recipes are not run
+    verification: automated-test
+    description: |
+      GIVEN a composite recipe with sub-recipes, one of them nested, and preconditions
+      WHEN it runs with an entry that excludes some of them
+      THEN only the remaining sub-recipes change files and the preconditions still apply
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0008.3
+    requirement_ids: ["CORE_0008.2"]
+    title: An exclusion that cannot be honoured fails the run
+    verification: automated-test
+    description: |
+      GIVEN an entry that excludes a name the recipe does not run, or one inside a composite written in Java
+      WHEN the recipe is run
+      THEN the run fails and names the exclusion
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0008.4
+    requirement_ids: ["CORE_0008.2"]
+    title: Exclusions survive loading in the TUI and web UI
+    verification: automated-test
+    description: |
+      GIVEN a loaded run configuration with an exclusion
+      WHEN the user runs or saves it
+      THEN the exclusion is still part of the entry
+    revision: "0.1.0"
+
   - id: SVC_CORE_0010
     requirement_ids: ["CORE_0010"]
     title: WorkspaceScanner discovers all projects under a root

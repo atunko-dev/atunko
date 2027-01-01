@@ -87,7 +87,7 @@ atunko run -r org.openrewrite.java.ChangePackage --project-dir . \
 atunko run --config atunko/runs/cleanup.yml --project-dir .
 ----
 
-A xref:guides/run-configurations.adoc[run configuration] runs its recipes in the order listed, each on the output of the one before it. If one of them can't be run, nothing is written. A configuration that uses `exclude` is refused, because atunko can't leave out sub-recipes yet. Its `workspace` block doesn't choose the target; give `--project-dir` or `--workspace`.
+A xref:guides/run-configurations.adoc[run configuration] runs its recipes in the order listed, each on the output of the one before it. If one of them can't be run, nothing is written. Sub-recipes listed under xref:reference/run-configuration.adoc#exclude[`exclude`] are left out. Its `workspace` block doesn't choose the target; give `--project-dir` or `--workspace`.
 
 === Run with uncommitted changes
 

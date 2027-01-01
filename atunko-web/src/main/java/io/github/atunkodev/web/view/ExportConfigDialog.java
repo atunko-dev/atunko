@@ -33,6 +33,7 @@ public class ExportConfigDialog extends Dialog {
     private final ConfigExportService exportService = new ConfigExportService();
     private final Set<RecipeInfo> selectedRecipes;
     private final Map<String, Map<String, Object>> options;
+    private final Map<String, List<String>> excludes;
     final RadioButtonGroup<ExportFormat> formatSelector;
     final RadioButtonGroup<ExportMode> modeSelector;
     final TextArea snippetArea;
@@ -48,6 +49,14 @@ public class ExportConfigDialog extends Dialog {
      * @param options configured options by recipe name
      */
     public ExportConfigDialog(Set<RecipeInfo> selectedRecipes, Map<String, Map<String, Object>> options) {
+        this(selectedRecipes, options, Map.of());
+    }
+
+    public ExportConfigDialog(
+            Set<RecipeInfo> selectedRecipes,
+            Map<String, Map<String, Object>> options,
+            Map<String, List<String>> excludes) {
+        this.excludes = excludes;
         this.options = Map.copyOf(options);
         // Not Set.copyOf: the recipes are exported in the order given.
         this.selectedRecipes = Collections.unmodifiableSet(new LinkedHashSet<>(selectedRecipes));
@@ -107,13 +116,18 @@ public class ExportConfigDialog extends Dialog {
 
     private void updateSnippet() {
         List<RecipeEntry> entries = selectedRecipes.stream()
-                .map(r -> new RecipeEntry(r.name(), options.get(r.name()), null))
+                .map(r -> new RecipeEntry(r.name(), options.get(r.name()), excludes.get(r.name())))
                 .toList();
         RunConfig config = new RunConfig(entries);
         ExportMode mode = modeSelector.getValue();
-        snippetArea.setValue(
-                formatSelector.getValue() == ExportFormat.GRADLE
-                        ? exportService.exportToGradle(config, mode)
-                        : exportService.exportToMaven(config, mode));
+        try {
+            snippetArea.setValue(
+                    formatSelector.getValue() == ExportFormat.GRADLE
+                            ? exportService.exportToGradle(config, mode)
+                            : exportService.exportToMaven(config, mode));
+        } catch (IllegalArgumentException e) {
+            // A configuration the build plugins cannot express, such as one that excludes sub-recipes.
+            snippetArea.setValue("Cannot export: " + e.getMessage());
+        }
     }
 }

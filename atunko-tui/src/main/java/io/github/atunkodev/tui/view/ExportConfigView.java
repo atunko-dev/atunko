@@ -27,9 +27,15 @@ public final class ExportConfigView {
         TuiController.ExportFormat format = controller.exportFormat();
         ConfigExportService.ExportMode mode = controller.exportMode();
 
-        String snippet = format == TuiController.ExportFormat.GRADLE
-                ? EXPORT_SERVICE.exportToGradle(config, mode)
-                : EXPORT_SERVICE.exportToMaven(config, mode);
+        String snippet;
+        try {
+            snippet = format == TuiController.ExportFormat.GRADLE
+                    ? EXPORT_SERVICE.exportToGradle(config, mode)
+                    : EXPORT_SERVICE.exportToMaven(config, mode);
+        } catch (IllegalArgumentException e) {
+            // A configuration the build plugins cannot express, such as one that excludes sub-recipes.
+            snippet = "Cannot export: " + e.getMessage();
+        }
 
         String formatLabel = format == TuiController.ExportFormat.GRADLE ? "Gradle" : "Maven";
         String modeLabel = mode == ConfigExportService.ExportMode.MINIMAL ? "Minimal" : "Full";

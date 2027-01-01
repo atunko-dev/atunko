@@ -2379,4 +2379,32 @@ class TuiControllerTest {
                 new ChangeApplier(),
                 projectDir);
     }
+
+    private static TuiController excludingSub2() {
+        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        controller.loadRunConfig(
+                new RunConfig(List.of(new RecipeEntry("org.test.Composite", null, List.of("org.test.Sub2")))));
+        return controller;
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void loadedExclusionsAreRunAndSaved() {
+        TuiController controller = excludingSub2();
+        controller.openConfirmRun();
+
+        assertThat(controller.buildRunConfig().recipes())
+                .containsExactly(new RecipeEntry("org.test.Composite", null, List.of("org.test.Sub2")));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void flatteningLeavesExcludedSubRecipesOut() {
+        TuiController controller = excludingSub2();
+        controller.openConfirmRun();
+
+        controller.flattenAllRunRecipes();
+
+        assertThat(controller.runOrder()).containsExactly("org.test.Sub1");
+    }
 }
