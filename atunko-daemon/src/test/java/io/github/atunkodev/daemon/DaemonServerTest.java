@@ -410,7 +410,7 @@ class DaemonServerTest {
             recipeList:
               - org.openrewrite.java.RemoveUnusedImports
             """;
-        Files.writeString(file, recipe.formatted("com.example.First"));
+        Files.writeString(file, recipe.formatted("com.example.Aa"));
         String previous = System.getProperty("atunko.config.dir");
         System.setProperty("atunko.config.dir", configDir.toString());
         try {
@@ -421,10 +421,10 @@ class DaemonServerTest {
             serverThread.start();
 
             DaemonMessage first = exchange(
-                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.First")), false));
-            Files.writeString(file, recipe.formatted("com.example.Second"));
+                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.Aa")), false));
+            Files.writeString(file, recipe.formatted("com.example.BB"));
             DaemonMessage second = exchange(
-                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.Second")), false));
+                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.BB")), false));
 
             assertThat(first).isInstanceOf(DaemonMessage.ExecuteResult.class);
             assertThat(second).isInstanceOf(DaemonMessage.ExecuteResult.class);

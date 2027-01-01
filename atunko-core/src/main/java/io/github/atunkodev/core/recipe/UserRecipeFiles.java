@@ -5,7 +5,9 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.logging.Logger;
 
@@ -50,9 +52,12 @@ public final class UserRecipeFiles {
         for (Path file : discoverDefault()) {
             fingerprint.append(file.getFileName()).append(':');
             try {
-                fingerprint.append(Arrays.hashCode(Files.readAllBytes(file)));
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
+                fingerprint.append(HexFormat.of().formatHex(digest));
             } catch (IOException e) {
                 fingerprint.append("unreadable");
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException("Every Java runtime has SHA-256", e);
             }
             fingerprint.append(';');
         }
