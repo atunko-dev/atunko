@@ -1270,12 +1270,4 @@ class RecipeBrowserViewTest {
 
         assertThat(view.toEntries(view.orderedSelection())).containsExactly(excluding);
     }
-
-    @Test
-    @SVCs({"atunko:SVC_CORE_0008.4"})
-    void flatteningLeavesExcludedSubRecipesOut() {
-        assertThat(RunOrderDialog.flatten(
-                        List.of(COMPOSITE, CHILD_1, CHILD_2), Map.of(COMPOSITE.name(), List.of(CHILD_2.name()))))
-                .containsExactly(CHILD_1);
-    }
 }

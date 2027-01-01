@@ -189,7 +189,7 @@ class RunCommandOptionsTest {
 
         CommandLineFixture cli = run(1, "--config", config.toString());
 
-        assertThat(cli.stderr()).contains("cannot exclude some.Recipe");
+        assertThat(cli.stderr()).contains("cannot exclude 'some.Recipe'");
         assertThat(file).content().isEqualTo(SOURCE);
     }
 

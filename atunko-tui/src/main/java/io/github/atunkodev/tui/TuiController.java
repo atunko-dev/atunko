@@ -830,33 +830,26 @@ public class TuiController {
         LOG.fine(() -> "Opened run dialog with " + runOrder.size() + " recipes");
     }
 
-    /** A recipe that one loaded entry excludes and another lists is still meant to run. */
+    /** A recipe that a composite with exclusions contains and the loaded configuration also lists is meant to run. */
     private boolean isListedBesideExclusion(String name) {
         return loadedRecipes.contains(name)
-                && recipeExcludes.entrySet().stream()
-                        .anyMatch(e -> selectedRecipes.contains(e.getKey())
-                                && e.getValue().contains(name));
+                && recipeExcludes.keySet().stream()
+                        .filter(selectedRecipes::contains)
+                        .flatMap(composite -> findRecipeDeep(composite).stream())
+                        .anyMatch(composite -> {
+                            Set<String> inside = new HashSet<>();
+                            RecipeListState.collectAllSubRecipeNames(composite, inside);
+                            return inside.contains(name);
+                        });
     }
 
     /**
-     * What replaces a composite when it is flattened: its sub-recipes except the excluded ones. A composite among
-     * them takes over the exclusions that apply inside it.
+     * Flattening replaces composites by their sub-recipes, which cannot carry an exclusion, so it is off while a
+     * selected recipe has one.
      */
     @Requirements({"atunko:CORE_0008.2"})
-    private List<String> flattenedSubRecipes(RecipeInfo composite) {
-        List<String> excluded = recipeExcludes.getOrDefault(composite.name(), List.of());
-        List<RecipeInfo> kept = composite.recipeList().stream()
-                .filter(sub -> !excluded.contains(sub.name()))
-                .toList();
-        for (RecipeInfo sub : kept) {
-            Set<String> inside = new HashSet<>();
-            RecipeListState.collectAllSubRecipeNames(sub, inside);
-            List<String> inherited = excluded.stream().filter(inside::contains).toList();
-            if (!inherited.isEmpty()) {
-                recipeExcludes.putIfAbsent(sub.name(), inherited);
-            }
-        }
-        return kept.stream().map(RecipeInfo::name).toList();
+    public boolean isFlattenBlocked() {
+        return recipeExcludes.keySet().stream().anyMatch(selectedRecipes::contains);
     }
 
     private List<RecipeInfo> resolveRunRecipes() {
@@ -986,7 +979,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.14.1"})
     public void flattenAllRunRecipes() {
-        if (runState == null) {
+        if (runState == null || isFlattenBlocked()) {
             return;
         }
         boolean anyChanged = false;
@@ -997,7 +990,8 @@ public class TuiController {
             for (String name : runOrder) {
                 Optional<RecipeInfo> r = findRecipeDeep(name);
                 if (r.isPresent() && r.get().isComposite()) {
-                    List<String> subs = flattenedSubRecipes(r.get());
+                    List<String> subs =
+                            r.get().recipeList().stream().map(RecipeInfo::name).toList();
                     next.addAll(subs);
                     if (selectedRecipes.remove(name)) {
                         selectedRecipes.addAll(subs);
@@ -1017,7 +1011,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.14"})
     public void flattenRunRecipe() {
-        if (runState == null) {
+        if (runState == null || isFlattenBlocked()) {
             return;
         }
         List<DisplayRow> rows = runState.displayRows();
@@ -1034,7 +1028,8 @@ public class TuiController {
         if (recipe.isPresent() && recipe.get().isComposite()) {
             int orderIndex = runOrder.indexOf(name);
             runOrder.remove(orderIndex);
-            List<String> subNames = flattenedSubRecipes(recipe.get());
+            List<String> subNames =
+                    recipe.get().recipeList().stream().map(RecipeInfo::name).toList();
             runOrder.addAll(orderIndex, subNames);
             // A sub-recipe with options of its own is already listed beside its composite.
             runOrder = new ArrayList<>(new LinkedHashSet<>(runOrder));

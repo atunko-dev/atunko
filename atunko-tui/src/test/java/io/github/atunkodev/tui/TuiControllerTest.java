@@ -2399,12 +2399,26 @@ class TuiControllerTest {
 
     @Test
     @SVCs({"atunko:SVC_CORE_0008.4"})
-    void flatteningLeavesExcludedSubRecipesOut() {
+    void compositeWithExclusionsIsNotFlattened() {
         TuiController controller = excludingSub2();
         controller.openConfirmRun();
 
+        controller.flattenRunRecipe();
         controller.flattenAllRunRecipes();
 
-        assertThat(controller.runOrder()).containsExactly("org.test.Sub1");
+        assertThat(controller.runOrder()).containsExactly("org.test.Composite");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void recipeListedBesideAnExcludingCompositeIsKeptAtAnyDepth() {
+        TuiController controller = new TuiController(RECIPES_WITH_NESTED);
+        controller.loadRunConfig(new RunConfig(List.of(
+                new RecipeEntry("org.test.Outer", null, List.of("org.test.Composite")),
+                new RecipeEntry("org.test.Sub1"))));
+
+        controller.openConfirmRun();
+
+        assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Outer", "org.test.Sub1");
     }
 }

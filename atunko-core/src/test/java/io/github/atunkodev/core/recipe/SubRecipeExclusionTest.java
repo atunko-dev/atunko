@@ -125,6 +125,21 @@ class SubRecipeExclusionTest {
 
     @Test
     @SVCs({"atunko:SVC_CORE_0008.2"})
+    void namingWhatAnExcludedCompositeContainsIsAccepted() {
+        assertThat(run("test.Inner", "org.openrewrite.java.ChangePackage"))
+                .singleElement()
+                .asString()
+                .contains("package com.old;");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.3"})
+    void emptyNameFailsTheRun() {
+        assertThatThrownBy(() -> run("")).hasMessageContaining("cannot exclude ''");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.2"})
     void exclusionDoesNotOutliveTheRun() {
         run("org.openrewrite.java.ChangePackage");
 

@@ -13,7 +13,6 @@ import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -30,13 +29,13 @@ public class RunOrderDialog extends Dialog {
     /** @param selected the recipes to run, iterated in the order to propose */
     public RunOrderDialog(
             Set<RecipeInfo> selected, boolean dryRun, Consumer<List<RecipeInfo>> onConfirm, Runnable onCancel) {
-        this(selected, Map.of(), dryRun, onConfirm, onCancel);
+        this(selected, true, dryRun, onConfirm, onCancel);
     }
 
-    /** @param excludes by composite name, the sub-recipes that flattening it must not bring back */
+    /** @param canFlatten false when a recipe excludes sub-recipes, which flattening would bring back */
     public RunOrderDialog(
             Set<RecipeInfo> selected,
-            Map<String, List<String>> excludes,
+            boolean canFlatten,
             boolean dryRun,
             Consumer<List<RecipeInfo>> onConfirm,
             Runnable onCancel) {
@@ -77,13 +76,18 @@ public class RunOrderDialog extends Dialog {
             flattened = e.getValue();
             if (flattened) {
                 orderedRecipes.clear();
-                orderedRecipes.addAll(flatten(originalRecipes, excludes));
+                orderedRecipes.addAll(flatten(originalRecipes));
             } else {
                 orderedRecipes.clear();
                 orderedRecipes.addAll(originalRecipes);
             }
             orderGrid.getDataProvider().refreshAll();
         });
+
+        flattenToggle.setEnabled(canFlatten);
+        if (!canFlatten) {
+            flattenToggle.setHelperText("Off: the loaded configuration excludes sub-recipes");
+        }
 
         HorizontalLayout controls = new HorizontalLayout(upButton, downButton, flattenToggle);
         controls.setAlignItems(HorizontalLayout.Alignment.CENTER);
@@ -122,41 +126,20 @@ public class RunOrderDialog extends Dialog {
     }
 
     static List<RecipeInfo> flatten(List<RecipeInfo> recipes) {
-        return flatten(recipes, Map.of());
-    }
-
-    @Requirements({"atunko:CORE_0008.2"})
-    static List<RecipeInfo> flatten(List<RecipeInfo> recipes, Map<String, List<String>> excludes) {
-        // A part of a composite with exclusions is reached through that composite, not on its own.
-        Set<RecipeInfo> parts = new LinkedHashSet<>();
-        for (RecipeInfo recipe : recipes) {
-            if (excludes.containsKey(recipe.name())) {
-                recipe.recipeList().forEach(part -> addWithParts(part, parts));
-            }
-        }
         LinkedHashSet<RecipeInfo> result = new LinkedHashSet<>();
         for (RecipeInfo recipe : recipes) {
-            if (!parts.contains(recipe)) {
-                flattenRecursive(recipe, excludes, Set.of(), result, new java.util.HashSet<>());
-            }
+            flattenRecursive(recipe, result, new java.util.HashSet<>());
         }
         return new ArrayList<>(result);
     }
 
-    private static void flattenRecursive(
-            RecipeInfo recipe,
-            Map<String, List<String>> excludes,
-            Set<String> inherited,
-            LinkedHashSet<RecipeInfo> result,
-            Set<RecipeInfo> visited) {
-        if (inherited.contains(recipe.name()) || !visited.add(recipe)) {
+    private static void flattenRecursive(RecipeInfo recipe, LinkedHashSet<RecipeInfo> result, Set<RecipeInfo> visited) {
+        if (!visited.add(recipe)) {
             return;
         }
         if (recipe.isComposite()) {
-            Set<String> excluded = new LinkedHashSet<>(inherited);
-            excluded.addAll(excludes.getOrDefault(recipe.name(), List.of()));
             for (RecipeInfo child : recipe.recipeList()) {
-                flattenRecursive(child, excludes, excluded, result, visited);
+                flattenRecursive(child, result, visited);
             }
         } else {
             result.add(recipe);

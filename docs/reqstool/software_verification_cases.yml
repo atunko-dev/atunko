@@ -2580,8 +2580,7 @@ cases:
       GIVEN a run configuration with a recipe that has options
       WHEN it is run against a project
       THEN the project is changed as the recipes and options say
-      AND a configuration that excludes sub-recipes, has no recipes or cannot be read
-      changes nothing and ends with an error
+      AND a configuration that has no recipes or cannot be read changes nothing and ends with an error
     revision: "0.1.0"
 
   - id: SVC_CLI_0011

@@ -502,8 +502,8 @@ public class RecipeBrowserView extends AppLayout {
             executeButton.setEnabled(true);
         };
 
-        new RunOrderDialog(selected, loadedExcludes, dryRun, ordered -> executeRecipes(ordered, dryRun), onCancel)
-                .open();
+        boolean canFlatten = selected.stream().noneMatch(r -> loadedExcludes.containsKey(r.name()));
+        new RunOrderDialog(selected, canFlatten, dryRun, ordered -> executeRecipes(ordered, dryRun), onCancel).open();
     }
 
     private void executeRecipes(List<RecipeInfo> recipes, boolean dryRun) {

@@ -36,14 +36,12 @@ final class SubRecipeExclusion {
         SubRecipeExclusion exclusion = new SubRecipeExclusion(new LinkedHashSet<>(exclude));
         Recipe result = exclusion.prune(recipe);
         // Running it anyway would apply exactly what the configuration says not to.
-        String unmatched = String.join(
-                ", ",
-                exclusion.excluded.stream()
-                        .filter(name -> !exclusion.removed.contains(name))
-                        .toList());
+        List<String> unmatched = exclusion.excluded.stream()
+                .filter(name -> !exclusion.removed.contains(name))
+                .toList();
         if (!unmatched.isEmpty()) {
-            throw new IllegalArgumentException("cannot exclude " + unmatched + ": not a sub-recipe of "
-                    + recipe.getName() + " that can be left out");
+            throw new IllegalArgumentException("cannot exclude '" + String.join("', '", unmatched)
+                    + "': not a sub-recipe of " + recipe.getName() + " that can be left out");
         }
         return result;
     }
@@ -59,6 +57,8 @@ final class SubRecipeExclusion {
         for (Recipe child : children) {
             if (excluded.contains(child.getName())) {
                 removed.add(child.getName());
+                // What goes with it is excluded too, so naming that as well is not a mistake.
+                markRemovedBelow(child);
                 changed = true;
                 continue;
             }
@@ -67,6 +67,16 @@ final class SubRecipeExclusion {
             kept.add(pruned);
         }
         return changed ? copy(declarative, kept) : declarative;
+    }
+
+    private void markRemovedBelow(Recipe recipe) {
+        for (Recipe child : recipe.getRecipeList()) {
+            Recipe declared = child instanceof Recipe.DelegatingRecipe wrapper ? wrapper.getDelegate() : child;
+            if (excluded.contains(declared.getName())) {
+                removed.add(declared.getName());
+            }
+            markRemovedBelow(declared);
+        }
     }
 
     private void requireNothingExcludedBelow(Recipe recipe) {
