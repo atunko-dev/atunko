@@ -1,0 +1,6 @@
+- [x] Add requirement CORE_0008.2 and its SVCs
+- [x] Leave out excluded sub-recipes in `RecipeActivator`, with `@Requirements` CORE_0008.2
+- [x] Remove the CLI refusal
+- [x] Keep exclusions in the TUI and web UI
+- [x] Tests with `@SVCs` SVC_CORE_0008.2 to SVC_CORE_0008.4
+- [x] Update docs and `run.schema.json`

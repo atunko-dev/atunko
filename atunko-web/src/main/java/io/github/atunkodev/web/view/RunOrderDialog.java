@@ -29,6 +29,16 @@ public class RunOrderDialog extends Dialog {
     /** @param selected the recipes to run, iterated in the order to propose */
     public RunOrderDialog(
             Set<RecipeInfo> selected, boolean dryRun, Consumer<List<RecipeInfo>> onConfirm, Runnable onCancel) {
+        this(selected, true, dryRun, onConfirm, onCancel);
+    }
+
+    /** @param canFlatten false when a recipe excludes sub-recipes, which flattening would bring back */
+    public RunOrderDialog(
+            Set<RecipeInfo> selected,
+            boolean canFlatten,
+            boolean dryRun,
+            Consumer<List<RecipeInfo>> onConfirm,
+            Runnable onCancel) {
         this.onConfirm = onConfirm;
         this.onCancel = onCancel;
         this.originalRecipes = List.copyOf(selected);
@@ -73,6 +83,11 @@ public class RunOrderDialog extends Dialog {
             }
             orderGrid.getDataProvider().refreshAll();
         });
+
+        flattenToggle.setEnabled(canFlatten);
+        if (!canFlatten) {
+            flattenToggle.setHelperText("Off: the loaded configuration excludes sub-recipes");
+        }
 
         HorizontalLayout controls = new HorizontalLayout(upButton, downButton, flattenToggle);
         controls.setAlignItems(HorizontalLayout.Alignment.CENTER);

@@ -41,7 +41,8 @@ public final class ConfirmRunView implements TuiView {
         Set<String> selected = controller.selectedRecipes();
         long selectedCount =
                 rows.stream().filter(r -> selected.contains(r.recipe().name())).count();
-        return selectedCount + "/" + rows.size() + " selected";
+        String status = selectedCount + "/" + rows.size() + " selected";
+        return controller.isFlattenBlocked() ? status + " · no flattening with exclusions" : status;
     }
 
     @Override

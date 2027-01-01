@@ -15,6 +15,29 @@
       "type": "string",
       "description": "Human-readable description of this run configuration"
     },
+    "workspace": {
+      "type": "object",
+      "description": "Present when the configuration was saved for a workspace",
+      "properties": {
+        "root": {
+          "type": "string",
+          "description": "Workspace root directory"
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "recipes": {
       "type": "array",
       "description": "List of recipes to execute",

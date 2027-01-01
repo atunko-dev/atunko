@@ -2379,4 +2379,58 @@ class TuiControllerTest {
                 new ChangeApplier(),
                 projectDir);
     }
+
+    private static TuiController excludingSub2() {
+        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        controller.loadRunConfig(
+                new RunConfig(List.of(new RecipeEntry("org.test.Composite", null, List.of("org.test.Sub2")))));
+        return controller;
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void loadedExclusionsAreRunAndSaved() {
+        TuiController controller = excludingSub2();
+        controller.openConfirmRun();
+
+        assertThat(controller.buildRunConfig().recipes())
+                .containsExactly(new RecipeEntry("org.test.Composite", null, List.of("org.test.Sub2")));
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void compositeWithExclusionsIsNotFlattened() {
+        TuiController controller = excludingSub2();
+        controller.openConfirmRun();
+
+        controller.flattenRunRecipe();
+        controller.flattenAllRunRecipes();
+
+        assertThat(controller.runOrder()).containsExactly("org.test.Composite");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void recipeListedBesideAnExcludingCompositeIsKeptAtAnyDepth() {
+        TuiController controller = new TuiController(RECIPES_WITH_NESTED);
+        controller.loadRunConfig(new RunConfig(List.of(
+                new RecipeEntry("org.test.Outer", null, List.of("org.test.Composite")),
+                new RecipeEntry("org.test.Sub1"))));
+
+        controller.openConfirmRun();
+
+        assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Outer", "org.test.Sub1");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void coveredRecipeWithItsOwnExclusionsIsKept() {
+        TuiController controller = new TuiController(RECIPES_WITH_NESTED);
+        controller.loadRunConfig(new RunConfig(List.of(
+                new RecipeEntry("org.test.Outer"), new RecipeEntry("org.test.Composite", null, List.of("typo.Name")))));
+
+        controller.openConfirmRun();
+
+        assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Outer", "org.test.Composite");
+    }
 }

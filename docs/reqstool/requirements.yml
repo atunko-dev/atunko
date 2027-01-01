@@ -854,6 +854,17 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CORE_0008.2
+    title: Load Run Configuration — Excluded Sub-Recipes
+    significance: shall
+    description: >-
+      A recipe entry's exclude list names sub-recipes that a run shall leave out, at any depth of a composite
+      recipe; a run shall fail when an excluded sub-recipe cannot be left out
+    references:
+      requirement_ids: ["CORE_0008"]
+    categories: [functional-suitability, safety]
+    revision: 0.1.0
+
   # Workspace support
   - id: CORE_0010
     title: Workspace Scanning

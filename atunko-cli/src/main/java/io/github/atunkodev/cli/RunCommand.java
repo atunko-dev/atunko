@@ -169,13 +169,6 @@ public class RunCommand implements Runnable {
         if (config.recipes() == null || config.recipes().isEmpty()) {
             throw usageError("no recipes in " + configFile);
         }
-        for (RecipeEntry entry : config.recipes()) {
-            if (entry.exclude() != null && !entry.exclude().isEmpty()) {
-                // Running it anyway would apply exactly what the file says not to.
-                throw usageError(
-                        "run cannot exclude sub-recipes yet: " + entry.name() + " excludes " + entry.exclude());
-            }
-        }
         return config.recipes();
     }
 

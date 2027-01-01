@@ -1259,4 +1259,15 @@ class RecipeBrowserViewTest {
                         .findFirst()
                         .orElseThrow());
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void loadedExclusionsAreNotRunThroughTheSelectedSubRecipes() {
+        RecipeBrowserView view = setupView(List.of(COMPOSITE));
+        RecipeEntry excluding = new RecipeEntry(COMPOSITE.name(), null, List.of(CHILD_2.name()));
+
+        view.applyRunConfig(new RunConfig(List.of(excluding)));
+
+        assertThat(view.toEntries(view.orderedSelection())).containsExactly(excluding);
+    }
 }

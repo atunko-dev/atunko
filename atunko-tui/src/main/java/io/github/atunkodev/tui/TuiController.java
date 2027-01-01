@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -792,6 +793,8 @@ public class TuiController {
         this.selectedTags.clear();
         this.selectedRecipes.clear();
         this.recipeOptions.clear();
+        this.recipeExcludes.clear();
+        this.loadedRecipes.clear();
         this.sourceFilter = RecipeSourceFilter.ALL;
         this.favoritesFilter = FavoritesFilter.ALL;
         browserState.resetHighlight();
@@ -818,11 +821,37 @@ public class TuiController {
         Set<String> coveredBySelectedComposites = coveredRecipes();
         // A recipe with options of its own is not the same run as the one inside a composite.
         runOrder = selectedRecipes.stream()
-                .filter(name -> !coveredBySelectedComposites.contains(name) || recipeOptions.containsKey(name))
+                .filter(name -> !coveredBySelectedComposites.contains(name)
+                        || recipeOptions.containsKey(name)
+                        // Dropping it would also drop its exclusions, which the engine has to check.
+                        || recipeExcludes.containsKey(name)
+                        || isListedBesideExclusion(name))
                 .collect(Collectors.toCollection(ArrayList::new));
         runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
         currentScreen = Screen.CONFIRM_RUN;
         LOG.fine(() -> "Opened run dialog with " + runOrder.size() + " recipes");
+    }
+
+    /** A recipe that a composite with exclusions contains and the loaded configuration also lists is meant to run. */
+    private boolean isListedBesideExclusion(String name) {
+        return loadedRecipes.contains(name)
+                && recipeExcludes.keySet().stream()
+                        .filter(selectedRecipes::contains)
+                        .flatMap(composite -> findRecipeDeep(composite).stream())
+                        .anyMatch(composite -> {
+                            Set<String> inside = new HashSet<>();
+                            RecipeListState.collectAllSubRecipeNames(composite, inside);
+                            return inside.contains(name);
+                        });
+    }
+
+    /**
+     * Flattening replaces composites by their sub-recipes, which cannot carry an exclusion, so it is off while a
+     * selected recipe has one.
+     */
+    @Requirements({"atunko:CORE_0008.2"})
+    public boolean isFlattenBlocked() {
+        return recipeExcludes.keySet().stream().anyMatch(selectedRecipes::contains);
     }
 
     private List<RecipeInfo> resolveRunRecipes() {
@@ -952,7 +981,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.14.1"})
     public void flattenAllRunRecipes() {
-        if (runState == null) {
+        if (runState == null || isFlattenBlocked()) {
             return;
         }
         boolean anyChanged = false;
@@ -984,7 +1013,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.14"})
     public void flattenRunRecipe() {
-        if (runState == null) {
+        if (runState == null || isFlattenBlocked()) {
             return;
         }
         List<DisplayRow> rows = runState.displayRows();
@@ -1243,12 +1272,13 @@ public class TuiController {
     }
 
     /** The recipes together with the options configured for them. */
-    @Requirements({"atunko:TUI_0001.26"})
+    @Requirements({"atunko:TUI_0001.26", "atunko:CORE_0008.2"})
     private List<RecipeEntry> toEntries(Collection<String> recipeNames) {
         return recipeNames.stream()
                 .map(name -> {
                     Map<String, Object> opts = recipeOptions.get(name);
-                    return new RecipeEntry(name, (opts != null && !opts.isEmpty()) ? opts : null, null);
+                    return new RecipeEntry(
+                            name, (opts != null && !opts.isEmpty()) ? opts : null, recipeExcludes.get(name));
                 })
                 .toList();
     }
@@ -1257,8 +1287,14 @@ public class TuiController {
     public void loadRunConfig(RunConfig config) {
         selectedRecipes.clear();
         recipeOptions.clear();
+        recipeExcludes.clear();
+        loadedRecipes.clear();
         for (RecipeEntry entry : config.recipes()) {
             selectedRecipes.add(entry.name());
+            loadedRecipes.add(entry.name());
+            if (entry.exclude() != null && !entry.exclude().isEmpty()) {
+                recipeExcludes.put(entry.name(), List.copyOf(entry.exclude()));
+            }
             if (entry.options() != null && !entry.options().isEmpty()) {
                 recipeOptions.put(entry.name(), new LinkedHashMap<>(entry.options()));
             }
@@ -1369,6 +1405,9 @@ public class TuiController {
 
     // Recipe options state
     private final Map<String, Map<String, Object>> recipeOptions = new HashMap<>();
+    // Exclusions only come from a loaded run configuration, as do the recipes it lists in their own right.
+    private final Map<String, List<String>> recipeExcludes = new HashMap<>();
+    private final Set<String> loadedRecipes = new HashSet<>();
     private boolean showOptions = false;
     private boolean optionsEditing = false;
     private final TextInputState optionsEditState = new TextInputState();

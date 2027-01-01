@@ -102,6 +102,7 @@ public class RecipeBrowserView extends AppLayout {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final boolean workspaceMode;
     private final Map<String, Map<String, Object>> loadedOptions = new HashMap<>();
+    private final Map<String, List<String>> loadedExcludes = new HashMap<>();
 
     /** Recipe names of the loaded run configuration, in its order. */
     private final List<String> loadedOrder = new ArrayList<>();
@@ -501,7 +502,8 @@ public class RecipeBrowserView extends AppLayout {
             executeButton.setEnabled(true);
         };
 
-        new RunOrderDialog(selected, dryRun, ordered -> executeRecipes(ordered, dryRun), onCancel).open();
+        boolean canFlatten = selected.stream().noneMatch(r -> loadedExcludes.containsKey(r.name()));
+        new RunOrderDialog(selected, canFlatten, dryRun, ordered -> executeRecipes(ordered, dryRun), onCancel).open();
     }
 
     private void executeRecipes(List<RecipeInfo> recipes, boolean dryRun) {
@@ -924,7 +926,7 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        new ExportConfigDialog(orderedSelection(), loadedOptions).open();
+        new ExportConfigDialog(withoutExcluding(orderedSelection()), loadedOptions, loadedExcludes).open();
     }
 
     /**
@@ -946,11 +948,15 @@ public class RecipeBrowserView extends AppLayout {
     @Requirements({"atunko:WEB_0001.18"})
     void applyRunConfig(RunConfig config) {
         loadedOptions.clear();
+        loadedExcludes.clear();
         loadedOrder.clear();
         config.recipes().forEach(entry -> loadedOrder.add(entry.name()));
         for (RecipeEntry entry : config.recipes()) {
             if (entry.options() != null && !entry.options().isEmpty()) {
                 loadedOptions.put(entry.name(), entry.options());
+            }
+            if (entry.exclude() != null && !entry.exclude().isEmpty()) {
+                loadedExcludes.put(entry.name(), entry.exclude());
             }
         }
         Map<String, RecipeInfo> recipeLookup = buildRecipeNameLookup();
@@ -978,12 +984,31 @@ public class RecipeBrowserView extends AppLayout {
         }
     }
 
-    /** The recipes together with the options of the loaded run configuration; there is no option editor here. */
-    @Requirements({"atunko:WEB_0001.18"})
+    /**
+     * The recipes together with the options and exclusions of the loaded run configuration; there is no editor for
+     * either here.
+     */
+    @Requirements({"atunko:WEB_0001.18", "atunko:CORE_0008.2"})
     List<RecipeEntry> toEntries(Collection<RecipeInfo> recipes) {
-        return recipes.stream()
-                .map(r -> new RecipeEntry(r.name(), loadedOptions.get(r.name()), null))
+        return withoutExcluding(recipes).stream()
+                .map(r -> new RecipeEntry(r.name(), loadedOptions.get(r.name()), loadedExcludes.get(r.name())))
                 .toList();
+    }
+
+    /**
+     * Selecting a composite also selects what it consists of. Running those separately would run what the composite
+     * excludes, so they are left out unless the loaded run configuration lists them.
+     */
+    private Set<RecipeInfo> withoutExcluding(Collection<RecipeInfo> recipes) {
+        Set<RecipeInfo> parts = new HashSet<>();
+        for (RecipeInfo recipe : recipes) {
+            if (loadedExcludes.containsKey(recipe.name())) {
+                recipe.recipeList().forEach(part -> parts.addAll(RunOrderDialog.withParts(part)));
+            }
+        }
+        return recipes.stream()
+                .filter(r -> !parts.contains(r) || loadedOrder.contains(r.name()))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     private Map<String, RecipeInfo> buildRecipeNameLookup() {
