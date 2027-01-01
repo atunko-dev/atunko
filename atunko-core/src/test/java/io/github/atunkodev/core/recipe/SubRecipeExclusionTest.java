@@ -150,7 +150,7 @@ class SubRecipeExclusionTest {
     @SVCs({"atunko:SVC_CORE_0008.3"})
     void nameThatIsNotASubRecipeFailsTheRun() {
         assertThatThrownBy(() -> run("org.openrewrite.java.OrderImports"))
-                .hasMessageContaining("cannot exclude org.openrewrite.java.OrderImports");
+                .hasMessageContaining("cannot exclude 'org.openrewrite.java.OrderImports'");
     }
 
     @Test
