@@ -31,7 +31,8 @@ final class SourceSetConvention {
 
         List<SourceSet> all = new ArrayList<>(known);
         for (Path dir : children(moduleDir.resolve("src"))) {
-            List<Path> java = uncovered(dir.resolve("java"), covered);
+            List<Path> java = new ArrayList<>(uncovered(dir.resolve("java"), covered));
+            java.addAll(uncovered(dir.resolve("kotlin"), covered));
             List<Path> resources = uncovered(dir.resolve("resources"), covered);
             if (!java.isEmpty() || !resources.isEmpty()) {
                 all.add(new SourceSet(dir.getFileName().toString(), java, List.of(), resources, classpath));

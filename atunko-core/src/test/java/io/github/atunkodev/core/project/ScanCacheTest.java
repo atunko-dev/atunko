@@ -112,6 +112,17 @@ class ScanCacheTest {
 
     @Test
     @SVCs({"atunko:SVC_CORE_0029.1"})
+    void givenANewKotlinDirectoryTheProjectIsScannedAgain() throws IOException {
+        scan(Duration.ZERO);
+
+        Files.createDirectories(root.resolve("src/main/kotlin"));
+        scan(Duration.ZERO);
+
+        assertThat(scans).hasValue(2);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0029.1"})
     void givenOldScanTheProjectIsScannedAgain() {
         scan(Duration.ZERO);
 

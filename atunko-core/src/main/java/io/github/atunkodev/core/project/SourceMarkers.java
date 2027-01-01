@@ -15,6 +15,7 @@ import org.openrewrite.Tree;
 import org.openrewrite.java.marker.JavaSourceSet;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
+import org.openrewrite.kotlin.tree.K;
 import org.openrewrite.marker.Marker;
 import org.openrewrite.marker.Markers;
 import org.openrewrite.xml.tree.Xml;
@@ -95,10 +96,12 @@ final class SourceMarkers {
     private static List<SourceFile> withStyles(List<SourceFile> sources) {
         var java = org.openrewrite.java.style.Autodetect.detector();
         var gradle = org.openrewrite.gradle.style.Autodetect.detector();
+        var kotlin = org.openrewrite.kotlin.style.Autodetect.detector();
         var xml = org.openrewrite.xml.style.Autodetect.detector();
         for (SourceFile source : sources) {
             switch (source) {
                 case J.CompilationUnit unit -> java.sample(unit);
+                case K.CompilationUnit unit when isKotlinSource(unit) -> kotlin.sample(unit);
                 case JavaSourceFile script -> gradle.sample(script);
                 case Xml.Document document -> xml.sample(document);
                 default -> {}
@@ -107,10 +110,12 @@ final class SourceMarkers {
         Marker javaStyle = java.build();
         Marker gradleStyle = gradle.build();
         Marker xmlStyle = xml.build();
+        Marker kotlinStyle = kotlin.build();
         List<SourceFile> styled = new ArrayList<>(sources.size());
         for (SourceFile source : sources) {
             Marker style = switch (source) {
                 case J.CompilationUnit unit -> javaStyle;
+                case K.CompilationUnit unit when isKotlinSource(unit) -> kotlinStyle;
                 case JavaSourceFile script -> gradleStyle;
                 case Xml.Document document -> xmlStyle;
                 default -> null;
@@ -121,6 +126,11 @@ final class SourceMarkers {
                             : source.withMarkers(source.getMarkers().add(style)));
         }
         return styled;
+    }
+
+    /** As opposed to a Gradle build script in Kotlin. */
+    private static boolean isKotlinSource(SourceFile source) {
+        return source.getSourcePath().toString().endsWith(".kt");
     }
 
     private static <T> Comparator<T> deepestFirst(java.util.function.Function<T, Path> dir) {

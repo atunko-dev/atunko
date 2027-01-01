@@ -201,6 +201,7 @@ public final class ScanCache {
                 for (Path child : directories(module.dir().resolve(parent))) {
                     add(digest, child.toString());
                     add(digest, Boolean.toString(Files.isDirectory(child.resolve("java"))));
+                    add(digest, Boolean.toString(Files.isDirectory(child.resolve("kotlin"))));
                     add(digest, Boolean.toString(Files.isDirectory(child.resolve("resources"))));
                 }
             }

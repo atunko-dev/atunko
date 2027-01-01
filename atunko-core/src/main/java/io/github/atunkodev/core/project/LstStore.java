@@ -89,7 +89,8 @@ final class LstStore {
                     add(digest, input.toString(), "absent");
                 }
             }
-            for (Path entry : project.classpath()) {
+            for (Path entry : Stream.concat(project.classpath().stream(), project.compiledDirs().stream())
+                    .toList()) {
                 InputFingerprint stamps =
                         InputFingerprint.builder().fileOrTree(entry, false).build();
                 add(digest, entry.toString());

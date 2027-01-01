@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -161,9 +162,106 @@ public record ProjectInfo(
             files.addAll(filesBelow(realPath(dir)));
         }
         if (rootDir != null) {
-            files.addAll(configurationFiles(realPath(rootDir)));
+            files.addAll(projectFiles(realPath(rootDir), CONFIGURATION_EXTENSIONS, MAX_CONFIGURATION_BYTES));
         }
         return List.copyOf(files);
+    }
+
+    /**
+     * What a run cannot do with the project's sources: files of another language that are left out, and Kotlin that
+     * cannot be linked to the Java sources. Sources are looked for in the whole project, because a build does not
+     * necessarily list the source directories of other languages.
+     *
+     * @param projectDir root of the project
+     */
+    @Requirements({"atunko:CORE_0030", "atunko:CORE_0031.2"})
+    public List<String> sourceWarnings(Path projectDir) {
+        List<Path> parsed = files();
+        Set<Path> all = new LinkedHashSet<>(parsed);
+        if (!wholeDirectory) {
+            all.addAll(projectFiles(realPath(projectDir), Set.of("kt", "groovy"), Long.MAX_VALUE));
+        }
+        List<String> warnings = new ArrayList<>();
+        long groovy = all.stream().filter(f -> "groovy".equals(extension(f))).count();
+        if (groovy > 0) {
+            warnings.add("Skipped " + groovy + " Groovy source file(s): atunko does not parse Groovy, so nothing in"
+                    + " them is changed. Check that they still compile.");
+        }
+        Set<Path> read = new HashSet<>(parsed);
+        long kotlin = all.stream()
+                .filter(f -> "kt".equals(extension(f)) && !read.contains(f))
+                .count();
+        if (kotlin > 0) {
+            warnings.add("Skipped " + kotlin + " Kotlin source file(s) outside the source directories. Check that"
+                    + " they still compile.");
+        }
+        boolean mixed = parsed.stream().anyMatch(f -> "kt".equals(extension(f)))
+                && parsed.stream().anyMatch(f -> "java".equals(extension(f)));
+        if (mixed && compiledDirs().stream().noneMatch(ProjectInfo::hasClassFiles)) {
+            warnings.add("No compiled classes found: build the project first, or references between Java and Kotlin"
+                    + " are not changed.");
+        }
+        return warnings;
+    }
+
+    /**
+     * The class directories of the project's own build, for projects with Kotlin sources and none otherwise. The
+     * Java and Kotlin parsers each learn the types of the other language from them.
+     */
+    @Requirements({"atunko:CORE_0031.1"})
+    List<Path> compiledDirs() {
+        if (files().stream().noneMatch(f -> "kt".equals(extension(f)))) {
+            return List.of();
+        }
+        return modules.stream()
+                .map(m -> realPath(m.dir()))
+                .flatMap(dir -> Stream.concat(
+                        Stream.of(dir.resolve("target/classes"), dir.resolve("target/test-classes")),
+                        Stream.of("java", "kotlin")
+                                .flatMap(language -> subdirectories(dir.resolve("build/classes/" + language)))))
+                .filter(Files::isDirectory)
+                .distinct()
+                .toList();
+    }
+
+    private static boolean hasClassFiles(Path dir) {
+        try (Stream<Path> files = Files.walk(dir)) {
+            return files.anyMatch(f -> "class".equals(extension(f)));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static Stream<Path> subdirectories(Path dir) {
+        if (!Files.isDirectory(dir)) {
+            return Stream.of();
+        }
+        try (Stream<Path> children = Files.list(dir)) {
+            return children.sorted().toList().stream();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Whether a module has a Kotlin source directory that this description does not list, because it was created
+     * after the scan. Adding one changes no build file.
+     */
+    boolean lacksKotlinDir() {
+        if (wholeDirectory) {
+            return false;
+        }
+        Set<Path> listed =
+                allSourceAndResourceDirs().stream().map(ProjectInfo::realPath).collect(Collectors.toSet());
+        return modules.stream()
+                .flatMap(m -> subdirectories(realPath(m.dir()).resolve("src")))
+                .map(set -> set.resolve("kotlin"))
+                .anyMatch(dir -> Files.isDirectory(dir) && !listed.contains(realPath(dir)));
+    }
+
+    private static String extension(Path file) {
+        String name = file.getFileName().toString();
+        return name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     }
 
     private List<Path> filesBelow(Path root) {
@@ -194,7 +292,8 @@ public record ProjectInfo(
         return files.stream().sorted().toList();
     }
 
-    private List<Path> configurationFiles(Path root) {
+    /** Files of the project with one of the extensions, outside build output and other projects. */
+    private List<Path> projectFiles(Path root, Set<String> extensions, long maxBytes) {
         if (!Files.isDirectory(root)) {
             return List.of();
         }
@@ -214,12 +313,10 @@ public record ProjectInfo(
 
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    String name = file.getFileName().toString();
-                    String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                     // Not a link: it may lead out of the project, and a recipe would write through it.
                     if (attrs.isRegularFile()
-                            && attrs.size() <= MAX_CONFIGURATION_BYTES
-                            && CONFIGURATION_EXTENSIONS.contains(extension)
+                            && attrs.size() <= maxBytes
+                            && extensions.contains(extension(file))
                             && Files.isReadable(file)) {
                         files.add(file);
                     }

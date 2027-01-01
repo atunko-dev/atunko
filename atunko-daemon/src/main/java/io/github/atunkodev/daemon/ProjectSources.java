@@ -7,6 +7,7 @@ import io.github.atunkodev.core.project.ProjectLoader;
 import io.github.atunkodev.core.project.ProjectSourceParser;
 import io.github.reqstool.annotations.Requirements;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.SourceFile;
@@ -43,8 +44,12 @@ class ProjectSources {
         ParsedSources parsed = cache.get(projectRoot, project);
         boolean fromCache = parsed == held;
         held = parsed;
-        return new Loaded(
-                parsed.sources(), project.warning() == null ? List.of() : List.of(project.warning()), fromCache);
+        List<String> warnings = new ArrayList<>();
+        if (project.warning() != null) {
+            warnings.add(project.warning());
+        }
+        warnings.addAll(cache.parsedWith(projectRoot, project).sourceWarnings(projectRoot));
+        return new Loaded(parsed.sources(), warnings, fromCache);
     }
 
     /** Without a usable build at the last request there may be one by now, and no file to tell it by. */

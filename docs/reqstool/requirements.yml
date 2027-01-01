@@ -2411,6 +2411,42 @@ requirements:
     categories: [functional-suitability]
     revision: 0.1.0
 
+  - id: CORE_0030
+    title: Core — Skipped Source Warning
+    significance: shall
+    description: >-
+      A run shall warn how many Groovy source files, and Kotlin source files outside the source directories, it skipped, not counting Gradle build scripts
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: CORE_0031
+    title: Core — Kotlin Sources
+    significance: shall
+    description: >-
+      Kotlin source files shall be parsed, so that recipes can change them
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0031.1
+    title: Core — References Between Java and Kotlin
+    significance: shall
+    description: >-
+      When the project has been built, a refactoring of a Java declaration shall also change the Kotlin references to it
+    references:
+      requirement_ids: ["CORE_0031"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0031.2
+    title: Core — Unbuilt Mixed Project Warning
+    significance: shall
+    description: >-
+      A run on a project with Java and Kotlin sources and no compiled classes shall warn that references between them are not changed
+    references:
+      requirement_ids: ["CORE_0031"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
   - id: CORE_0029.2
     title: Core — Saved Build Scan Failures
     significance: shall

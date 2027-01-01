@@ -4,6 +4,7 @@ import io.github.reqstool.annotations.Requirements;
 import java.lang.ref.SoftReference;
 import java.nio.file.Path;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Session-lifetime in-memory cache of {@link ParsedSources}, keyed by project directory. Parsing dominates
@@ -94,12 +95,23 @@ public class ParsedSourcesCache {
         return result[0];
     }
 
+    /**
+     * The description the last {@link #get} for this project parsed with, which is newer than {@code scanned} when a
+     * build file changed since.
+     */
+    public ProjectInfo parsedWith(Path projectDir, ProjectInfo scanned) {
+        Scan scan = scans.get(projectDir.toAbsolutePath().normalize());
+        return scan != null && scan.requested().equals(scanned) ? scan.current() : scanned;
+    }
+
     /** Callers keep the description of a project for a whole session, while a recipe may well change its build. */
     @Requirements({"atunko:CORE_0025.4"})
     private ProjectInfo upToDate(Path projectDir, ProjectInfo scanned) {
         return scans.compute(projectDir, (dir, last) -> {
                     Scan scan = last != null && last.requested().equals(scanned) ? last : new Scan(scanned, scanned);
-                    return scan.current().scanInputs().changed() ? new Scan(scanned, scanner.scan(dir)) : scan;
+                    boolean stale = scan.current().scanInputs().changed()
+                            || scan.current().lacksKotlinDir();
+                    return stale ? new Scan(scanned, scanner.scan(dir)) : scan;
                 })
                 .current();
     }
@@ -112,7 +124,8 @@ public class ParsedSourcesCache {
         for (Path buildFile : info.buildFiles()) {
             builder.file(buildFile, true);
         }
-        for (Path entry : info.classpath()) {
+        for (Path entry : Stream.concat(info.classpath().stream(), info.compiledDirs().stream())
+                .toList()) {
             builder.fileOrTree(entry, false);
         }
         return builder.build();

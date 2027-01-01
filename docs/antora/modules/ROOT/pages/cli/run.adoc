@@ -42,6 +42,8 @@ A recipe can also warn, for example about a dependency it couldn't look up. Warn
 Warning: <recipe>: <file>: <reason>
 ----
 
+In a project with Java and Kotlin, build before you run. See xref:reference/project-support.adoc#kotlin[]. atunko doesn't parse Groovy sources, and warns how many it skipped.
+
 === Run on every project in a workspace
 
 [source,bash]

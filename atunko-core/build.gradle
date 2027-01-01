@@ -21,6 +21,7 @@ dependencies {
     api libs.openrewrite.core
     api libs.openrewrite.java
     implementation libs.openrewrite.java21
+    implementation libs.openrewrite.kotlin
     implementation libs.openrewrite.xml
     implementation libs.openrewrite.yaml
     implementation libs.openrewrite.json

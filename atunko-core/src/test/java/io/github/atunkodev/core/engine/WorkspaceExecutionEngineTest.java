@@ -10,9 +10,12 @@ import io.github.atunkodev.core.project.ProjectInfo;
 import io.github.atunkodev.core.project.ProjectSourceParser;
 import io.github.atunkodev.core.project.Workspace;
 import io.github.reqstool.annotations.SVCs;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.openrewrite.SourceFile;
 
 @SVCs({"atunko:SVC_CORE_0011"})
@@ -111,5 +114,28 @@ class WorkspaceExecutionEngineTest {
                 new WorkspaceExecutionEngine(engine, new ParsedSourcesCache(emptyParser())).execute(RECIPE, workspace);
 
         assertThat(result.totalChanges()).isEqualTo(3);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0030"})
+    void aFailedRecipeKeepsTheSourceWarnings(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve("A.groovy"), "class A {}");
+        RecipeExecutionEngine failing = new RecipeExecutionEngine() {
+            @Override
+            public ExecutionResult execute(List<RecipeEntry> recipes, List<SourceFile> sources) {
+                return new ExecutionResult(List.of(), List.of(new RecipeFailure("r", "boom")), List.of());
+            }
+        };
+        ProjectEntry project = new ProjectEntry(dir, ProjectInfo.ofDirectory(dir, null));
+
+        WorkspaceExecutionResult result = new WorkspaceExecutionEngine(failing, new ParsedSourcesCache(emptyParser()))
+                .execute(RECIPE, new Workspace(dir, List.of(project)));
+
+        assertThat(result.results().getFirst().succeeded()).isFalse();
+        assertThat(result.results().getFirst().failure()).isInstanceOf(RecipeExecutionException.class);
+        assertThat(result.results().getFirst().warnings())
+                .singleElement()
+                .asString()
+                .startsWith("Skipped 1 Groovy");
     }
 }

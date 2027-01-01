@@ -3,6 +3,7 @@ package io.github.atunkodev.core.engine;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.project.ParsedSourcesCache;
 import io.github.atunkodev.core.project.ProjectEntry;
+import io.github.atunkodev.core.project.ProjectInfo;
 import io.github.atunkodev.core.project.Workspace;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
@@ -35,12 +36,15 @@ public class WorkspaceExecutionEngine {
     }
 
     /** Runs the recipes on one project. Any failure, a failed recipe included, is captured as the project's failure. */
-    @Requirements({"atunko:CORE_0011.1", "atunko:CORE_0024"})
+    @Requirements({"atunko:CORE_0011.1", "atunko:CORE_0024", "atunko:CORE_0030"})
     public ProjectExecutionResult executeProject(List<RecipeEntry> recipes, ProjectEntry entry) {
         try {
             List<SourceFile> sources = sourceCache.get(entry).sources();
-            return new ProjectExecutionResult(
-                    entry, engine.execute(recipes, sources).orThrow(), null);
+            ProjectInfo info = sourceCache.parsedWith(entry.projectDir(), entry.info());
+            ExecutionResult result = engine.execute(recipes, sources)
+                    .withWarnings(info.sourceWarnings(entry.projectDir()))
+                    .orThrow();
+            return new ProjectExecutionResult(entry, result, null);
         } catch (Exception e) {
             return new ProjectExecutionResult(entry, null, e);
         }
