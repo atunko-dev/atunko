@@ -188,7 +188,8 @@ public class DaemonRegistry {
                         e.atunkoVersion(),
                         e.token(),
                         System.currentTimeMillis(),
-                        e.recipeModules()))
+                        e.recipeModules(),
+                        e.configDir()))
                 .ifPresent(this::write);
     }
 

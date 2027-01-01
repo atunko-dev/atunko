@@ -2855,7 +2855,7 @@ cases:
     description: |
       GIVEN a recipe file in the config dir
       WHEN a recipe from it is run through a daemon, and the file is then changed
-      THEN the recipe runs, and the changed file is used without a restart
+      THEN the recipe runs, the changed file is used without a restart, and a client with another config dir gets another daemon
     revision: "0.1.0"
 
   - id: SVC_CORE_0020.5

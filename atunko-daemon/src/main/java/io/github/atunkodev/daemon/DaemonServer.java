@@ -52,6 +52,7 @@ public class DaemonServer implements AutoCloseable {
     private final String recipeModules = RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile());
     // What the engine was built from; the engine, but not the parsed sources, is rebuilt when it changes.
     private String userRecipes = UserRecipeFiles.defaultFingerprint();
+    private final String configDir = DaemonEntry.currentConfigDir();
     private final String token;
     private final String atunkoVersion;
     private final Duration idleTimeout;
@@ -145,7 +146,8 @@ public class DaemonServer implements AutoCloseable {
                 atunkoVersion,
                 token,
                 System.currentTimeMillis(),
-                recipeModules);
+                recipeModules,
+                configDir);
     }
 
     /** Publishes this daemon so clients can find it. */
@@ -247,16 +249,17 @@ public class DaemonServer implements AutoCloseable {
     @Requirements({"atunko:CORE_0023.8", "atunko:CORE_0027.3", "atunko:CORE_0020.4"})
     private DaemonMessage execute(DaemonMessage.Execute request) {
         try {
+            // First, so that the module check below looks at the engine that will run
+            String currentUserRecipes = UserRecipeFiles.defaultFingerprint();
+            if (!userRecipes.equals(currentUserRecipes)) {
+                engine = null;
+                userRecipes = currentUserRecipes;
+            }
             // Before running: the engine reads the module file when first used, which may be after it was edited,
             // and a recipe missing from that file must not be reported as the recipe failing.
             if (!recipeModules.equals(engine().moduleFingerprint())) {
                 engine = null;
                 return new DaemonMessage.Failure("the recipe module configuration changed", true);
-            }
-            String currentUserRecipes = UserRecipeFiles.defaultFingerprint();
-            if (!userRecipes.equals(currentUserRecipes)) {
-                engine = null;
-                userRecipes = currentUserRecipes;
             }
             ProjectSources.Loaded project = sources.get();
             ExecutionResult result = engine().execute(request.recipes(), project.sources())

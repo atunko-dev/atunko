@@ -2521,7 +2521,7 @@ requirements:
     title: "Core — Config Dir Recipes in Every Interface"
     significance: shall
     description: >-
-      The recipe YAML files of the config dir shall be usable by the run subcommand, also when it runs through a daemon, and by the Web UI; a daemon shall pick up a changed file without being restarted
+      The recipe YAML files of the config dir shall be usable by the run subcommand, also when it runs through a daemon, and by the Web UI; a daemon shall pick up a changed file without being restarted, and a daemon started with another config dir shall not be reused
     references:
       requirement_ids: ["CORE_0020"]
     categories: [functional-suitability]
