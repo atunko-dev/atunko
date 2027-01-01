@@ -235,7 +235,10 @@ public class RecipeBrowserView extends AppLayout {
         Button selectAllButton = new Button("Select All", VaadinIcon.CHECK_SQUARE_O.create(), e -> selectAllVisible());
         selectAllButton.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
 
-        Button deselectAllButton = new Button("Deselect All", VaadinIcon.THIN_SQUARE.create(), e -> deselectAll());
+        Button deselectAllButton = new Button("Deselect All", VaadinIcon.THIN_SQUARE.create(), e -> {
+            deselectAll();
+            loadedOrder.clear();
+        });
         deselectAllButton.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
 
         statusBar.addClassName("atunko-secondary");
@@ -316,6 +319,8 @@ public class RecipeBrowserView extends AppLayout {
                 for (RecipeInfo recipe : removed) {
                     cascadeHandler.deselectItem(recipe);
                     dropHiddenCompositesOf(recipe);
+                    // No longer what the loaded configuration listed, if it is checked again with a composite
+                    RunOrderDialog.withParts(recipe).forEach(part -> loadedOrder.remove(part.name()));
                 }
             } finally {
                 inCascadeUpdate = false;

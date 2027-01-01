@@ -50,8 +50,6 @@ public class DaemonServer implements AutoCloseable {
     private final Path projectRoot;
     // Taken at startup: a later edit must make clients see this daemon as outdated.
     private final String recipeModules = RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile());
-    // What the engine was built from; the engine, but not the parsed sources, is rebuilt when it changes.
-    private String userRecipes = UserRecipeFiles.defaultFingerprint();
     private final String configDir = DaemonEntry.currentConfigDir();
     private final String token;
     private final String atunkoVersion;
@@ -250,10 +248,9 @@ public class DaemonServer implements AutoCloseable {
     private DaemonMessage execute(DaemonMessage.Execute request) {
         try {
             // First, so that the module check below looks at the engine that will run
-            String currentUserRecipes = UserRecipeFiles.defaultFingerprint();
-            if (!userRecipes.equals(currentUserRecipes)) {
+            // The engine, but not the parsed sources, is rebuilt when the recipe files are not what it read.
+            if (!UserRecipeFiles.defaultFingerprint().equals(engine().recipeFilesFingerprint())) {
                 engine = null;
-                userRecipes = currentUserRecipes;
             }
             // Before running: the engine reads the module file when first used, which may be after it was edited,
             // and a recipe missing from that file must not be reported as the recipe failing.

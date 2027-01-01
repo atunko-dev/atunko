@@ -28,6 +28,10 @@ public class RecipeActivator {
         return environmentProvider.loadWarnings();
     }
 
+    public String recipeFilesFingerprint() {
+        return environmentProvider.recipeFilesFingerprint();
+    }
+
     public String moduleFingerprint() {
         return environmentProvider.moduleFingerprint();
     }

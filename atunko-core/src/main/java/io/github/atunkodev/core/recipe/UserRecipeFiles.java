@@ -45,23 +45,35 @@ public final class UserRecipeFiles {
         return discover(ConfigDirs.recipesDir());
     }
 
-    /** Names and contents of the config dir's recipe files, to notice that they changed. */
-    @Requirements({"atunko:CORE_0020.2"})
+    /**
+     * Names and contents of the config dir's recipe files, to compare with {@link
+     * EnvironmentProvider#recipeFilesFingerprint()}.
+     */
+    @Requirements({"atunko:CORE_0020.4"})
     public static String defaultFingerprint() {
         StringBuilder fingerprint = new StringBuilder();
         for (Path file : discoverDefault()) {
-            fingerprint.append(file.getFileName()).append(':');
             try {
-                byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
-                fingerprint.append(HexFormat.of().formatHex(digest));
+                fingerprint.append(fingerprint(file, Files.readAllBytes(file)));
             } catch (IOException e) {
-                fingerprint.append("unreadable");
-            } catch (NoSuchAlgorithmException e) {
-                throw new IllegalStateException("Every Java runtime has SHA-256", e);
+                fingerprint.append(unreadable(file));
             }
-            fingerprint.append(';');
         }
         return fingerprint.toString();
+    }
+
+    /** One file's part of a fingerprint. */
+    static String fingerprint(Path file, byte[] content) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(content);
+            return file.getFileName() + ":" + HexFormat.of().formatHex(digest) + ";";
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Every Java runtime has SHA-256", e);
+        }
+    }
+
+    static String unreadable(Path file) {
+        return file.getFileName() + ":unreadable;";
     }
 
     private static boolean isYamlFile(Path path) {

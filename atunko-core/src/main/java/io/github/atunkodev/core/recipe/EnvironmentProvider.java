@@ -2,6 +2,7 @@ package io.github.atunkodev.core.recipe;
 
 import io.github.atunkodev.core.config.ConfigDirs;
 import io.github.reqstool.annotations.Requirements;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
@@ -51,6 +52,7 @@ public class EnvironmentProvider {
             Set<String> userRecipeNames,
             Map<String, String> moduleRecipes,
             String moduleFingerprint,
+            String recipeFilesFingerprint,
             List<String> warnings) {}
 
     private final List<Path> userRecipeJars;
@@ -103,6 +105,12 @@ public class EnvironmentProvider {
         return scan().moduleFingerprint();
     }
 
+    /** Fingerprint of the recipe files as they were read to build the environment; empty when there were none. */
+    @Requirements({"atunko:CORE_0020.4"})
+    public String recipeFilesFingerprint() {
+        return scan().recipeFilesFingerprint();
+    }
+
     /** Warnings collected while loading user recipe files — one per skipped file, naming file and cause. */
     @Requirements({"atunko:CORE_0020.3"})
     public List<String> loadWarnings() {
@@ -151,8 +159,9 @@ public class EnvironmentProvider {
                     .map(RecipeDescriptor::getName)
                     .forEach(userNames::add);
         }
+        StringBuilder recipeFiles = new StringBuilder();
         for (Path file : userRecipeFiles) {
-            loadRecipeFile(file, bundled, builder, userNames, warnings);
+            loadRecipeFile(file, bundled, builder, userNames, warnings, recipeFiles);
         }
         return new Scan(
                 builder.build(),
@@ -160,6 +169,7 @@ public class EnvironmentProvider {
                 Set.copyOf(userNames),
                 Map.copyOf(moduleRecipes),
                 modules.fingerprint(),
+                recipeFiles.toString(),
                 List.copyOf(warnings));
     }
 
@@ -260,8 +270,20 @@ public class EnvironmentProvider {
             ClasspathScanningLoader bundled,
             Environment.Builder builder,
             Set<String> userNames,
-            List<String> warnings) {
-        try (InputStream in = Files.newInputStream(file)) {
+            List<String> warnings,
+            StringBuilder fingerprint) {
+        byte[] content;
+        try {
+            content = Files.readAllBytes(file);
+            fingerprint.append(UserRecipeFiles.fingerprint(file, content));
+        } catch (IOException e) {
+            fingerprint.append(UserRecipeFiles.unreadable(file));
+            String warning = "Skipping unreadable recipe file " + file + ": " + describe(e);
+            warnings.add(warning);
+            LOG.warning(warning);
+            return;
+        }
+        try (InputStream in = new ByteArrayInputStream(content)) {
             YamlResourceLoader loader = new YamlResourceLoader(
                     in, file.toUri(), new Properties(), EnvironmentProvider.class.getClassLoader(), List.of(bundled));
             List<String> names = loader.listRecipeDescriptors().stream()

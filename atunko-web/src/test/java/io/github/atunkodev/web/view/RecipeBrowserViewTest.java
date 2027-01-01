@@ -1284,4 +1284,19 @@ class RecipeBrowserViewTest {
         assertThat(_get(RunOrderDialog.class).getOrderedRecipes()).containsExactly(COMPOSITE);
         assertThat(view.toEntries(view.orderedSelection())).containsExactly(new RecipeEntry(COMPOSITE.name()));
     }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.40"})
+    void uncheckedPartOfALoadedConfigurationIsNotRunBesideItsComposite() {
+        RecipeBrowserView view = setupView(List.of(COMPOSITE, CHILD_1));
+        view.applyRunConfig(new RunConfig(List.of(new RecipeEntry(CHILD_1.name()))));
+
+        view.getTreeGrid().getSelectedItems().stream()
+                .filter(node -> node.recipe().equals(CHILD_1))
+                .toList()
+                .forEach(view.getTreeGrid()::deselect);
+        view.getCascadeHandler().selectItem(COMPOSITE);
+
+        assertThat(view.toEntries(view.orderedSelection())).containsExactly(new RecipeEntry(COMPOSITE.name()));
+    }
 }

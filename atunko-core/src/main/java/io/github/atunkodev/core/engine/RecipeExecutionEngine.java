@@ -40,6 +40,10 @@ public class RecipeExecutionEngine {
         return activator.loadWarnings();
     }
 
+    public String recipeFilesFingerprint() {
+        return activator.recipeFilesFingerprint();
+    }
+
     public String moduleFingerprint() {
         return activator.moduleFingerprint();
     }

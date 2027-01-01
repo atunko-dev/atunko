@@ -694,6 +694,7 @@ public class TuiController {
     @Requirements({"atunko:TUI_0001.5", "atunko:TUI_0001.17"})
     public void toggleSelection() {
         browserState.toggleSelection();
+        loadedRecipes.retainAll(selectedRecipes);
     }
 
     @Requirements({"atunko:TUI_0001.17"})
@@ -704,6 +705,7 @@ public class TuiController {
     @Requirements({"atunko:TUI_0001.5"})
     public void cycleSelection() {
         browserState.cycleSelection(true);
+        loadedRecipes.retainAll(selectedRecipes);
         LOG.fine(() -> "Cycle selection: " + selectedRecipes.size() + " selected");
     }
 
@@ -715,6 +717,7 @@ public class TuiController {
     @Requirements({"atunko:TUI_0001.5"})
     public void deselectAll() {
         browserState.deselectAll();
+        loadedRecipes.retainAll(selectedRecipes);
     }
 
     public void expandAll() {
