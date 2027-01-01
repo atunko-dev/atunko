@@ -1,6 +1,7 @@
 package io.github.atunkodev.daemon;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.github.atunkodev.core.config.ConfigDirs;
 import java.nio.file.Path;
 
 /**
@@ -14,6 +15,7 @@ import java.nio.file.Path;
  * @param token shared secret every request must present
  * @param lastUsedEpochMillis last time a client used this daemon, for least-recently-used eviction
  * @param recipeModules fingerprint of the recipe module configuration the daemon started with
+ * @param configDir configuration directory the daemon reads recipe files and modules from
  */
 public record DaemonEntry(
         Path projectRoot,
@@ -22,15 +24,22 @@ public record DaemonEntry(
         String atunkoVersion,
         String token,
         long lastUsedEpochMillis,
-        String recipeModules) {
+        String recipeModules,
+        String configDir) {
 
     public DaemonEntry {
         recipeModules = recipeModules == null ? "" : recipeModules;
+        configDir = configDir == null ? "" : configDir;
     }
 
     public DaemonEntry(
             Path projectRoot, int port, long pid, String atunkoVersion, String token, long lastUsedEpochMillis) {
-        this(projectRoot, port, pid, atunkoVersion, token, lastUsedEpochMillis, "");
+        this(projectRoot, port, pid, atunkoVersion, token, lastUsedEpochMillis, "", currentConfigDir());
+    }
+
+    /** The configuration directory of this process, as recorded in entries. */
+    static String currentConfigDir() {
+        return ConfigDirs.configDir().toAbsolutePath().normalize().toString();
     }
 
     /**

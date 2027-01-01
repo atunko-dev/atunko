@@ -127,6 +127,30 @@ class DaemonClientTest {
         }
     }
 
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0020.4"})
+    void replacesDaemonStartedWithAnotherConfigDirectory(@TempDir Path first, @TempDir Path second) throws Exception {
+        String previous = System.getProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+        System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, first.toString());
+        try {
+            startServer(VERSION);
+            DaemonClient client = new DaemonClient(registry, refusingLauncher(), VERSION);
+            assertThat(client.usableEntry(projectRoot)).isPresent();
+
+            System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, second.toString());
+
+            assertThat(client.usableEntry(projectRoot)).isEmpty();
+            assertThat(registry.find(projectRoot)).isEmpty();
+        } finally {
+            if (previous == null) {
+                System.clearProperty(ConfigDirs.CONFIG_DIR_PROPERTY);
+            } else {
+                System.setProperty(ConfigDirs.CONFIG_DIR_PROPERTY, previous);
+            }
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {RECIPE, "org.example.NotInTheLoadedModules"})
     @Timeout(120)

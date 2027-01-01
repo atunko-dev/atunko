@@ -1,7 +1,9 @@
 ## Purpose
 
 Execute selected recipes against the target project from the Web UI, with dry-run preview showing file-level diffs before applying changes.
+
 ## Requirements
+
 ### Requirement: WEB_0001.8
 The system SHALL implement WEB_0001.8.
 
@@ -32,3 +34,8 @@ The system SHALL implement WEB_0001.20.
 #### Scenario: SVC_WEB_0001.37
 The system SHALL pass SVC_WEB_0001.37.
 
+### Requirement: WEB_0001.22
+The system SHALL implement WEB_0001.22.
+
+#### Scenario: SVC_WEB_0001.40
+The system SHALL pass SVC_WEB_0001.40.

@@ -36,6 +36,14 @@ public class RecipeExecutionEngine {
 
     /** Fingerprint of the recipe module file this engine loaded; empty when there was none. */
     @Requirements({"atunko:CORE_0027.3"})
+    public List<String> loadWarnings() {
+        return activator.loadWarnings();
+    }
+
+    public String recipeFilesFingerprint() {
+        return activator.recipeFilesFingerprint();
+    }
+
     public String moduleFingerprint() {
         return activator.moduleFingerprint();
     }

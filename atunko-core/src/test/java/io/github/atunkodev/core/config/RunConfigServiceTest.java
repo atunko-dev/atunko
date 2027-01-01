@@ -205,4 +205,13 @@ class RunConfigServiceTest {
         assertThat(loaded.workspace().include()).containsExactly("**/*");
         assertThat(loaded.workspace().exclude()).containsExactly("**/target/**");
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0007.2"})
+    void namesWithDirectorySeparatorsAreRefused() {
+        assertThat(RunConfigService.isValidName("my run.v2")).isTrue();
+        assertThat(RunConfigService.isValidName("../run")).isFalse();
+        assertThat(RunConfigService.isValidName("a\\b")).isFalse();
+        assertThat(RunConfigService.isValidName(" ")).isFalse();
+    }
 }

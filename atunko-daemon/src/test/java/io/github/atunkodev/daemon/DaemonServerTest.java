@@ -395,4 +395,85 @@ class DaemonServerTest {
         var repaired = (DaemonMessage.ExecuteResult) exchange(server.token(), request);
         assertThat(repaired.warnings()).isEmpty();
     }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0020.4"})
+    void runsConfigDirRecipesAndPicksUpChanges(@TempDir Path configDir) throws Exception {
+        Path file = configDir.resolve("recipes/mine.yml");
+        Files.createDirectories(file.getParent());
+        String recipe = """
+            type: specs.openrewrite.org/v1beta/recipe
+            name: %s
+            displayName: Mine
+            description: Mine.
+            recipeList:
+              - org.openrewrite.java.RemoveUnusedImports
+            """;
+        Files.writeString(file, recipe.formatted("com.example.Aa"));
+        String previous = System.getProperty("atunko.config.dir");
+        System.setProperty("atunko.config.dir", configDir.toString());
+        try {
+            server = new DaemonServer(projectRoot, VERSION, Duration.ofMinutes(5), DaemonMain::engine, registry);
+            server.register();
+            serverThread = new Thread(server::serve, "daemon-test");
+            serverThread.setDaemon(true);
+            serverThread.start();
+
+            DaemonMessage first = exchange(
+                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.Aa")), false));
+            Files.writeString(file, recipe.formatted("com.example.BB"));
+            DaemonMessage second = exchange(
+                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.BB")), false));
+
+            assertThat(first).isInstanceOf(DaemonMessage.ExecuteResult.class);
+            assertThat(second).isInstanceOf(DaemonMessage.ExecuteResult.class);
+            assertThat(((DaemonMessage.ExecuteResult) second).parsedFromCache()).isTrue();
+        } finally {
+            if (previous == null) {
+                System.clearProperty("atunko.config.dir");
+            } else {
+                System.setProperty("atunko.config.dir", previous);
+            }
+        }
+    }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0027.3"})
+    void refusesARunWhenRecipeAndModuleFilesBothChanged(@TempDir Path configDir) throws Exception {
+        Path recipes = configDir.resolve("recipes/mine.yml");
+        Files.createDirectories(recipes.getParent());
+        String previous = System.getProperty("atunko.config.dir");
+        System.setProperty("atunko.config.dir", configDir.toString());
+        try {
+            server = new DaemonServer(projectRoot, VERSION, Duration.ofMinutes(5), DaemonMain::engine, registry);
+            server.register();
+            serverThread = new Thread(server::serve, "daemon-test");
+            serverThread.setDaemon(true);
+            serverThread.start();
+            assertThat(exchange(server.token(), executeRecipe())).isInstanceOf(DaemonMessage.ExecuteResult.class);
+
+            Files.writeString(recipes, """
+                type: specs.openrewrite.org/v1beta/recipe
+                name: com.example.Mine
+                displayName: Mine
+                description: Mine.
+                recipeList:
+                  - org.openrewrite.java.RemoveUnusedImports
+                """);
+            Files.writeString(configDir.resolve("recipe-modules.yml"), "modules: []\n");
+
+            DaemonMessage reply = exchange(server.token(), executeRecipe());
+
+            assertThat(reply).isInstanceOf(DaemonMessage.Failure.class);
+            assertThat(((DaemonMessage.Failure) reply).message()).contains("module configuration changed");
+        } finally {
+            if (previous == null) {
+                System.clearProperty("atunko.config.dir");
+            } else {
+                System.setProperty("atunko.config.dir", previous);
+            }
+        }
+    }
 }

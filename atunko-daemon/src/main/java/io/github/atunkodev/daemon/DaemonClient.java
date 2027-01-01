@@ -136,14 +136,15 @@ public class DaemonClient {
      * by that version's OpenRewrite, and serving them from a newer client would silently produce results neither
      * version would produce on its own.
      */
-    @Requirements({"atunko:CORE_0023.4", "atunko:CORE_0027.3"})
+    @Requirements({"atunko:CORE_0023.4", "atunko:CORE_0027.3", "atunko:CORE_0020.4"})
     public Optional<DaemonEntry> usableEntry(Path projectRoot) {
         Path root = DaemonRegistry.resolve(projectRoot);
         Optional<DaemonEntry> entry = registry.find(root);
         String modules = RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile());
         if (entry.isPresent()
                 && (!atunkoVersion.equals(entry.get().atunkoVersion())
-                        || !modules.equals(entry.get().recipeModules()))) {
+                        || !modules.equals(entry.get().recipeModules())
+                        || !DaemonEntry.currentConfigDir().equals(entry.get().configDir()))) {
             stop(entry.get());
             return Optional.empty();
         }

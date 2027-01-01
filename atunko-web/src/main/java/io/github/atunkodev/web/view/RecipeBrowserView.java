@@ -235,7 +235,10 @@ public class RecipeBrowserView extends AppLayout {
         Button selectAllButton = new Button("Select All", VaadinIcon.CHECK_SQUARE_O.create(), e -> selectAllVisible());
         selectAllButton.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
 
-        Button deselectAllButton = new Button("Deselect All", VaadinIcon.THIN_SQUARE.create(), e -> deselectAll());
+        Button deselectAllButton = new Button("Deselect All", VaadinIcon.THIN_SQUARE.create(), e -> {
+            deselectAll();
+            loadedOrder.clear();
+        });
         deselectAllButton.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
 
         statusBar.addClassName("atunko-secondary");
@@ -316,6 +319,8 @@ public class RecipeBrowserView extends AppLayout {
                 for (RecipeInfo recipe : removed) {
                     cascadeHandler.deselectItem(recipe);
                     dropHiddenCompositesOf(recipe);
+                    // No longer what the loaded configuration listed, if it is checked again with a composite
+                    RunOrderDialog.withParts(recipe).forEach(part -> loadedOrder.remove(part.name()));
                 }
             } finally {
                 inCascadeUpdate = false;
@@ -443,7 +448,7 @@ public class RecipeBrowserView extends AppLayout {
         }
         hiddenSelection.clear();
         selected.stream().filter(r -> !shownRecipes.contains(r)).forEach(hiddenSelection::add);
-        statusBar.setText("Showing " + filtered.size() + " recipes");
+        statusBar.setText("Showing " + filtered.size() + (filtered.size() == 1 ? " recipe" : " recipes"));
         updateCoveredRecipes();
     }
 
@@ -488,7 +493,7 @@ public class RecipeBrowserView extends AppLayout {
         if (AppServices.getEngine() == null || AppServices.getSourceParser() == null) {
             return;
         }
-        Set<RecipeInfo> selected = orderedSelection();
+        Set<RecipeInfo> selected = withoutParts(orderedSelection());
         if (selected.isEmpty()) {
             Notification.show("No recipes selected", 3000, Notification.Position.MIDDLE);
             return;
@@ -827,6 +832,10 @@ public class RecipeBrowserView extends AppLayout {
                 Notification.show("Name is required", 3000, Notification.Position.MIDDLE);
                 return;
             }
+            if (!RunConfigService.isValidName(name)) {
+                Notification.show("A name can't contain / or \\", 3000, Notification.Position.MIDDLE);
+                return;
+            }
             try {
                 Path baseDir = workspaceMode && SessionHolder.getWorkspaceRoot() != null
                         ? SessionHolder.getWorkspaceRoot()
@@ -926,7 +935,7 @@ public class RecipeBrowserView extends AppLayout {
         if (cascadeHandler == null) {
             return;
         }
-        new ExportConfigDialog(withoutExcluding(orderedSelection()), loadedOptions, loadedExcludes).open();
+        new ExportConfigDialog(withoutParts(orderedSelection()), loadedOptions, loadedExcludes).open();
     }
 
     /**
@@ -990,21 +999,21 @@ public class RecipeBrowserView extends AppLayout {
      */
     @Requirements({"atunko:WEB_0001.18", "atunko:CORE_0008.2"})
     List<RecipeEntry> toEntries(Collection<RecipeInfo> recipes) {
-        return withoutExcluding(recipes).stream()
+        return withoutParts(recipes).stream()
                 .map(r -> new RecipeEntry(r.name(), loadedOptions.get(r.name()), loadedExcludes.get(r.name())))
                 .toList();
     }
 
     /**
-     * Selecting a composite also selects what it consists of. Running those separately would run what the composite
-     * excludes, so they are left out unless the loaded run configuration lists them.
+     * Selecting a composite also selects what it consists of. Running those separately as well would run them without
+     * the options the composite gives them, and would run what it excludes, so only the composite is run. A part that
+     * the loaded run configuration lists is kept.
      */
-    private Set<RecipeInfo> withoutExcluding(Collection<RecipeInfo> recipes) {
+    @Requirements({"atunko:WEB_0001.22"})
+    private Set<RecipeInfo> withoutParts(Collection<RecipeInfo> recipes) {
         Set<RecipeInfo> parts = new HashSet<>();
         for (RecipeInfo recipe : recipes) {
-            if (loadedExcludes.containsKey(recipe.name())) {
-                recipe.recipeList().forEach(part -> parts.addAll(RunOrderDialog.withParts(part)));
-            }
+            recipe.recipeList().forEach(part -> parts.addAll(RunOrderDialog.withParts(part)));
         }
         return recipes.stream()
                 .filter(r -> !parts.contains(r) || loadedOrder.contains(r.name()))

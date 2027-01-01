@@ -16,6 +16,7 @@ import io.github.atunkodev.tui.shell.AtunkoBindings;
 import io.github.atunkodev.tui.shell.KeyHint;
 import io.github.atunkodev.tui.shell.TuiView;
 import io.github.reqstool.annotations.Requirements;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -50,13 +51,17 @@ public final class ConfirmRunView implements TuiView {
         if (controller.runDisplayRows().isEmpty()) {
             return AtunkoBindings.hintsFor(AtunkoBindings.BACK);
         }
-        return AtunkoBindings.hintsFor(
-                AtunkoBindings.MOVE,
+        List<KeyHint> hints = new ArrayList<>();
+        // The two things this screen is for come first, so a narrow terminal doesn't cut them off
+        hints.add(KeyHint.of("r", "run"));
+        hints.addAll(AtunkoBindings.hintsFor(
+                AtunkoBindings.DRY_RUN,
                 AtunkoBindings.OPEN_OPTIONS,
                 AtunkoBindings.FLATTEN,
                 AtunkoBindings.EXPORT,
                 AtunkoBindings.HELP,
-                AtunkoBindings.BACK);
+                AtunkoBindings.BACK));
+        return List.copyOf(hints);
     }
 
     @Override

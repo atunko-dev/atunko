@@ -2837,3 +2837,73 @@ cases:
       WHEN one of its sub-recipes is unchecked
       THEN the composite is no longer selected
     revision: "0.1.0"
+
+  - id: SVC_CORE_0007.2
+    requirement_ids: ["CORE_0007.2"]
+    title: "Names with separators are refused"
+    verification: automated-test
+    description: |
+      GIVEN a selection
+      WHEN it is saved under a name with / or \\
+      THEN no file is written and the user is told why
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0020.4
+    requirement_ids: ["CORE_0020.4"]
+    title: "The daemon runs config dir recipes"
+    verification: automated-test
+    description: |
+      GIVEN a recipe file in the config dir
+      WHEN a recipe from it is run through a daemon, and the file is then changed
+      THEN the recipe runs, the changed file is used without a restart, and a client with another config dir gets another daemon
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0020.5
+    requirement_ids: ["CORE_0020.4"]
+    title: "The Web UI offers config dir recipes"
+    verification: automated-test
+    description: |
+      GIVEN a recipe file in the config dir
+      WHEN the Web UI starts
+      THEN its recipes are listed and can be run
+    revision: "0.1.0"
+
+  - id: SVC_TUI_0001.32
+    requirement_ids: ["TUI_0001.32"]
+    title: "Saving a composite saves the composite only"
+    verification: automated-test
+    description: |
+      GIVEN a selected composite whose sub-recipes are selected with it
+      WHEN the selection is saved
+      THEN the file lists the composite only
+    revision: "0.1.0"
+
+  - id: SVC_TUI_0001.33
+    requirement_ids: ["TUI_0001.33"]
+    title: "Nothing is written over the TUI"
+    verification: automated-test
+    description: |
+      GIVEN the TUI is shown
+      WHEN something is logged or written to stderr
+      THEN nothing appears on the terminal, and stderr is restored afterwards
+    revision: "0.1.0"
+
+  - id: SVC_WEB_0001.40
+    requirement_ids: ["WEB_0001.22"]
+    title: "A composite is run without its parts"
+    verification: automated-test
+    description: |
+      GIVEN a checked composite
+      WHEN the user opens the run order dialog or saves
+      THEN only the composite is listed
+    revision: "0.1.0"
+
+  - id: SVC_WEB_0006
+    requirement_ids: ["WEB_0006"]
+    title: "The Web UI listens locally"
+    verification: automated-test
+    description: |
+      GIVEN the webui command
+      WHEN it is started without --host
+      THEN it listens on localhost, and --host changes the address
+    revision: "0.1.0"

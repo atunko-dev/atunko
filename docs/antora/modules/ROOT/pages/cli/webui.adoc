@@ -7,7 +7,7 @@ Starts the xref:web-ui.adoc[web UI] and keeps running until you press `Ctrl+C`.
 [.synopsis]
 [source,text]
 ----
-atunko webui [--port <port>] [--project-dir <path> | --workspace <path>]
+atunko webui [--host <address>] [--port <port>] [--project-dir <path> | --workspace <path>]
 ----
 
 == Examples
@@ -29,6 +29,9 @@ atunko webui --workspace ~/projects
 [cols="1,3"]
 |===
 | Option | Description
+
+| `--host <address>`
+| The address to listen on. Default: `localhost`, so only your own machine can connect. The web UI has no login: give another address, such as `0.0.0.0` for all of them, only on a network you trust.
 
 | `--port <port>`
 | The port to listen on. Default: `8080`.

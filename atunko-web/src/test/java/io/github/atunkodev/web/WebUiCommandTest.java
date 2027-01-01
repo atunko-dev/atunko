@@ -8,10 +8,12 @@ import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.project.ProjectSourceParser;
 import io.github.atunkodev.core.recipe.RecipeDiscoveryService;
 import io.github.reqstool.annotations.SVCs;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
 class WebUiCommandTest {
@@ -80,5 +82,41 @@ class WebUiCommandTest {
         assertThat(AppServices.getEngine()).isSameAs(engine);
         assertThat(AppServices.getSourceParser()).isSameAs(parser);
         assertThat(AppServices.getChangeApplier()).isSameAs(applier);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0006"})
+    void listensOnLocalhostUnlessToldOtherwise() {
+        WebUiCommand command = newCommand();
+        assertThat(command.getHost()).isEqualTo("localhost");
+        new CommandLine(command).parseArgs("--host", "0.0.0.0");
+        assertThat(command.getHost()).isEqualTo("0.0.0.0");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0020.5"})
+    void offersTheRecipeFilesOfTheConfigDir(@TempDir Path configDir) throws Exception {
+        Path file = configDir.resolve("recipes/mine.yml");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, """
+            type: specs.openrewrite.org/v1beta/recipe
+            name: com.example.Mine
+            displayName: Mine
+            description: Mine.
+            recipeList:
+              - org.openrewrite.java.RemoveUnusedImports
+            """);
+        String previous = System.getProperty("atunko.config.dir");
+        System.setProperty("atunko.config.dir", configDir.toString());
+        try {
+            assertThat(newCommand().toolchain().discoveryService().discoverAll())
+                    .anyMatch(recipe -> recipe.name().equals("com.example.Mine"));
+        } finally {
+            if (previous == null) {
+                System.clearProperty("atunko.config.dir");
+            } else {
+                System.setProperty("atunko.config.dir", previous);
+            }
+        }
     }
 }

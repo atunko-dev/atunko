@@ -2506,3 +2506,63 @@ requirements:
       requirement_ids: ["WEB_0001"]
     categories: [interaction-capability]
     revision: 0.1.0
+
+  - id: CORE_0007.2
+    title: "Core — Run Configuration Names"
+    significance: shall
+    description: >-
+      A run configuration shall not be saved under a name that contains a directory separator
+    references:
+      requirement_ids: ["CORE_0007"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: CORE_0020.4
+    title: "Core — Config Dir Recipes in Every Interface"
+    significance: shall
+    description: >-
+      The recipe YAML files of the config dir shall be usable by the run subcommand, also when it runs through a daemon, and by the Web UI; a daemon shall pick up a changed file without being restarted, and a daemon started with another config dir shall not be reused
+    references:
+      requirement_ids: ["CORE_0020"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: TUI_0001.32
+    title: "TUI — Saved Selection Has No Duplicated Parts"
+    significance: shall
+    description: >-
+      When saving a selection as a run configuration the TUI shall leave out the sub-recipes that a selected composite already runs, unless they have options or exclusions of their own
+    references:
+      requirement_ids: ["TUI_0001"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: TUI_0001.33
+    title: "TUI — Terminal Kept Clean"
+    significance: shall
+    description: >-
+      While the TUI is shown, log records and JVM warnings shall not be written on the terminal; log records shall still reach the file given with --log-file
+    references:
+      requirement_ids: ["TUI_0001"]
+    categories: [interaction-capability]
+    revision: 0.1.0
+
+  - id: WEB_0001.22
+    title: "Web UI — Composite Runs Once"
+    significance: shall
+    description: >-
+      When a composite is selected the Web UI shall run, save, export and list in the run order the composite only, not also its sub-recipes, unless the loaded run configuration lists them
+    references:
+      requirement_ids: ["WEB_0001"]
+    categories: [functional-suitability]
+    revision: 0.1.0
+
+  - id: WEB_0006
+    title: "Web UI — Local Access by Default"
+    significance: shall
+    description: >-
+      The Web UI, which has no login, shall listen on the loopback interface only, unless another address is given with --host
+    references:
+      requirement_ids: ["WEB_0001"]
+    categories: [security]
+    revision: 0.1.0

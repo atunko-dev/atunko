@@ -5,6 +5,9 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.logging.Logger;
 
@@ -40,6 +43,37 @@ public final class UserRecipeFiles {
     @Requirements({"atunko:CORE_0020.2"})
     public static List<Path> discoverDefault() {
         return discover(ConfigDirs.recipesDir());
+    }
+
+    /**
+     * Names and contents of the config dir's recipe files, to compare with {@link
+     * EnvironmentProvider#recipeFilesFingerprint()}.
+     */
+    @Requirements({"atunko:CORE_0020.4"})
+    public static String defaultFingerprint() {
+        StringBuilder fingerprint = new StringBuilder();
+        for (Path file : discoverDefault()) {
+            try {
+                fingerprint.append(fingerprint(file, Files.readAllBytes(file)));
+            } catch (IOException e) {
+                fingerprint.append(unreadable(file));
+            }
+        }
+        return fingerprint.toString();
+    }
+
+    /** One file's part of a fingerprint. */
+    static String fingerprint(Path file, byte[] content) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(content);
+            return file.getFileName() + ":" + HexFormat.of().formatHex(digest) + ";";
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Every Java runtime has SHA-256", e);
+        }
+    }
+
+    static String unreadable(Path file) {
+        return file.getFileName() + ":unreadable;";
     }
 
     private static boolean isYamlFile(Path path) {

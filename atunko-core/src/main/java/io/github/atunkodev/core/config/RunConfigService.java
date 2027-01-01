@@ -17,6 +17,15 @@ public class RunConfigService {
         yamlMapper.writeValue(file.toFile(), config);
     }
 
+    /**
+     * Whether a configuration can be saved under {@code name}. A name with a directory separator would put the file
+     * outside the directory that configurations are loaded from.
+     */
+    @Requirements({"atunko:CORE_0007.2"})
+    public static boolean isValidName(String name) {
+        return !name.isBlank() && name.indexOf('/') < 0 && name.indexOf('\\') < 0;
+    }
+
     /** The run configurations in {@code dir}, sorted; empty when there is no such directory. */
     public List<Path> list(Path dir) throws IOException {
         if (!Files.isDirectory(dir)) {
