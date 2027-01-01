@@ -865,6 +865,16 @@ requirements:
     categories: [functional-suitability, safety]
     revision: 0.1.0
 
+  - id: CORE_0031
+    title: Flatten Composites Keeping Their Configuration
+    significance: shall
+    description: >-
+      Flattening a recipe-file composite shall produce steps that each run with the options the composite gives them
+      and under its preconditions, listing steps that do the same only once. A composite written in Java shall stay
+      one step
+    categories: [functional-suitability, safety]
+    revision: 0.1.0
+
   # Workspace support
   - id: CORE_0010
     title: Workspace Scanning

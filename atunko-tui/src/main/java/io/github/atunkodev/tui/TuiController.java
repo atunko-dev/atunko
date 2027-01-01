@@ -27,6 +27,7 @@ import io.github.atunkodev.core.recipe.RecipeApplicabilityService;
 import io.github.atunkodev.core.recipe.RecipeCoverageUtils;
 import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.atunkodev.core.recipe.RecipeSourceFilter;
+import io.github.atunkodev.core.recipe.RecipeStep;
 import io.github.atunkodev.core.recipe.SortOrder;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
@@ -45,6 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.openrewrite.SourceFile;
@@ -353,6 +355,12 @@ public class TuiController {
     // Run dialog state
     private List<String> runOrder = new ArrayList<>();
     private RecipeListState runState;
+    private Function<List<RecipeEntry>, List<RecipeStep>> flattener;
+    // The rows of a flattened run dialog that are parts of composites, by their key in runOrder.
+    private final Map<String, RecipeStep> runSteps = new LinkedHashMap<>();
+    // The browser's selection while the run dialog is flattened, otherwise null.
+    private Set<String> selectionBeforeFlatten;
+    private String flattenError;
 
     public TuiController(List<RecipeInfo> allRecipes) {
         this(allRecipes, new RunConfigService());
@@ -445,6 +453,7 @@ public class TuiController {
         this.recentRecipesService = recentRecipesService;
         this.runConfigService = runConfigService;
         this.engine = engine;
+        this.flattener = engine != null ? engine::flatten : entries -> List.of();
         this.sourceCache = sourceCache;
         this.changeApplier = changeApplier;
         this.workspaceEngine = workspaceEngine;
@@ -757,6 +766,7 @@ public class TuiController {
     }
 
     public void goBack() {
+        endFlattening();
         currentScreen = Screen.BROWSER;
     }
 
@@ -819,6 +829,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.14"})
     public void openConfirmRun() {
+        endFlattening();
         runOrder = selectedWithoutParts();
         runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
         currentScreen = Screen.CONFIRM_RUN;
@@ -855,19 +866,14 @@ public class TuiController {
                         });
     }
 
-    /**
-     * Flattening replaces composites by their sub-recipes, which cannot carry an exclusion, so it is off while a
-     * selected recipe has one.
-     */
-    @Requirements({"atunko:CORE_0008.2"})
-    public boolean isFlattenBlocked() {
-        return recipeExcludes.keySet().stream().anyMatch(selectedRecipes::contains);
-    }
-
     private List<RecipeInfo> resolveRunRecipes() {
         List<RecipeInfo> result = new ArrayList<>();
         for (String name : runOrder) {
-            result.add(findRecipe(name).orElse(new RecipeInfo(name, name, null, Set.of())));
+            RecipeStep step = runSteps.get(name);
+            result.add(
+                    step != null
+                            ? new RecipeInfo(name, step.displayName(), null, step.tags())
+                            : findRecipe(name).orElse(new RecipeInfo(name, name, null, Set.of())));
         }
         return result;
     }
@@ -989,67 +995,100 @@ public class TuiController {
         }
     }
 
-    @Requirements({"atunko:TUI_0001.14.1"})
+    @Requirements({"atunko:TUI_0001.14.1", "atunko:CORE_0031"})
     public void flattenAllRunRecipes() {
-        if (runState == null || isFlattenBlocked()) {
+        if (runState == null) {
             return;
         }
-        boolean anyChanged = false;
-        boolean changed = true;
-        while (changed) {
-            changed = false;
-            LinkedHashSet<String> next = new LinkedHashSet<>();
-            for (String name : runOrder) {
-                Optional<RecipeInfo> r = findRecipeDeep(name);
-                if (r.isPresent() && r.get().isComposite()) {
-                    List<String> subs =
-                            r.get().recipeList().stream().map(RecipeInfo::name).toList();
-                    next.addAll(subs);
-                    if (selectedRecipes.remove(name)) {
-                        selectedRecipes.addAll(subs);
-                    }
-                    changed = true;
-                    anyChanged = true;
-                } else {
-                    next.add(name);
-                }
-            }
-            runOrder = new ArrayList<>(next);
+        flattenError = null;
+        List.copyOf(runOrder).forEach(this::flattenComposite);
+    }
+
+    @Requirements({"atunko:TUI_0001.14", "atunko:CORE_0031"})
+    public void flattenRunRecipe() {
+        if (runState == null) {
+            return;
         }
-        if (anyChanged) {
-            runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
+        flattenError = null;
+        List<DisplayRow> rows = runState.displayRows();
+        int highlightIdx = runState.highlightedIndex();
+        if (rows.isEmpty()
+                || highlightIdx >= rows.size()
+                || rows.get(highlightIdx).isSubRecipe()) {
+            return;
+        }
+        flattenComposite(rows.get(highlightIdx).recipe().name());
+    }
+
+    /** Replaces the row of a composite by the rows of its steps. */
+    private void flattenComposite(String key) {
+        if (findRecipe(key).filter(RecipeInfo::isComposite).isEmpty()) {
+            return;
+        }
+        Map<String, RecipeStep> flat = new LinkedHashMap<>();
+        try {
+            for (RecipeStep step : flattener.apply(List.of(toEntry(key)))) {
+                // A recipe that stays whole keeps its name, so that its options can still be edited.
+                flat.put(step.entry().step() == null ? step.entry().name() : step.id(), step);
+            }
+        } catch (RuntimeException e) {
+            LOG.warning(() -> "Could not flatten: " + e);
+            flattenError = describe(e);
+            return;
+        }
+        if (flat.isEmpty() || flat.keySet().equals(Set.of(key))) {
+            return;
+        }
+        if (selectionBeforeFlatten == null) {
+            selectionBeforeFlatten = new LinkedHashSet<>(selectedRecipes);
+        }
+        runState.collapse(key);
+        int at = runOrder.indexOf(key);
+        runOrder.remove(at);
+        // A step that already has a row, from another composite or configured by the user, is listed once.
+        List<String> added =
+                flat.keySet().stream().filter(k -> !runOrder.contains(k)).toList();
+        runOrder.addAll(at, added);
+        added.stream().filter(k -> flat.get(k).entry().step() != null).forEach(k -> runSteps.put(k, flat.get(k)));
+        if (selectedRecipes.remove(key)) {
+            // Selecting the composite selected the composites inside it too; only rows stay selected.
+            Set<String> inside = new HashSet<>();
+            findRecipe(key).ifPresent(composite -> RecipeListState.collectAllSubRecipeNames(composite, inside));
+            inside.stream().filter(name -> !runOrder.contains(name)).forEach(selectedRecipes::remove);
+            selectedRecipes.addAll(flat.keySet());
         }
     }
 
-    @Requirements({"atunko:TUI_0001.14"})
-    public void flattenRunRecipe() {
-        if (runState == null || isFlattenBlocked()) {
+    /** Leaving the run dialog brings back the composites that were selected. */
+    private void endFlattening() {
+        flattenError = null;
+        if (selectionBeforeFlatten == null) {
             return;
         }
-        List<DisplayRow> rows = runState.displayRows();
-        int highlightIdx = runState.highlightedIndex();
-        if (rows.isEmpty() || highlightIdx >= rows.size()) {
-            return;
-        }
-        DisplayRow row = rows.get(highlightIdx);
-        if (row.isSubRecipe()) {
-            return;
-        }
-        String name = row.recipe().name();
-        Optional<RecipeInfo> recipe = findRecipe(name);
-        if (recipe.isPresent() && recipe.get().isComposite()) {
-            int orderIndex = runOrder.indexOf(name);
-            runOrder.remove(orderIndex);
-            List<String> subNames =
-                    recipe.get().recipeList().stream().map(RecipeInfo::name).toList();
-            runOrder.addAll(orderIndex, subNames);
-            // A sub-recipe with options of its own is already listed beside its composite.
-            runOrder = new ArrayList<>(new LinkedHashSet<>(runOrder));
-            if (selectedRecipes.remove(name)) {
-                selectedRecipes.addAll(subNames);
-            }
-            runState.collapse(name);
-        }
+        selectedRecipes.clear();
+        selectedRecipes.addAll(selectionBeforeFlatten);
+        selectionBeforeFlatten = null;
+        runOrder = new ArrayList<>();
+        runState = null;
+        runSteps.clear();
+    }
+
+    public boolean isFlattened() {
+        return selectionBeforeFlatten != null;
+    }
+
+    /** Why the last attempt to flatten did nothing. */
+    public Optional<String> flattenError() {
+        return Optional.ofNullable(flattenError);
+    }
+
+    /** Whether the row is a part of a composite, whose options the composite decides. */
+    public boolean isRunStep(String key) {
+        return runSteps.containsKey(key);
+    }
+
+    void setFlattener(Function<List<RecipeEntry>, List<RecipeStep>> flattener) {
+        this.flattener = flattener;
     }
 
     // --- Execution ---
@@ -1198,7 +1237,10 @@ public class TuiController {
         if (isWorkspaceMode()) {
             Workspace workspace = new Workspace(projectDir, workspaceProjects);
             WorkspaceExecutionResult wsResult = workspaceEngine.execute(toEntries(recipesToRun), workspace);
-            recordRecentRecipes(recipesToRun);
+            recordRecentRecipes(toEntries(recipesToRun).stream()
+                    .map(RecipeEntry::name)
+                    .distinct()
+                    .toList());
             if (!dryRun && changeApplier != null) {
                 wsResult.results().stream()
                         .filter(r -> r.succeeded() && r.result() != null)
@@ -1254,7 +1296,10 @@ public class TuiController {
             return;
         }
         // Recorded only after the run actually executed — an aborted run must not surface under Sort:Recent.
-        recordRecentRecipes(recipesToRun);
+        recordRecentRecipes(toEntries(recipesToRun).stream()
+                .map(RecipeEntry::name)
+                .distinct()
+                .toList());
         if (dryRun) {
             showDryRunResult(combined);
         } else {
@@ -1284,17 +1329,21 @@ public class TuiController {
     /** The recipes together with the options configured for them. */
     @Requirements({"atunko:TUI_0001.26", "atunko:CORE_0008.2"})
     private List<RecipeEntry> toEntries(Collection<String> recipeNames) {
-        return recipeNames.stream()
-                .map(name -> {
-                    Map<String, Object> opts = recipeOptions.get(name);
-                    return new RecipeEntry(
-                            name, (opts != null && !opts.isEmpty()) ? opts : null, recipeExcludes.get(name));
-                })
-                .toList();
+        return recipeNames.stream().map(this::toEntry).toList();
+    }
+
+    private RecipeEntry toEntry(String key) {
+        RecipeStep step = runSteps.get(key);
+        if (step != null) {
+            return step.entry();
+        }
+        Map<String, Object> opts = recipeOptions.get(key);
+        return new RecipeEntry(key, (opts != null && !opts.isEmpty()) ? opts : null, recipeExcludes.get(key));
     }
 
     @Requirements({"atunko:TUI_0001.19", "atunko:TUI_0001.31"})
     public void loadRunConfig(RunConfig config) {
+        endFlattening();
         selectedRecipes.clear();
         recipeOptions.clear();
         recipeExcludes.clear();
@@ -1383,6 +1432,10 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.21"})
     public void openExport() {
+        // An export lists recipes by name, which cannot say which part of a composite is meant.
+        if (isFlattened()) {
+            return;
+        }
         this.showExport = true;
     }
 

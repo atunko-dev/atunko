@@ -38,6 +38,7 @@ import io.github.atunkodev.core.project.ProjectInfo;
 import io.github.atunkodev.core.project.ProjectSourceParser;
 import io.github.atunkodev.core.project.SessionHolder;
 import io.github.atunkodev.core.recipe.RecipeInfo;
+import io.github.atunkodev.core.recipe.RecipeStep;
 import io.github.atunkodev.core.recipe.SortOrder;
 import io.github.atunkodev.web.RecipeHolder;
 import io.github.reqstool.annotations.SVCs;
@@ -50,6 +51,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -795,37 +797,37 @@ class RecipeBrowserViewTest {
     @Test
     @SVCs({"atunko:SVC_WEB_0001.14"})
     void runOrderDialogFlattenCheckboxExpandsComposites() {
-        List<RecipeInfo> confirmed = new java.util.ArrayList<>();
-        RunOrderDialog dialog = new RunOrderDialog(Set.of(COMPOSITE), true, confirmed::addAll, () -> {});
+        RunOrderDialog dialog = runOrderDialog(Set.of(COMPOSITE), _ -> {});
 
         // Initially has COMPOSITE
-        assertThat(dialog.getOrderedRecipes()).containsExactly(COMPOSITE);
+        assertThat(dialog.getOrderedEntries()).containsExactly(new RecipeEntry(COMPOSITE.name()));
 
         // Toggle flatten via Karibu
         _setValue(_get(dialog, Checkbox.class), true);
 
         // Now should contain the leaf children
-        assertThat(dialog.getOrderedRecipes()).containsExactly(CHILD_1, CHILD_2);
+        assertThat(dialog.getOrderedEntries())
+                .containsExactly(new RecipeEntry(CHILD_1.name()), new RecipeEntry(CHILD_2.name()));
         assertThat(dialog.isFlattened()).isTrue();
     }
 
     @Test
     @SVCs({"atunko:SVC_WEB_0001.14"})
     void runOrderDialogUnflattenRestoresOriginal() {
-        RunOrderDialog dialog = new RunOrderDialog(Set.of(COMPOSITE), true, _ -> {}, () -> {});
+        RunOrderDialog dialog = runOrderDialog(Set.of(COMPOSITE), _ -> {});
 
         _setValue(_get(dialog, Checkbox.class), true);
         _setValue(_get(dialog, Checkbox.class), false);
 
-        assertThat(dialog.getOrderedRecipes()).containsExactly(COMPOSITE);
+        assertThat(dialog.getOrderedEntries()).containsExactly(new RecipeEntry(COMPOSITE.name()));
         assertThat(dialog.isFlattened()).isFalse();
     }
 
     @Test
     @SVCs({"atunko:SVC_WEB_0001.16"})
     void runOrderDialogConfirmButtonInvokesCallback() {
-        List<RecipeInfo> confirmed = new java.util.ArrayList<>();
-        RunOrderDialog dialog = new RunOrderDialog(Set.of(ALPHA, BETA), true, confirmed::addAll, () -> {});
+        List<RecipeEntry> confirmed = new java.util.ArrayList<>();
+        RunOrderDialog dialog = runOrderDialog(Set.of(ALPHA, BETA), confirmed::addAll);
 
         _click(_get(dialog, Button.class, spec -> spec.withText("Confirm")));
 
@@ -835,8 +837,8 @@ class RecipeBrowserViewTest {
     @Test
     @SVCs({"atunko:SVC_WEB_0001.16"})
     void runOrderDialogCancelButtonDoesNotInvokeCallback() {
-        List<RecipeInfo> confirmed = new java.util.ArrayList<>();
-        RunOrderDialog dialog = new RunOrderDialog(Set.of(ALPHA), true, confirmed::addAll, () -> {});
+        List<RecipeEntry> confirmed = new java.util.ArrayList<>();
+        RunOrderDialog dialog = runOrderDialog(Set.of(ALPHA), confirmed::addAll);
 
         _click(_get(dialog, Button.class, spec -> spec.withText("Cancel")));
 
@@ -1035,30 +1037,48 @@ class RecipeBrowserViewTest {
 
     @Test
     @SVCs({"atunko:SVC_WEB_0001.15"})
+    @SuppressWarnings("unchecked")
     void runOrderDialogClickMoveUpReordersRecipes() {
-        RunOrderDialog dialog = new RunOrderDialog(Set.of(ALPHA, BETA), true, _ -> {}, () -> {});
-        List<RecipeInfo> initial = dialog.getOrderedRecipes();
-        RecipeInfo second = initial.get(1);
+        RunOrderDialog dialog = runOrderDialog(Set.of(ALPHA, BETA), _ -> {});
+        List<RecipeEntry> initial = dialog.getOrderedEntries();
+        Grid<RunOrderDialog.Row> grid = _get(dialog, Grid.class);
 
         // Select the second recipe in the grid, then click Move Up
-        _get(dialog, Grid.class).select(second);
+        grid.select(grid.getListDataView().getItem(1));
         _click(_get(dialog, Button.class, spec -> spec.withIcon(VaadinIcon.ARROW_UP)));
 
-        assertThat(dialog.getOrderedRecipes().get(0)).isEqualTo(second);
+        assertThat(dialog.getOrderedEntries()).containsExactly(initial.get(1), initial.get(0));
     }
 
     @Test
     @SVCs({"atunko:SVC_WEB_0001.15"})
+    @SuppressWarnings("unchecked")
     void runOrderDialogClickMoveDownReordersRecipes() {
-        RunOrderDialog dialog = new RunOrderDialog(Set.of(ALPHA, BETA), true, _ -> {}, () -> {});
-        List<RecipeInfo> initial = dialog.getOrderedRecipes();
-        RecipeInfo first = initial.get(0);
+        RunOrderDialog dialog = runOrderDialog(Set.of(ALPHA, BETA), _ -> {});
+        List<RecipeEntry> initial = dialog.getOrderedEntries();
+        Grid<RunOrderDialog.Row> grid = _get(dialog, Grid.class);
 
         // Select the first recipe, then click Move Down
-        _get(dialog, Grid.class).select(first);
+        grid.select(grid.getListDataView().getItem(0));
         _click(_get(dialog, Button.class, spec -> spec.withIcon(VaadinIcon.ARROW_DOWN)));
 
-        assertThat(dialog.getOrderedRecipes().get(1)).isEqualTo(first);
+        assertThat(dialog.getOrderedEntries()).containsExactly(initial.get(1), initial.get(0));
+    }
+
+    /** A dialog whose flattening stands in for the engine: the direct children of the test composites. */
+    private static RunOrderDialog runOrderDialog(Set<RecipeInfo> selected, Consumer<List<RecipeEntry>> onConfirm) {
+        return new RunOrderDialog(
+                selected,
+                r -> new RecipeEntry(r.name()),
+                entries -> entries.stream()
+                        .flatMap(entry -> selected.stream().filter(r -> r.name().equals(entry.name())))
+                        .flatMap(r -> r.recipeList().stream())
+                        .map(r -> new RecipeStep(
+                                r.name(), new RecipeEntry(r.name()), r.name(), r.displayName(), r.tags()))
+                        .toList(),
+                true,
+                onConfirm,
+                () -> {});
     }
 
     // --- Coverage badge: verify coveredRecipes drives the badge logic ---
@@ -1281,7 +1301,7 @@ class RecipeBrowserViewTest {
         view.runRecipes(true);
 
         assertThat(view.getSelectedRecipes()).contains(COMPOSITE, CHILD_1, CHILD_2);
-        assertThat(_get(RunOrderDialog.class).getOrderedRecipes()).containsExactly(COMPOSITE);
+        assertThat(_get(RunOrderDialog.class).getOrderedEntries()).containsExactly(new RecipeEntry(COMPOSITE.name()));
         assertThat(view.toEntries(view.orderedSelection())).containsExactly(new RecipeEntry(COMPOSITE.name()));
     }
 

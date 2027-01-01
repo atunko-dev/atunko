@@ -54,7 +54,23 @@ public class RecipeActivator {
         }
         validate(recipe, options, declared);
         // After validating: the copy that excluding creates no longer knows what was wrong with the recipe file.
-        return SubRecipeExclusion.apply(recipe, entry.exclude());
+        Recipe pruned = SubRecipeExclusion.apply(recipe, entry.exclude());
+        return entry.step() == null ? pruned : SubRecipeSteps.only(pruned, entry.step());
+    }
+
+    /**
+     * The steps of every entry in order, each recipe once: steps that do the same are only listed the first time.
+     *
+     * @param entries whole recipes, without {@link RecipeEntry#step()}
+     * @throws RuntimeException when an entry cannot be activated, as by {@link #activate}
+     */
+    @Requirements({"atunko:CORE_0031"})
+    public List<RecipeStep> flatten(List<RecipeEntry> entries) {
+        Map<String, RecipeStep> steps = new LinkedHashMap<>();
+        for (RecipeEntry entry : entries) {
+            SubRecipeSteps.of(entry, activate(entry)).forEach(step -> steps.putIfAbsent(step.id(), step));
+        }
+        return List.copyOf(steps.values());
     }
 
     @Requirements({"atunko:CORE_0027.2"})

@@ -24,6 +24,7 @@ import io.github.atunkodev.core.recipe.RecentRecipesService;
 import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.atunkodev.core.recipe.RecipeSource;
 import io.github.atunkodev.core.recipe.RecipeSourceFilter;
+import io.github.atunkodev.core.recipe.RecipeStep;
 import io.github.atunkodev.core.recipe.SortOrder;
 import io.github.atunkodev.tui.TuiController.DisplayRow;
 import io.github.reqstool.annotations.SVCs;
@@ -31,9 +32,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openrewrite.SourceFile;
@@ -906,7 +909,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.14"})
     void flattenRunRecipeReplacesCompositeWithSubRecipes() {
-        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
         controller.moveDown(); // highlight Composite
         controller.toggleSelection(); // select Composite only
         controller.openConfirmRun();
@@ -920,7 +923,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.17.4"})
     void flattenRunRecipeListsAConfiguredSubRecipeOnce() {
-        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
         controller.moveDown(); // highlight Composite
         controller.toggleSelection(); // select Composite
         controller.setRecipeOption("org.test.Sub1", "targetVersion", "17");
@@ -938,7 +941,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.14"})
     void flattenRunRecipeNonCompositeDoesNothing() {
-        TuiController controller = new TuiController(RECIPES);
+        TuiController controller = flattening(RECIPES);
         controller.toggleSelection(); // select Alpha
         controller.openConfirmRun();
 
@@ -950,7 +953,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.14.1"})
     void flattenAllRunRecipesReplacesAllCompositesWithSubRecipes() {
-        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
         controller.moveDown(); // highlight Composite
         controller.toggleSelection(); // select Composite (cascade: Sub1, Sub2 also selected)
         controller.openConfirmRun();
@@ -964,7 +967,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.14.1"})
     void flattenAllRunRecipesHandlesNestedComposites() {
-        TuiController controller = new TuiController(RECIPES_WITH_NESTED);
+        TuiController controller = flattening(RECIPES_WITH_NESTED);
         // Sorted: Alpha(0), Gamma(1), Outer(2) — highlight Outer
         controller.moveDown(); // Gamma
         controller.moveDown(); // Outer
@@ -982,7 +985,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.14.1"})
     void flattenAllRunRecipesAlreadyFlatListIsUnchanged() {
-        TuiController controller = new TuiController(RECIPES);
+        TuiController controller = flattening(RECIPES);
         controller.toggleSelection(); // select Alpha
         controller.moveDown();
         controller.toggleSelection(); // select Beta
@@ -997,7 +1000,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.14.1"})
     void flattenAllRunRecipesMixedListFlattensOnlyComposites() {
-        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
         controller.toggleSelection(); // select Alpha
         controller.moveDown(); // Composite
         controller.toggleSelection(); // select Composite (cascade: Sub1, Sub2)
@@ -1019,7 +1022,7 @@ class TuiControllerTest {
                 new RecipeInfo("org.test.CompA", "Comp A", "First composite", Set.of(), List.of(shared, SUB_2));
         RecipeInfo compB =
                 new RecipeInfo("org.test.CompB", "Comp B", "Second composite", Set.of(), List.of(shared, SUB_3));
-        TuiController controller = new TuiController(List.of(compA, compB));
+        TuiController controller = flattening(List.of(compA, compB));
         controller.toggleSelection(); // select CompA
         controller.moveDown();
         controller.toggleSelection(); // select CompB
@@ -1035,7 +1038,7 @@ class TuiControllerTest {
     @Test
     @SVCs({"atunko:SVC_TUI_0001.14.1"})
     void flattenAllRunRecipesMultipleLeafListIsUnchanged() {
-        TuiController controller = new TuiController(RECIPES);
+        TuiController controller = flattening(RECIPES);
         controller.toggleSelection(); // select Alpha (leaf)
         controller.moveDown();
         controller.toggleSelection(); // select Beta (leaf)
@@ -2399,14 +2402,72 @@ class TuiControllerTest {
 
     @Test
     @SVCs({"atunko:SVC_CORE_0008.4"})
-    void compositeWithExclusionsIsNotFlattened() {
+    void compositeWithExclusionsKeepsItsExclusionsWhenFlattened() {
         TuiController controller = excludingSub2();
         controller.openConfirmRun();
 
-        controller.flattenRunRecipe();
+        List<RecipeEntry> asked = new ArrayList<>();
+        controller.setFlattener(entries -> {
+            asked.addAll(entries);
+            return List.of();
+        });
         controller.flattenAllRunRecipes();
 
-        assertThat(controller.runOrder()).containsExactly("org.test.Composite");
+        assertThat(asked).containsExactly(new RecipeEntry("org.test.Composite", null, List.of("org.test.Sub2")));
+    }
+
+    private static TuiController flattening(List<RecipeInfo> recipes) {
+        TuiController controller = new TuiController(recipes);
+        controller.setFlattener(flattener(recipes));
+        return controller;
+    }
+
+    /** Stands in for the engine: the leaves of the test recipes, each a step of its composite. */
+    private static Function<List<RecipeEntry>, List<RecipeStep>> flattener(List<RecipeInfo> recipes) {
+        return entries -> {
+            List<RecipeStep> steps = new ArrayList<>();
+            for (RecipeEntry entry : entries) {
+                recipes.stream()
+                        .filter(r -> r.name().equals(entry.name()))
+                        .forEach(r -> addSteps(r, r.name(), List.of(), steps));
+            }
+            return steps;
+        };
+    }
+
+    private static void addSteps(RecipeInfo recipe, String root, List<Integer> path, List<RecipeStep> steps) {
+        if (!recipe.isComposite()) {
+            RecipeEntry entry = new RecipeEntry(root, null, null, path.isEmpty() ? null : path);
+            steps.add(new RecipeStep(recipe.name(), entry, recipe.name(), recipe.displayName(), recipe.tags()));
+            return;
+        }
+        for (int i = 0; i < recipe.recipeList().size(); i++) {
+            List<Integer> childPath = new ArrayList<>(path);
+            childPath.add(i);
+            addSteps(recipe.recipeList().get(i), root, childPath, steps);
+        }
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0031.2"})
+    void leavingTheRunDialogRestoresTheSelectedComposite() {
+        TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
+        controller.moveDown();
+        controller.toggleSelection();
+        Set<String> selected = controller.selectedRecipes();
+        controller.openConfirmRun();
+        controller.flattenAllRunRecipes();
+
+        assertThat(controller.buildRunConfig().recipes())
+                .extracting(RecipeEntry::step)
+                .containsExactly(List.of(0), List.of(1));
+        controller.openExport();
+        assertThat(controller.isShowExport()).isFalse();
+
+        controller.goBack();
+
+        assertThat(controller.selectedRecipes()).isEqualTo(selected);
+        assertThat(controller.isFlattened()).isFalse();
     }
 
     @Test

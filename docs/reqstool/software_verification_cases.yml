@@ -1309,6 +1309,26 @@ cases:
       THEN the exclusion is still part of the entry
     revision: "0.1.0"
 
+  - id: SVC_CORE_0031
+    requirement_ids: ["CORE_0031"]
+    title: Flattened steps keep options and preconditions
+    verification: automated-test
+    description: |
+      GIVEN a composite recipe that configures sub-recipes, one of them under preconditions
+      WHEN it is flattened and a step is run
+      THEN the step changes only what it would change inside the composite
+    revision: "0.1.0"
+
+  - id: SVC_CORE_0031.2
+    requirement_ids: ["CORE_0031"]
+    title: Flattening a run dialog keeps the selection
+    verification: automated-test
+    description: |
+      GIVEN a composite selected in the TUI and flattened in the run dialog
+      WHEN the user leaves the run dialog
+      THEN the composite is selected as before
+    revision: "0.1.0"
+
   - id: SVC_CORE_0010
     requirement_ids: ["CORE_0010"]
     title: WorkspaceScanner discovers all projects under a root
