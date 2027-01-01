@@ -816,20 +816,27 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.14"})
     public void openConfirmRun() {
-        // Deduplicate: omit sub-recipes whose parent composite is also selected,
-        // since running the composite already executes its sub-recipes.
+        runOrder = selectedWithoutParts();
+        runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
+        currentScreen = Screen.CONFIRM_RUN;
+        LOG.fine(() -> "Opened run dialog with " + runOrder.size() + " recipes");
+    }
+
+    /**
+     * The selected recipes, without those that a selected composite already runs. Selecting a composite also selects
+     * its sub-recipes, and running them on their own would run them without the options the composite gives them.
+     */
+    @Requirements({"atunko:TUI_0001.32"})
+    private List<String> selectedWithoutParts() {
         Set<String> coveredBySelectedComposites = coveredRecipes();
         // A recipe with options of its own is not the same run as the one inside a composite.
-        runOrder = selectedRecipes.stream()
+        return selectedRecipes.stream()
                 .filter(name -> !coveredBySelectedComposites.contains(name)
                         || recipeOptions.containsKey(name)
                         // Dropping it would also drop its exclusions, which the engine has to check.
                         || recipeExcludes.containsKey(name)
                         || isListedBesideExclusion(name))
                 .collect(Collectors.toCollection(ArrayList::new));
-        runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
-        currentScreen = Screen.CONFIRM_RUN;
-        LOG.fine(() -> "Opened run dialog with " + runOrder.size() + " recipes");
     }
 
     /** A recipe that a composite with exclusions contains and the loaded configuration also lists is meant to run. */
@@ -1268,7 +1275,7 @@ public class TuiController {
 
     @Requirements({"atunko:TUI_0001.10"})
     public void saveRunConfig(Path file) throws IOException {
-        runConfigService.save(new RunConfig(toEntries(selectedRecipes)), file);
+        runConfigService.save(new RunConfig(toEntries(selectedWithoutParts())), file);
     }
 
     /** The recipes together with the options configured for them. */
@@ -1549,6 +1556,10 @@ public class TuiController {
     public void confirmSaveConfig() throws IOException {
         if (saveConfigName.isBlank()) {
             exitSaveConfigMode();
+            return;
+        }
+        if (!RunConfigService.isValidName(saveConfigName)) {
+            // Stay in save mode, where the header says what is wrong with the name
             return;
         }
         Path dir = runsDir();

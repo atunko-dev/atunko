@@ -213,7 +213,7 @@ class RecipeBrowserViewTest {
     void statusBarAfterFilterShowsFilteredCount() {
         RecipeBrowserView view = setupView(List.of(ALPHA, BETA, GAMMA));
         view.applyTextFilter("Alpha");
-        assertThat(_find(Span.class).stream().map(Span::getText)).contains("Showing 1 recipes");
+        assertThat(_find(Span.class).stream().map(Span::getText)).contains("Showing 1 recipe");
     }
 
     // --- Detail panel (SVC_WEB_0001.8) ---
@@ -1269,5 +1269,19 @@ class RecipeBrowserViewTest {
         view.applyRunConfig(new RunConfig(List.of(excluding)));
 
         assertThat(view.toEntries(view.orderedSelection())).containsExactly(excluding);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.40"})
+    void checkedCompositeIsRunAndSavedWithoutItsParts() {
+        AppServices.init(new RecipeExecutionEngine(null), new ProjectSourceParser(), new ChangeApplier());
+        RecipeBrowserView view = setupView(List.of(COMPOSITE));
+
+        view.applyRunConfig(new RunConfig(List.of(new RecipeEntry(COMPOSITE.name()))));
+        view.runRecipes(true);
+
+        assertThat(view.getSelectedRecipes()).contains(COMPOSITE, CHILD_1, CHILD_2);
+        assertThat(_get(RunOrderDialog.class).getOrderedRecipes()).containsExactly(COMPOSITE);
+        assertThat(view.toEntries(view.orderedSelection())).containsExactly(new RecipeEntry(COMPOSITE.name()));
     }
 }

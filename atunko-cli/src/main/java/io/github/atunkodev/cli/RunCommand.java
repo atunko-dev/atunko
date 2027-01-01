@@ -221,7 +221,9 @@ public class RunCommand implements Runnable {
     /** The injected engine, or a user-source-aware one when user recipe jars or files are in play. */
     @Requirements({"atunko:CLI_0008.1"})
     private RecipeExecutionEngine effectiveEngine() {
-        return RecipeToolchain.resolve(null, engine, recipeJars, recipeFiles).engine();
+        RecipeToolchain.Resolved toolchain = RecipeToolchain.resolve(null, engine, recipeJars, recipeFiles);
+        toolchain.reportWarnings(spec.commandLine().getErr());
+        return toolchain.engine();
     }
 
     @Requirements({"atunko:CLI_0003.1"})

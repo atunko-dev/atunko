@@ -1,0 +1,4 @@
+- [x] Add requirements CORE_0007.2, CORE_0020.4, TUI_0001.32, TUI_0001.33, WEB_0001.22, WEB_0006 and their SVCs
+- [x] Implement, with `@Requirements` annotations
+- [x] Tests with `@SVCs`
+- [x] Update docs

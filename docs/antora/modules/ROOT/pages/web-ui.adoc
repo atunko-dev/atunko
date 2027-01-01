@@ -11,7 +11,7 @@ atunko webui
 
 Open http://localhost:8080. The page follows the light or dark setting of your browser. Press `Ctrl+C` in the terminal to stop. The start-up options are described at xref:cli/webui.adoc[`atunko webui`].
 
-CAUTION: The web UI has no login, and it can change files in your project. Run it on your own machine, and don't open the port to others.
+CAUTION: The web UI has no login, and it can change files in your project. It only accepts connections from your own machine, unless you give another address with `--host`.
 
 == Find and select recipes
 

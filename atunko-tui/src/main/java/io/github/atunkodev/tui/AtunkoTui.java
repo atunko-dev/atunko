@@ -104,12 +104,14 @@ public class AtunkoTui extends ToolkitApp {
     }
 
     @Override
+    @Requirements({"atunko:TUI_0001.33"})
     public void run() throws Exception {
         StyleEngine styleEngine = createStyleEngine();
-        try (ToolkitRunner r = ToolkitRunner.builder()
-                .config(configure())
-                .styleEngine(styleEngine)
-                .build()) {
+        try (TerminalGuard guard = TerminalGuard.silence();
+                ToolkitRunner r = ToolkitRunner.builder()
+                        .config(configure())
+                        .styleEngine(styleEngine)
+                        .build()) {
             bindRunner(r);
             onStart();
             r.run(this::render);

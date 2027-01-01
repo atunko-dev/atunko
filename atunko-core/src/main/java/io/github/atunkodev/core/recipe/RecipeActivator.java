@@ -24,6 +24,10 @@ public class RecipeActivator {
     }
 
     /** Fingerprint of the module file the recipes come from. */
+    public List<String> loadWarnings() {
+        return environmentProvider.loadWarnings();
+    }
+
     public String moduleFingerprint() {
         return environmentProvider.moduleFingerprint();
     }

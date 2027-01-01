@@ -5,6 +5,7 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Logger;
 
@@ -40,6 +41,22 @@ public final class UserRecipeFiles {
     @Requirements({"atunko:CORE_0020.2"})
     public static List<Path> discoverDefault() {
         return discover(ConfigDirs.recipesDir());
+    }
+
+    /** Names and contents of the config dir's recipe files, to notice that they changed. */
+    @Requirements({"atunko:CORE_0020.2"})
+    public static String defaultFingerprint() {
+        StringBuilder fingerprint = new StringBuilder();
+        for (Path file : discoverDefault()) {
+            fingerprint.append(file.getFileName()).append(':');
+            try {
+                fingerprint.append(Arrays.hashCode(Files.readAllBytes(file)));
+            } catch (IOException e) {
+                fingerprint.append("unreadable");
+            }
+            fingerprint.append(';');
+        }
+        return fingerprint.toString();
     }
 
     private static boolean isYamlFile(Path path) {

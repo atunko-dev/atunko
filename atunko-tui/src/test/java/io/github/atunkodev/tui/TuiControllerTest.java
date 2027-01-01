@@ -2433,4 +2433,20 @@ class TuiControllerTest {
 
         assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Outer", "org.test.Composite");
     }
+
+    @Test
+    @SVCs({"atunko:SVC_TUI_0001.32"})
+    void savingASelectedCompositeLeavesOutItsParts(@TempDir Path tempDir) throws Exception {
+        RecipeInfo part = new RecipeInfo("org.test.Part", "Part", "Part", Set.of());
+        RecipeInfo composite = new RecipeInfo("org.test.Composite", "Composite", "Composite", Set.of(), List.of(part));
+        RunConfigService service = new RunConfigService();
+        TuiController controller = new TuiController(List.of(composite, part), service);
+        controller.loadRunConfig(
+                new RunConfig(List.of(new RecipeEntry("org.test.Composite"), new RecipeEntry("org.test.Part"))));
+
+        Path saved = tempDir.resolve("saved.yml");
+        controller.saveRunConfig(saved);
+
+        assertThat(service.load(saved).recipes()).containsExactly(new RecipeEntry("org.test.Composite"));
+    }
 }

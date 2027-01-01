@@ -395,4 +395,46 @@ class DaemonServerTest {
         var repaired = (DaemonMessage.ExecuteResult) exchange(server.token(), request);
         assertThat(repaired.warnings()).isEmpty();
     }
+
+    @Test
+    @Timeout(120)
+    @SVCs({"atunko:SVC_CORE_0020.4"})
+    void runsConfigDirRecipesAndPicksUpChanges(@TempDir Path configDir) throws Exception {
+        Path file = configDir.resolve("recipes/mine.yml");
+        Files.createDirectories(file.getParent());
+        String recipe = """
+            type: specs.openrewrite.org/v1beta/recipe
+            name: %s
+            displayName: Mine
+            description: Mine.
+            recipeList:
+              - org.openrewrite.java.RemoveUnusedImports
+            """;
+        Files.writeString(file, recipe.formatted("com.example.First"));
+        String previous = System.getProperty("atunko.config.dir");
+        System.setProperty("atunko.config.dir", configDir.toString());
+        try {
+            server = new DaemonServer(projectRoot, VERSION, Duration.ofMinutes(5), DaemonMain::engine, registry);
+            server.register();
+            serverThread = new Thread(server::serve, "daemon-test");
+            serverThread.setDaemon(true);
+            serverThread.start();
+
+            DaemonMessage first = exchange(
+                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.First")), false));
+            Files.writeString(file, recipe.formatted("com.example.Second"));
+            DaemonMessage second = exchange(
+                    server.token(), new DaemonMessage.Execute(List.of(new RecipeEntry("com.example.Second")), false));
+
+            assertThat(first).isInstanceOf(DaemonMessage.ExecuteResult.class);
+            assertThat(second).isInstanceOf(DaemonMessage.ExecuteResult.class);
+            assertThat(((DaemonMessage.ExecuteResult) second).parsedFromCache()).isTrue();
+        } finally {
+            if (previous == null) {
+                System.clearProperty("atunko.config.dir");
+            } else {
+                System.setProperty("atunko.config.dir", previous);
+            }
+        }
+    }
 }

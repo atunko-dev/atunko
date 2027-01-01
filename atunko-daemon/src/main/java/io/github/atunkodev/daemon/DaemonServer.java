@@ -4,6 +4,7 @@ import io.github.atunkodev.core.engine.ExecutionResult;
 import io.github.atunkodev.core.engine.RecipeExecutionEngine;
 import io.github.atunkodev.core.engine.RecipeExecutionException;
 import io.github.atunkodev.core.recipe.RecipeModulesConfig;
+import io.github.atunkodev.core.recipe.UserRecipeFiles;
 import io.github.atunkodev.daemon.protocol.DaemonMessage;
 import io.github.atunkodev.daemon.protocol.ProtocolCodec;
 import io.github.reqstool.annotations.Requirements;
@@ -49,6 +50,8 @@ public class DaemonServer implements AutoCloseable {
     private final Path projectRoot;
     // Taken at startup: a later edit must make clients see this daemon as outdated.
     private final String recipeModules = RecipeModulesConfig.fingerprint(RecipeModulesConfig.defaultFile());
+    // What the engine was built from; the engine, but not the parsed sources, is rebuilt when it changes.
+    private String userRecipes = UserRecipeFiles.defaultFingerprint();
     private final String token;
     private final String atunkoVersion;
     private final Duration idleTimeout;
@@ -241,7 +244,7 @@ public class DaemonServer implements AutoCloseable {
                 presented.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
     }
 
-    @Requirements({"atunko:CORE_0023.8", "atunko:CORE_0027.3"})
+    @Requirements({"atunko:CORE_0023.8", "atunko:CORE_0027.3", "atunko:CORE_0020.4"})
     private DaemonMessage execute(DaemonMessage.Execute request) {
         try {
             // Before running: the engine reads the module file when first used, which may be after it was edited,
@@ -250,9 +253,15 @@ public class DaemonServer implements AutoCloseable {
                 engine = null;
                 return new DaemonMessage.Failure("the recipe module configuration changed", true);
             }
+            String currentUserRecipes = UserRecipeFiles.defaultFingerprint();
+            if (!userRecipes.equals(currentUserRecipes)) {
+                engine = null;
+                userRecipes = currentUserRecipes;
+            }
             ProjectSources.Loaded project = sources.get();
             ExecutionResult result = engine().execute(request.recipes(), project.sources())
                     .withWarnings(project.warnings())
+                    .withWarnings(engine().loadWarnings())
                     .orThrow();
             List<DaemonMessage.ChangedFile> changed =
                     result.changes().stream().map(DaemonMessage.ChangedFile::of).toList();

@@ -208,6 +208,7 @@ java -jar atunko.jar webui --workspace /path/to/workspace
 
 Options:
 
+- `--host <address>` — address to listen on (default: `localhost`; the web UI has no login)
 - `--port <port>` — port to listen on (default: `8080`)
 - `--project-dir <path>` — project directory (default: current directory)
 - `--workspace <path>` — workspace root; scans for all Gradle/Maven projects underneath.

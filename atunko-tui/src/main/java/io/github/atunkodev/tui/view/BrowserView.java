@@ -14,6 +14,7 @@ import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.tui.event.MouseEvent;
 import dev.tamboui.tui.event.MouseEventKind;
 import dev.tamboui.widgets.input.TextInputState;
+import io.github.atunkodev.core.config.RunConfigService;
 import io.github.atunkodev.core.recipe.FavoritesFilter;
 import io.github.atunkodev.core.recipe.RecipeInfo;
 import io.github.atunkodev.tui.AtunkoTui;
@@ -139,8 +140,12 @@ public final class BrowserView implements TuiView {
     @Override
     public StyledElement<?> renderHeaderExtras(TuiController controller) {
         if (controller.isSaveConfigMode()) {
+            String name = controller.saveConfigName();
+            String label = name.isBlank() || RunConfigService.isValidName(name)
+                    ? " Save config: "
+                    : " Save config (no / or \\ in a name): ";
             return (StyledElement<?>) row(
-                            text(" Save config: ").addClass("detail-label"),
+                            text(label).addClass("detail-label"),
                             textInput(SAVE_NAME_STATE)
                                     .placeholder("config-name")
                                     .constraint(Constraint.fill()))
