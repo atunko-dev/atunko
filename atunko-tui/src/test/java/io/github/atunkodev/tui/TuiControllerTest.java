@@ -2421,4 +2421,16 @@ class TuiControllerTest {
 
         assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Outer", "org.test.Sub1");
     }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0008.4"})
+    void coveredRecipeWithItsOwnExclusionsIsKept() {
+        TuiController controller = new TuiController(RECIPES_WITH_NESTED);
+        controller.loadRunConfig(new RunConfig(List.of(
+                new RecipeEntry("org.test.Outer"), new RecipeEntry("org.test.Composite", null, List.of("typo.Name")))));
+
+        controller.openConfirmRun();
+
+        assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Outer", "org.test.Composite");
+    }
 }

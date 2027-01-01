@@ -823,6 +823,8 @@ public class TuiController {
         runOrder = selectedRecipes.stream()
                 .filter(name -> !coveredBySelectedComposites.contains(name)
                         || recipeOptions.containsKey(name)
+                        // Dropping it would also drop its exclusions, which the engine has to check.
+                        || recipeExcludes.containsKey(name)
                         || isListedBesideExclusion(name))
                 .collect(Collectors.toCollection(ArrayList::new));
         runState = new RecipeListState(this::resolveRunRecipes, selectedRecipes, false);
