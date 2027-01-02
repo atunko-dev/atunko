@@ -2471,6 +2471,28 @@ class TuiControllerTest {
     }
 
     @Test
+    @SVCs({"atunko:SVC_CORE_0032"})
+    void stepSharedWithALaterRowMovesUpToKeepTheCompositesOrder() {
+        RecipeInfo x = new RecipeInfo("org.test.X", "X", "Shared leaf", Set.of());
+        RecipeInfo y = new RecipeInfo("org.test.Y", "Y", "Leaf", Set.of());
+        RecipeInfo z = new RecipeInfo("org.test.Z", "Z", "Leaf", Set.of());
+        RecipeInfo compA = new RecipeInfo("org.test.CompA", "Comp A", "First", Set.of(), List.of(x, y));
+        RecipeInfo compB = new RecipeInfo("org.test.CompB", "Comp B", "Second", Set.of(), List.of(x, z));
+        TuiController controller = flattening(List.of(compA, compB));
+        controller.toggleSelection();
+        controller.moveDown();
+        controller.toggleSelection();
+        controller.openConfirmRun();
+
+        controller.moveRunHighlightDown();
+        controller.flattenRunRecipe(); // CompB first
+        controller.moveRunHighlightUp();
+        controller.flattenRunRecipe(); // then CompA
+
+        assertThat(controller.runOrder()).containsExactly("org.test.X", "org.test.Y", "org.test.Z");
+    }
+
+    @Test
     @SVCs({"atunko:SVC_TUI_0001.14.1"})
     void highlightStaysInTheListWhenFlatteningShortensIt() {
         RecipeInfo shared = new RecipeInfo("org.test.Shared", "Shared", "Shared leaf", Set.of());

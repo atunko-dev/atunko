@@ -1044,11 +1044,16 @@ public class TuiController {
         }
         int at = runOrder.indexOf(key);
         runOrder.remove(at);
-        // A step that already has a row, from another composite or configured by the user, is listed once.
-        List<String> added =
-                flat.keySet().stream().filter(k -> !runOrder.contains(k)).toList();
-        runOrder.addAll(at, added);
-        added.stream().filter(k -> flat.get(k).entry().step() != null).forEach(k -> runSteps.put(k, flat.get(k)));
+        // A step that already has a row is listed once, at the earlier of the two places. Left at a later one it
+        // would run after the steps that follow it in this composite.
+        List<String> earlier = runOrder.subList(0, at);
+        List<String> here =
+                flat.keySet().stream().filter(k -> !earlier.contains(k)).toList();
+        here.stream()
+                .filter(k -> !runOrder.contains(k) && flat.get(k).entry().step() != null)
+                .forEach(k -> runSteps.put(k, flat.get(k)));
+        runOrder.removeAll(here);
+        runOrder.addAll(at, here);
         if (selectedRecipes.remove(key)) {
             // Selecting the composite selected the composites inside it too; only rows stay selected.
             Set<String> inside = new HashSet<>();
