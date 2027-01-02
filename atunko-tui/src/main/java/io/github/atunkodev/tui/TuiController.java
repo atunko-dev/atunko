@@ -1074,13 +1074,27 @@ public class TuiController {
         if (step.entry().step() == null) {
             return step.entry().name();
         }
-        // A composite's unconfigured part is named like the row of the same recipe on its own, which the user
-        // may have configured. Those are two runs.
-        String id = step.id();
-        boolean configuredOnItsOwn = runOrder.contains(id)
-                && !runSteps.containsKey(id)
-                && (toEntry(id).options() != null || toEntry(id).exclude() != null);
-        return configuredOnItsOwn ? id + " (in composite)" : id;
+        String name = step.name();
+        if (!runOrder.contains(name) || runSteps.containsKey(name)) {
+            return step.id();
+        }
+        // The recipe also has a row of its own. The two are one run only when they are configured alike.
+        if (isSameRun(name, step)) {
+            return name;
+        }
+        // The id of an unconfigured part is the bare name, which that row has taken.
+        return step.id().equals(name) ? name + " (in composite)" : step.id();
+    }
+
+    private boolean isSameRun(String row, RecipeStep step) {
+        try {
+            List<RecipeStep> own = flattener.apply(List.of(toEntry(row)));
+            return own.size() == 1 && own.get(0).id().equals(step.id());
+        } catch (RuntimeException e) {
+            // A row that cannot be set up is not the same run; the composite's part has to stay.
+            LOG.fine(() -> "Could not set up " + row + ": " + e);
+            return false;
+        }
     }
 
     /** Leaving the run dialog brings back the composites that were selected. */

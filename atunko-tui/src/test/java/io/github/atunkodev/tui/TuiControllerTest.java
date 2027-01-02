@@ -2458,6 +2458,25 @@ class TuiControllerTest {
 
     @Test
     @SVCs({"atunko:SVC_CORE_0032"})
+    void compositeStepConfiguredLikeItsStandaloneRowIsListedOnce() {
+        TuiController controller = new TuiController(RECIPES_WITH_COMPOSITE);
+        controller.setFlattener(entries -> {
+            RecipeEntry entry = entries.get(0);
+            boolean composite = entry.name().equals("org.test.Composite");
+            RecipeEntry part = composite ? new RecipeEntry(entry.name(), null, null, List.of(0)) : entry;
+            return List.of(new RecipeStep("org.test.Sub1(v=17)", part, "org.test.Sub1", "Sub1", Set.of()));
+        });
+        controller.loadRunConfig(new RunConfig(List.of(
+                new RecipeEntry("org.test.Composite"), new RecipeEntry("org.test.Sub1", Map.of("v", "17"), null))));
+        controller.openConfirmRun();
+
+        controller.flattenAllRunRecipes();
+
+        assertThat(controller.runOrder()).containsExactly("org.test.Sub1");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0032"})
     void compositeStepIsKeptBesideARowOfThatNameWithExclusions() {
         TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
         controller.loadRunConfig(new RunConfig(List.of(
