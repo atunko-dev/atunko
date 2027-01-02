@@ -2473,6 +2473,10 @@ class TuiControllerTest {
         controller.flattenAllRunRecipes();
 
         assertThat(controller.runOrder()).containsExactly("org.test.Sub1");
+        // The row stands for the composite's step too, so its options are fixed until the dialog is left.
+        assertThat(controller.isRunStep("org.test.Sub1")).isTrue();
+        controller.goBack();
+        assertThat(controller.isRunStep("org.test.Sub1")).isFalse();
     }
 
     @Test

@@ -101,4 +101,4 @@ There is a https://github.com/atunko-dev/atunko/blob/main/atunko-core/src/main/r
 
 The run dialog of the TUI (`l` and `L`) and of the web UI (*Flatten composites*) takes a composite apart into the recipes it runs, at every depth. Each step runs with the options the composite gives it and under its preconditions, and excluded sub-recipes are left out. A composite written in Java stays one step.
 
-Steps run one after the other, so a precondition sees what earlier steps changed. A flattened run is not saved: a run configuration can't name a single step. In the TUI, export is off while the dialog is flattened, and leaving it brings back the selected composites.
+Steps run one after the other, so a precondition sees what earlier steps changed. A flattened run is not saved: a run configuration can't name a single step. In the TUI, export is off while the dialog is flattened, and leaving it brings back the selected composites. A recipe listed both on its own and, with the same options, inside a composite runs once; its options can't be edited while flattened.

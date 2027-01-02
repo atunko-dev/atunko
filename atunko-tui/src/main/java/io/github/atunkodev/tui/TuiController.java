@@ -1051,6 +1051,11 @@ public class TuiController {
             String step = entry.getKey();
             int listed = runOrder.indexOf(step);
             if (listed >= 0) {
+                // A row that now also stands for the composite's part takes the composite's options, like any
+                // other step. Editing them would silently change what the composite runs.
+                if (entry.getValue().entry().step() != null) {
+                    runSteps.putIfAbsent(step, entry.getValue());
+                }
                 next = Math.max(next, listed + 1);
                 continue;
             }
@@ -1075,8 +1080,12 @@ public class TuiController {
             return step.entry().name();
         }
         String name = step.name();
-        if (!runOrder.contains(name) || runSteps.containsKey(name)) {
+        if (!runOrder.contains(name)) {
             return step.id();
+        }
+        RecipeStep listed = runSteps.get(name);
+        if (listed != null) {
+            return listed.id().equals(step.id()) ? name : step.id();
         }
         // The recipe also has a row of its own. The two are one run only when they are configured alike.
         if (isSameRun(name, step)) {
