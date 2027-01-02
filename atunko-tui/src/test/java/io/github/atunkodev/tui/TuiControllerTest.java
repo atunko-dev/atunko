@@ -2457,6 +2457,20 @@ class TuiControllerTest {
     }
 
     @Test
+    @SVCs({"atunko:SVC_CORE_0032"})
+    void compositeStepIsKeptBesideARowOfThatNameWithExclusions() {
+        TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
+        controller.loadRunConfig(new RunConfig(List.of(
+                new RecipeEntry("org.test.Composite"),
+                new RecipeEntry("org.test.Sub1", null, List.of("org.test.Nothing")))));
+        controller.openConfirmRun();
+
+        controller.flattenAllRunRecipes();
+
+        assertThat(controller.runOrder()).contains("org.test.Sub1", "org.test.Sub1 (in composite)");
+    }
+
+    @Test
     @SVCs({"atunko:SVC_TUI_0001.14.1"})
     void highlightStaysInTheListWhenFlatteningShortensIt() {
         RecipeInfo shared = new RecipeInfo("org.test.Shared", "Shared", "Shared leaf", Set.of());

@@ -1069,7 +1069,7 @@ public class TuiController {
         String id = step.id();
         boolean configuredOnItsOwn = runOrder.contains(id)
                 && !runSteps.containsKey(id)
-                && toEntry(id).options() != null;
+                && (toEntry(id).options() != null || toEntry(id).exclude() != null);
         return configuredOnItsOwn ? id + " (in composite)" : id;
     }
 
