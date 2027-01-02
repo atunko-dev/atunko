@@ -1044,16 +1044,21 @@ public class TuiController {
         }
         int at = runOrder.indexOf(key);
         runOrder.remove(at);
-        // A step that already has a row is listed once, at the earlier of the two places. Left at a later one it
-        // would run after the steps that follow it in this composite.
-        List<String> earlier = runOrder.subList(0, at);
-        List<String> here =
-                flat.keySet().stream().filter(k -> !earlier.contains(k)).toList();
-        here.stream()
-                .filter(k -> !runOrder.contains(k) && flat.get(k).entry().step() != null)
-                .forEach(k -> runSteps.put(k, flat.get(k)));
-        runOrder.removeAll(here);
-        runOrder.addAll(at, here);
+        // A step that already has a row stays where it is, as the user may have put it there. The composite's other
+        // steps go around it in the composite's order.
+        int next = at;
+        for (Map.Entry<String, RecipeStep> entry : flat.entrySet()) {
+            String step = entry.getKey();
+            int listed = runOrder.indexOf(step);
+            if (listed >= 0) {
+                next = Math.max(next, listed + 1);
+                continue;
+            }
+            runOrder.add(next++, step);
+            if (entry.getValue().entry().step() != null) {
+                runSteps.put(step, entry.getValue());
+            }
+        }
         if (selectedRecipes.remove(key)) {
             // Selecting the composite selected the composites inside it too; only rows stay selected.
             Set<String> inside = new HashSet<>();

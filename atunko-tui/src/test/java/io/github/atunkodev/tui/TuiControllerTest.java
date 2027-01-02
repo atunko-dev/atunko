@@ -2472,7 +2472,7 @@ class TuiControllerTest {
 
     @Test
     @SVCs({"atunko:SVC_CORE_0032"})
-    void stepSharedWithALaterRowMovesUpToKeepTheCompositesOrder() {
+    void compositeStepsFollowAStepThatALaterRowAlreadyHas() {
         RecipeInfo x = new RecipeInfo("org.test.X", "X", "Shared leaf", Set.of());
         RecipeInfo y = new RecipeInfo("org.test.Y", "Y", "Leaf", Set.of());
         RecipeInfo z = new RecipeInfo("org.test.Z", "Z", "Leaf", Set.of());
@@ -2490,6 +2490,30 @@ class TuiControllerTest {
         controller.flattenRunRecipe(); // then CompA
 
         assertThat(controller.runOrder()).containsExactly("org.test.X", "org.test.Y", "org.test.Z");
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0032"})
+    void flatteningKeepsARowTheUserMoved() {
+        RecipeInfo x = new RecipeInfo("org.test.X", "X", "Shared leaf", Set.of());
+        RecipeInfo y = new RecipeInfo("org.test.Y", "Y", "Leaf", Set.of());
+        RecipeInfo z = new RecipeInfo("org.test.Z", "Z", "Leaf", Set.of());
+        RecipeInfo compA = new RecipeInfo("org.test.CompA", "Comp A", "First", Set.of(), List.of(x, y));
+        RecipeInfo compB = new RecipeInfo("org.test.CompB", "Comp B", "Second", Set.of(), List.of(x, z));
+        TuiController controller = flattening(List.of(compA, compB));
+        controller.toggleSelection();
+        controller.moveDown();
+        controller.toggleSelection();
+        controller.openConfirmRun();
+
+        controller.moveRunHighlightDown();
+        controller.flattenRunRecipe(); // CompB first
+        controller.moveRunRecipeDown(); // X below Z
+        controller.moveRunHighlightUp();
+        controller.moveRunHighlightUp();
+        controller.flattenRunRecipe(); // then CompA
+
+        assertThat(controller.runOrder()).containsExactly("org.test.Z", "org.test.X", "org.test.Y");
     }
 
     @Test
