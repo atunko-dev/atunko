@@ -8,56 +8,65 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.recipe.RecipeInfo;
+import io.github.atunkodev.core.recipe.RecipeStep;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Requirements({"atunko:WEB_0001.10"})
 public class RunOrderDialog extends Dialog {
 
-    private final List<RecipeInfo> orderedRecipes;
-    private final List<RecipeInfo> originalRecipes;
-    private final Grid<RecipeInfo> orderGrid = new Grid<>();
-    private final Consumer<List<RecipeInfo>> onConfirm;
+    /** A row of the dialog: what is shown and what runs. */
+    record Row(String displayName, boolean composite, RecipeEntry entry) {}
+
+    private final List<Row> orderedRows;
+    private final List<Row> originalRows;
+    private final Grid<Row> orderGrid = new Grid<>();
+    private final Consumer<List<RecipeEntry>> onConfirm;
     private final Runnable onCancel;
+    private final Function<List<RecipeEntry>, List<RecipeStep>> flattener;
     private boolean flattened = false;
 
-    /** @param selected the recipes to run, iterated in the order to propose */
-    public RunOrderDialog(
-            Set<RecipeInfo> selected, boolean dryRun, Consumer<List<RecipeInfo>> onConfirm, Runnable onCancel) {
-        this(selected, true, dryRun, onConfirm, onCancel);
-    }
-
-    /** @param canFlatten false when a recipe excludes sub-recipes, which flattening would bring back */
+    /**
+     * @param selected the recipes to run, iterated in the order to propose
+     * @param toEntry what runs for a recipe
+     * @param flattener takes the composites among the entries apart
+     */
     public RunOrderDialog(
             Set<RecipeInfo> selected,
-            boolean canFlatten,
+            Function<RecipeInfo, RecipeEntry> toEntry,
+            Function<List<RecipeEntry>, List<RecipeStep>> flattener,
             boolean dryRun,
-            Consumer<List<RecipeInfo>> onConfirm,
+            Consumer<List<RecipeEntry>> onConfirm,
             Runnable onCancel) {
         this.onConfirm = onConfirm;
         this.onCancel = onCancel;
-        this.originalRecipes = List.copyOf(selected);
-        this.orderedRecipes = new ArrayList<>(originalRecipes);
+        this.flattener = flattener;
+        this.originalRows = selected.stream()
+                .map(r -> new Row(r.displayName(), r.isComposite(), toEntry.apply(r)))
+                .toList();
+        this.orderedRows = new ArrayList<>(originalRows);
 
         setHeaderTitle(dryRun ? "Review Dry Run Order" : "Review Execution Order");
         setWidth("600px");
         setCloseOnEsc(true);
         setCloseOnOutsideClick(false);
 
-        orderGrid.setItems(orderedRecipes);
+        orderGrid.setItems(orderedRows);
         orderGrid
-                .addColumn(r -> orderedRecipes.indexOf(r) + 1)
+                .addColumn(r -> orderedRows.indexOf(r) + 1)
                 .setHeader("#")
                 .setWidth("50px")
                 .setFlexGrow(0);
-        orderGrid.addColumn(RecipeInfo::displayName).setHeader("Recipe");
+        orderGrid.addColumn(Row::displayName).setHeader("Recipe");
         orderGrid
-                .addColumn(r -> r.isComposite() ? "composite" : "leaf")
+                .addColumn(r -> r.composite() ? "composite" : "leaf")
                 .setHeader("Type")
                 .setWidth("90px");
         orderGrid.setSelectionMode(Grid.SelectionMode.SINGLE);
@@ -73,21 +82,11 @@ public class RunOrderDialog extends Dialog {
 
         Checkbox flattenToggle = new Checkbox("Flatten composites");
         flattenToggle.addValueChangeListener(e -> {
-            flattened = e.getValue();
-            if (flattened) {
-                orderedRecipes.clear();
-                orderedRecipes.addAll(flatten(originalRecipes));
-            } else {
-                orderedRecipes.clear();
-                orderedRecipes.addAll(originalRecipes);
+            // A failed attempt sets the box back, which must not reset the order.
+            if (e.getValue() != flattened) {
+                setFlattened(flattenToggle, e.getValue());
             }
-            orderGrid.getDataProvider().refreshAll();
         });
-
-        flattenToggle.setEnabled(canFlatten);
-        if (!canFlatten) {
-            flattenToggle.setHelperText("Off: the loaded configuration excludes sub-recipes");
-        }
 
         HorizontalLayout controls = new HorizontalLayout(upButton, downButton, flattenToggle);
         controls.setAlignItems(HorizontalLayout.Alignment.CENTER);
@@ -105,45 +104,45 @@ public class RunOrderDialog extends Dialog {
 
         Button confirmButton = new Button("Confirm", VaadinIcon.CHECK.create(), e -> {
             close();
-            onConfirm.accept(List.copyOf(orderedRecipes));
+            onConfirm.accept(getOrderedEntries());
         });
         confirmButton.addThemeVariants(ButtonVariant.PRIMARY);
 
         getFooter().add(cancelButton, confirmButton);
     }
 
+    @Requirements({"atunko:CORE_0032"})
+    private void setFlattened(Checkbox toggle, boolean flatten) {
+        List<Row> rows = originalRows;
+        if (flatten) {
+            try {
+                rows = flattener.apply(originalRows.stream().map(Row::entry).toList()).stream()
+                        .map(step -> new Row(step.displayName(), false, step.entry()))
+                        .toList();
+            } catch (RuntimeException e) {
+                toggle.setValue(false);
+                toggle.setHelperText("Cannot flatten: " + e.getMessage());
+                return;
+            }
+            toggle.setHelperText(null);
+        }
+        flattened = flatten;
+        orderedRows.clear();
+        orderedRows.addAll(rows);
+        orderGrid.getDataProvider().refreshAll();
+    }
+
     private void moveSelected(int direction) {
         orderGrid.getSelectedItems().stream().findFirst().ifPresent(selected -> {
-            int index = orderedRecipes.indexOf(selected);
+            int index = orderedRows.indexOf(selected);
             int newIndex = index + direction;
-            if (newIndex >= 0 && newIndex < orderedRecipes.size()) {
-                orderedRecipes.set(index, orderedRecipes.get(newIndex));
-                orderedRecipes.set(newIndex, selected);
+            if (newIndex >= 0 && newIndex < orderedRows.size()) {
+                orderedRows.set(index, orderedRows.get(newIndex));
+                orderedRows.set(newIndex, selected);
                 orderGrid.getDataProvider().refreshAll();
                 orderGrid.select(selected);
             }
         });
-    }
-
-    static List<RecipeInfo> flatten(List<RecipeInfo> recipes) {
-        LinkedHashSet<RecipeInfo> result = new LinkedHashSet<>();
-        for (RecipeInfo recipe : recipes) {
-            flattenRecursive(recipe, result, new java.util.HashSet<>());
-        }
-        return new ArrayList<>(result);
-    }
-
-    private static void flattenRecursive(RecipeInfo recipe, LinkedHashSet<RecipeInfo> result, Set<RecipeInfo> visited) {
-        if (!visited.add(recipe)) {
-            return;
-        }
-        if (recipe.isComposite()) {
-            for (RecipeInfo child : recipe.recipeList()) {
-                flattenRecursive(child, result, visited);
-            }
-        } else {
-            result.add(recipe);
-        }
     }
 
     /** The recipe and everything it consists of, at any depth. */
@@ -161,8 +160,8 @@ public class RunOrderDialog extends Dialog {
 
     // --- Testability hooks ---
 
-    List<RecipeInfo> getOrderedRecipes() {
-        return List.copyOf(orderedRecipes);
+    List<RecipeEntry> getOrderedEntries() {
+        return orderedRows.stream().map(Row::entry).toList();
     }
 
     boolean isFlattened() {

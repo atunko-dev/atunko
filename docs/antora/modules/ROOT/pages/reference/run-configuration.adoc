@@ -90,8 +90,15 @@ Give the recipe file with `--recipes-file` (see xref:cli/run.adoc[]).
 
 The other sub-recipes run as before, with the composite's preconditions. A run fails, and writes nothing, if a name is not a sub-recipe of the recipe, or if it is inside a composite written in Java: only composites defined in recipe files can be changed.
 
-The TUI and web UI keep the exclusions of a loaded configuration when they run or save it. They don't show or edit them, and flattening composites is off while a recipe has exclusions. A configuration with a non-empty `exclude` can't be exported.
+The TUI and web UI keep the exclusions of a loaded configuration when they run or save it. They don't show or edit them. A configuration with a non-empty `exclude` can't be exported.
 
 == Schema
 
 There is a https://github.com/atunko-dev/atunko/blob/main/atunko-core/src/main/resources/run.schema.json[JSON Schema] for editors.
+
+[#flattening]
+== Flattening composites
+
+The run dialog of the TUI (`l` and `L`) and of the web UI (*Flatten composites*) takes a composite apart into the recipes it runs, at every depth. Each step runs with the options the composite gives it and under its preconditions, and excluded sub-recipes are left out. A composite written in Java stays one step.
+
+Steps run one after the other, so a precondition sees what earlier steps changed. A flattened run is not saved: a run configuration can't name a single step. In the TUI, export is off while the dialog is flattened, and leaving it brings back the selected composites. A recipe listed both on its own and, with the same options, inside a composite runs once; its options can't be edited while flattened.

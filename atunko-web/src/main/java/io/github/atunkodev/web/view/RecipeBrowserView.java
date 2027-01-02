@@ -507,20 +507,26 @@ public class RecipeBrowserView extends AppLayout {
             executeButton.setEnabled(true);
         };
 
-        boolean canFlatten = selected.stream().noneMatch(r -> loadedExcludes.containsKey(r.name()));
-        new RunOrderDialog(selected, canFlatten, dryRun, ordered -> executeRecipes(ordered, dryRun), onCancel).open();
+        new RunOrderDialog(
+                        selected,
+                        this::toEntry,
+                        entries -> AppServices.getEngine().flatten(entries),
+                        dryRun,
+                        ordered -> executeRecipes(ordered, dryRun),
+                        onCancel)
+                .open();
     }
 
-    private void executeRecipes(List<RecipeInfo> recipes, boolean dryRun) {
+    private void executeRecipes(List<RecipeEntry> entries, boolean dryRun) {
         if (workspaceMode) {
-            executeWorkspace(recipes, dryRun);
+            executeWorkspace(entries, dryRun);
         } else {
-            executeSingleProject(recipes, dryRun);
+            executeSingleProject(entries, dryRun);
         }
     }
 
     @Requirements({"atunko:WEB_0004", "atunko:WEB_0001.20"})
-    private void executeSingleProject(List<RecipeInfo> recipes, boolean dryRun) {
+    private void executeSingleProject(List<RecipeEntry> entries, boolean dryRun) {
         Dialog progressDialog = new Dialog();
         progressDialog.setCloseOnEsc(false);
         progressDialog.setCloseOnOutsideClick(false);
@@ -528,13 +534,12 @@ public class RecipeBrowserView extends AppLayout {
         ProgressBar bar = new ProgressBar();
         bar.setIndeterminate(true);
         bar.setWidth("300px");
-        VerticalLayout progressContent = new VerticalLayout(new Span(recipes.size() + " recipe(s) selected"), bar);
+        VerticalLayout progressContent = new VerticalLayout(new Span(entries.size() + " recipe(s) selected"), bar);
         progressContent.setAlignItems(VerticalLayout.Alignment.CENTER);
         progressDialog.add(progressContent);
         progressDialog.open();
 
         UI ui = UI.getCurrent();
-        List<RecipeEntry> entries = toEntries(recipes);
 
         executor.submit(() -> {
             try {
@@ -594,7 +599,7 @@ public class RecipeBrowserView extends AppLayout {
     }
 
     @Requirements({"atunko:WEB_0002.1", "atunko:WEB_0002.2"})
-    private void executeWorkspace(List<RecipeInfo> recipes, boolean dryRun) {
+    private void executeWorkspace(List<RecipeEntry> entries, boolean dryRun) {
         List<ProjectEntry> projectsToRun = new ArrayList<>(selectedWorkspaceProjects);
         if (projectsToRun.isEmpty()) {
             List<String> warnings = SessionHolder.getWorkspaceWarnings();
@@ -622,7 +627,6 @@ public class RecipeBrowserView extends AppLayout {
         progressDialog.open();
 
         UI ui = UI.getCurrent();
-        List<RecipeEntry> entries = toEntries(recipes);
         WorkspaceExecutionEngine workspaceEngine =
                 new WorkspaceExecutionEngine(AppServices.getEngine(), AppServices.getSourceCache());
         int total = projectsToRun.size();
@@ -999,9 +1003,11 @@ public class RecipeBrowserView extends AppLayout {
      */
     @Requirements({"atunko:WEB_0001.18", "atunko:CORE_0008.2"})
     List<RecipeEntry> toEntries(Collection<RecipeInfo> recipes) {
-        return withoutParts(recipes).stream()
-                .map(r -> new RecipeEntry(r.name(), loadedOptions.get(r.name()), loadedExcludes.get(r.name())))
-                .toList();
+        return withoutParts(recipes).stream().map(this::toEntry).toList();
+    }
+
+    private RecipeEntry toEntry(RecipeInfo recipe) {
+        return new RecipeEntry(recipe.name(), loadedOptions.get(recipe.name()), loadedExcludes.get(recipe.name()));
     }
 
     /**

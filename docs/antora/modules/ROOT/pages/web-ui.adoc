@@ -26,7 +26,7 @@ image::web-browser.png[Recipe table with a search for import and two selected re
 == Preview and run
 
 . Select *Dry Run* to preview, or *Execute* to write the changes.
-. Check the order. Move a recipe with the arrows, or select *Flatten composites* to see the sub-recipes one by one.
+. Check the order. Move a recipe with the arrows, or select *Flatten composites* to see the sub-recipes one by one. Each keeps the options and preconditions its composite gives it (see xref:reference/run-configuration.adoc#flattening[Flattening composites]).
 . Select *Confirm*.
 
 image::web-run-order.png[Dialog with two recipes in the order they will run,role=shot]

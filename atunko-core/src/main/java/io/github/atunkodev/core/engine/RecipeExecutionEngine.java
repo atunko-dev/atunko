@@ -3,6 +3,7 @@ package io.github.atunkodev.core.engine;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.recipe.EnvironmentProvider;
 import io.github.atunkodev.core.recipe.RecipeActivator;
+import io.github.atunkodev.core.recipe.RecipeStep;
 import io.github.reqstool.annotations.Requirements;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.Recipe;
 import org.openrewrite.RecipeRun;
 import org.openrewrite.Result;
 import org.openrewrite.SourceFile;
@@ -48,6 +50,12 @@ public class RecipeExecutionEngine {
         return activator.moduleFingerprint();
     }
 
+    /** Takes composites apart into steps that can be reordered, skipped and run one by one. */
+    @Requirements({"atunko:CORE_0032"})
+    public List<RecipeStep> flatten(List<RecipeEntry> recipes) {
+        return activator.flatten(recipes);
+    }
+
     /**
      * Runs a single recipe without options.
      *
@@ -77,24 +85,39 @@ public class RecipeExecutionEngine {
         List<RecipeFailure> failures = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         for (RecipeEntry entry : recipes) {
+            String name = entry.name();
             try {
-                RecipeRun run = activator
-                        .activate(entry)
-                        .run(new InMemoryLargeSourceSet(state.sources()), new InMemoryExecutionContext());
+                Recipe recipe = activator.activate(entry);
+                if (entry.step() != null) {
+                    name = name + " > " + stepName(recipe, entry.step().size());
+                }
+                RecipeRun run = recipe.run(new InMemoryLargeSourceSet(state.sources()), new InMemoryExecutionContext());
                 List<Result> results = run.getChangeset().getAllResults();
                 // Also of a recipe that failed: what it warned about may be why.
-                warnings.addAll(RecipeProblems.describeWarnings(entry.name(), results));
+                warnings.addAll(RecipeProblems.describeWarnings(name, results));
                 Optional<String> error = RecipeProblems.describeErrors(run);
                 if (error.isPresent()) {
-                    failures.add(new RecipeFailure(entry.name(), error.get()));
+                    failures.add(new RecipeFailure(name, error.get()));
                 } else {
-                    state.accept(entry.name(), results);
+                    state.accept(name, results);
                 }
             } catch (RuntimeException e) {
-                failures.add(new RecipeFailure(entry.name(), describe(e)));
+                failures.add(new RecipeFailure(name, describe(e)));
             }
         }
         return new ExecutionResult(state.netChanges(), failures, warnings);
+    }
+
+    /** The recipe that a step actually runs, below the composites that were kept around it. */
+    private static String stepName(Recipe recipe, int depth) {
+        Recipe current = recipe;
+        for (int i = 0; i < depth; i++) {
+            List<Recipe> list = current.getRecipeList();
+            // With preconditions, the first entry evaluates them and the part itself is wrapped to obey.
+            Recipe last = list.get(list.size() - 1);
+            current = last instanceof Recipe.DelegatingRecipe wrapper ? wrapper.getDelegate() : last;
+        }
+        return current.getName();
     }
 
     private static String describe(Throwable e) {

@@ -90,7 +90,7 @@ final class SubRecipeExclusion {
     }
 
     /** The sub-recipes as declared, without what OpenRewrite adds to apply the preconditions. */
-    private static List<Recipe> children(DeclarativeRecipe recipe) {
+    static List<Recipe> children(DeclarativeRecipe recipe) {
         List<Recipe> list = recipe.getRecipeList();
         if (recipe.getPreconditions().isEmpty()) {
             return list;
@@ -103,7 +103,7 @@ final class SubRecipeExclusion {
     }
 
     /** A new recipe, because the original is shared with other runs. */
-    private static DeclarativeRecipe copy(DeclarativeRecipe source, List<Recipe> recipeList) {
+    static DeclarativeRecipe copy(DeclarativeRecipe source, List<Recipe> recipeList) {
         DeclarativeRecipe copy = new DeclarativeRecipe(
                 source.getName(),
                 source.getDisplayName(),

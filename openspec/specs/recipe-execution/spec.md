@@ -1,7 +1,9 @@
 ## Purpose
 
 Execute OpenRewrite recipes against parsed source files and return transformation results.
+
 ## Requirements
+
 ### Requirement: CORE_0003
 The system SHALL implement CORE_0003.
 
@@ -74,3 +76,11 @@ The system SHALL implement CORE_0024.9.
 #### Scenario: SVC_CORE_0024.9
 The system SHALL pass SVC_CORE_0024.9.
 
+### Requirement: CORE_0032
+The system SHALL implement CORE_0032.
+
+#### Scenario: SVC_CORE_0032
+The system SHALL pass SVC_CORE_0032.
+
+#### Scenario: SVC_CORE_0032.1
+The system SHALL pass SVC_CORE_0032.1.

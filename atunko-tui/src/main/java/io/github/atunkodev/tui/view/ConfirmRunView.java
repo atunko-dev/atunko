@@ -43,7 +43,10 @@ public final class ConfirmRunView implements TuiView {
         long selectedCount =
                 rows.stream().filter(r -> selected.contains(r.recipe().name())).count();
         String status = selectedCount + "/" + rows.size() + " selected";
-        return controller.isFlattenBlocked() ? status + " · no flattening with exclusions" : status;
+        if (controller.flattenError().isPresent()) {
+            return status + " · cannot flatten: " + controller.flattenError().get();
+        }
+        return controller.isFlattened() ? status + " · flattened, no export" : status;
     }
 
     @Override
@@ -234,7 +237,10 @@ public final class ConfirmRunView implements TuiView {
             if (event.isChar('o')) {
                 List<DisplayRow> rows = controller.runDisplayRows();
                 int idx = controller.runHighlightIndex();
-                if (idx >= 0 && idx < rows.size() && !rows.get(idx).isSubRecipe()) {
+                if (idx >= 0
+                        && idx < rows.size()
+                        && !rows.get(idx).isSubRecipe()
+                        && !controller.isRunStep(rows.get(idx).recipe().name())) {
                     controller.openOptions(rows.get(idx).recipe().name());
                 }
                 return EventResult.HANDLED;
