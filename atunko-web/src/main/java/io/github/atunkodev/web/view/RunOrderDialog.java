@@ -81,7 +81,12 @@ public class RunOrderDialog extends Dialog {
         downButton.setAriaLabel("Move down");
 
         Checkbox flattenToggle = new Checkbox("Flatten composites");
-        flattenToggle.addValueChangeListener(e -> setFlattened(flattenToggle, e.getValue()));
+        flattenToggle.addValueChangeListener(e -> {
+            // A failed attempt sets the box back, which must not reset the order.
+            if (e.getValue() != flattened) {
+                setFlattened(flattenToggle, e.getValue());
+            }
+        });
 
         HorizontalLayout controls = new HorizontalLayout(upButton, downButton, flattenToggle);
         controls.setAlignItems(HorizontalLayout.Alignment.CENTER);
@@ -106,7 +111,7 @@ public class RunOrderDialog extends Dialog {
         getFooter().add(cancelButton, confirmButton);
     }
 
-    @Requirements({"atunko:CORE_0031"})
+    @Requirements({"atunko:CORE_0032"})
     private void setFlattened(Checkbox toggle, boolean flatten) {
         List<Row> rows = originalRows;
         if (flatten) {

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,7 +86,7 @@ class SubRecipeStepsTest {
     }
 
     @Test
-    @SVCs({"atunko:SVC_CORE_0031"})
+    @SVCs({"atunko:SVC_CORE_0032"})
     void sameRecipeConfiguredDifferentlyIsTwoSteps() {
         assertThat(steps())
                 .extracting(RecipeStep::name)
@@ -93,7 +94,7 @@ class SubRecipeStepsTest {
     }
 
     @Test
-    @SVCs({"atunko:SVC_CORE_0031"})
+    @SVCs({"atunko:SVC_CORE_0032"})
     void stepRunsWithTheOptionsAndPreconditionsOfItsComposite() {
         ExecutionResult result = run(steps().get(0));
 
@@ -105,7 +106,7 @@ class SubRecipeStepsTest {
     }
 
     @Test
-    @SVCs({"atunko:SVC_CORE_0031"})
+    @SVCs({"atunko:SVC_CORE_0032"})
     void stepsLeaveOutExclusionsAndAreListedOnce() {
         RecipeEntry excluding = new RecipeEntry("test.Outer", null, List.of("test.Inner"));
 
@@ -113,7 +114,19 @@ class SubRecipeStepsTest {
     }
 
     @Test
-    @SVCs({"atunko:SVC_CORE_0031"})
+    @SVCs({"atunko:SVC_CORE_0032"})
+    void optionValuesThatReadAlikeStayTwoSteps() {
+        List<RecipeEntry> entries = List.of(findAndReplace("a, replace=b", "c"), findAndReplace("a", "b, replace=c"));
+
+        assertThat(engine.flatten(entries)).hasSize(2);
+    }
+
+    private static RecipeEntry findAndReplace(String find, String replace) {
+        return new RecipeEntry("org.openrewrite.text.FindAndReplace", Map.of("find", find, "replace", replace), null);
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0032"})
     void stepIsNotSavedWithAConfiguration(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("run.yaml");
 

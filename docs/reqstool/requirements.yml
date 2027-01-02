@@ -865,7 +865,7 @@ requirements:
     categories: [functional-suitability, safety]
     revision: 0.1.0
 
-  - id: CORE_0031
+  - id: CORE_0032
     title: Flatten Composites Keeping Their Configuration
     significance: shall
     description: >-

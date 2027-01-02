@@ -51,7 +51,7 @@ public class RecipeExecutionEngine {
     }
 
     /** Takes composites apart into steps that can be reordered, skipped and run one by one. */
-    @Requirements({"atunko:CORE_0031"})
+    @Requirements({"atunko:CORE_0032"})
     public List<RecipeStep> flatten(List<RecipeEntry> recipes) {
         return activator.flatten(recipes);
     }

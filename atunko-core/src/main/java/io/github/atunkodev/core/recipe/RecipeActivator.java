@@ -64,7 +64,7 @@ public class RecipeActivator {
      * @param entries whole recipes, without {@link RecipeEntry#step()}
      * @throws RuntimeException when an entry cannot be activated, as by {@link #activate}
      */
-    @Requirements({"atunko:CORE_0031"})
+    @Requirements({"atunko:CORE_0032"})
     public List<RecipeStep> flatten(List<RecipeEntry> entries) {
         Map<String, RecipeStep> steps = new LinkedHashMap<>();
         for (RecipeEntry entry : entries) {

@@ -3,6 +3,7 @@ package io.github.atunkodev.core.recipe;
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.openrewrite.Recipe;
@@ -13,7 +14,7 @@ import org.openrewrite.config.DeclarativeRecipe;
  * them and under its preconditions. As with exclusions, only composites from recipe files can be rebuilt; one written
  * in Java stays a single step.
  */
-@Requirements({"atunko:CORE_0031"})
+@Requirements({"atunko:CORE_0032"})
 final class SubRecipeSteps {
 
     private SubRecipeSteps() {}
@@ -64,12 +65,20 @@ final class SubRecipeSteps {
     private static String describe(Recipe recipe) {
         String options = recipe.getDescriptor().getOptions().stream()
                 .filter(o -> o.getValue() != null)
-                .map(o -> o.getName() + "=" + o.getValue())
+                .map(o -> o.getName() + "=" + literal(o.getValue()))
                 .collect(Collectors.joining(", "));
         String parts =
                 recipe.getRecipeList().stream().map(SubRecipeSteps::describe).collect(Collectors.joining(", "));
         return recipe.getName()
                 + (options.isEmpty() ? "" : "(" + options + ")")
                 + (parts.isEmpty() ? "" : "[" + parts + "]");
+    }
+
+    /** Quoted, so that no value can pass for the separators around it. */
+    private static String literal(Object value) {
+        if (value instanceof Collection<?> values) {
+            return values.stream().map(SubRecipeSteps::literal).collect(Collectors.joining(", ", "[", "]"));
+        }
+        return '"' + String.valueOf(value).replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 }

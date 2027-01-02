@@ -995,7 +995,7 @@ public class TuiController {
         }
     }
 
-    @Requirements({"atunko:TUI_0001.14.1", "atunko:CORE_0031"})
+    @Requirements({"atunko:TUI_0001.14.1", "atunko:CORE_0032"})
     public void flattenAllRunRecipes() {
         if (runState == null) {
             return;
@@ -1004,7 +1004,7 @@ public class TuiController {
         List.copyOf(runOrder).forEach(this::flattenComposite);
     }
 
-    @Requirements({"atunko:TUI_0001.14", "atunko:CORE_0031"})
+    @Requirements({"atunko:TUI_0001.14", "atunko:CORE_0032"})
     public void flattenRunRecipe() {
         if (runState == null) {
             return;
@@ -1029,7 +1029,7 @@ public class TuiController {
         try {
             for (RecipeStep step : flattener.apply(List.of(toEntry(key)))) {
                 // A recipe that stays whole keeps its name, so that its options can still be edited.
-                flat.put(step.entry().step() == null ? step.entry().name() : step.id(), step);
+                flat.put(rowKey(step), step);
             }
         } catch (RuntimeException e) {
             LOG.warning(() -> "Could not flatten: " + e);
@@ -1042,7 +1042,6 @@ public class TuiController {
         if (selectionBeforeFlatten == null) {
             selectionBeforeFlatten = new LinkedHashSet<>(selectedRecipes);
         }
-        runState.collapse(key);
         int at = runOrder.indexOf(key);
         runOrder.remove(at);
         // A step that already has a row, from another composite or configured by the user, is listed once.
@@ -1057,6 +1056,21 @@ public class TuiController {
             inside.stream().filter(name -> !runOrder.contains(name)).forEach(selectedRecipes::remove);
             selectedRecipes.addAll(flat.keySet());
         }
+        // Only now: this also keeps the highlight inside the list, which may have become shorter.
+        runState.collapse(key);
+    }
+
+    private String rowKey(RecipeStep step) {
+        if (step.entry().step() == null) {
+            return step.entry().name();
+        }
+        // A composite's unconfigured part is named like the row of the same recipe on its own, which the user
+        // may have configured. Those are two runs.
+        String id = step.id();
+        boolean configuredOnItsOwn = runOrder.contains(id)
+                && !runSteps.containsKey(id)
+                && toEntry(id).options() != null;
+        return configuredOnItsOwn ? id + " (in composite)" : id;
     }
 
     /** Leaving the run dialog brings back the composites that were selected. */

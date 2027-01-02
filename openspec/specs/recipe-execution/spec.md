@@ -76,11 +76,11 @@ The system SHALL implement CORE_0024.9.
 #### Scenario: SVC_CORE_0024.9
 The system SHALL pass SVC_CORE_0024.9.
 
-### Requirement: CORE_0031
-The system SHALL implement CORE_0031.
+### Requirement: CORE_0032
+The system SHALL implement CORE_0032.
 
-#### Scenario: SVC_CORE_0031
-The system SHALL pass SVC_CORE_0031.
+#### Scenario: SVC_CORE_0032
+The system SHALL pass SVC_CORE_0032.
 
-#### Scenario: SVC_CORE_0031.2
-The system SHALL pass SVC_CORE_0031.2.
+#### Scenario: SVC_CORE_0032.1
+The system SHALL pass SVC_CORE_0032.1.

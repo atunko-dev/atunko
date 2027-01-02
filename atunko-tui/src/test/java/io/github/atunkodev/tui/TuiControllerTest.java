@@ -1,6 +1,7 @@
 package io.github.atunkodev.tui;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.atunkodev.core.config.RecipeEntry;
 import io.github.atunkodev.core.config.RunConfig;
@@ -922,7 +923,7 @@ class TuiControllerTest {
 
     @Test
     @SVCs({"atunko:SVC_TUI_0001.17.4"})
-    void flattenRunRecipeListsAConfiguredSubRecipeOnce() {
+    void flattenRunRecipeKeepsAConfiguredSubRecipeApartFromTheCompositesOwn() {
         TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
         controller.moveDown(); // highlight Composite
         controller.toggleSelection(); // select Composite
@@ -935,7 +936,14 @@ class TuiControllerTest {
 
         controller.flattenRunRecipe();
 
-        assertThat(controller.runOrder()).containsExactlyInAnyOrder("org.test.Sub1", "org.test.Sub2");
+        assertThat(controller.runOrder())
+                .containsExactlyInAnyOrder("org.test.Sub1", "org.test.Sub1 (in composite)", "org.test.Sub2");
+        assertThat(controller.buildRunConfig().recipes())
+                .extracting(RecipeEntry::name, RecipeEntry::options)
+                .containsExactlyInAnyOrder(
+                        tuple("org.test.Sub1", Map.of("targetVersion", "17")),
+                        tuple("org.test.Composite", null),
+                        tuple("org.test.Composite", null));
     }
 
     @Test
@@ -2449,7 +2457,26 @@ class TuiControllerTest {
     }
 
     @Test
-    @SVCs({"atunko:SVC_CORE_0031.2"})
+    @SVCs({"atunko:SVC_TUI_0001.14.1"})
+    void highlightStaysInTheListWhenFlatteningShortensIt() {
+        RecipeInfo shared = new RecipeInfo("org.test.Shared", "Shared", "Shared leaf", Set.of());
+        RecipeInfo compA = new RecipeInfo("org.test.CompA", "Comp A", "First", Set.of(), List.of(shared));
+        RecipeInfo compB = new RecipeInfo("org.test.CompB", "Comp B", "Second", Set.of(), List.of(shared));
+        TuiController controller = flattening(List.of(compA, compB));
+        controller.toggleSelection();
+        controller.moveDown();
+        controller.toggleSelection();
+        controller.openConfirmRun();
+        controller.moveRunHighlightDown();
+
+        controller.flattenAllRunRecipes();
+
+        assertThat(controller.runOrder()).containsExactly("org.test.Shared");
+        assertThat(controller.runHighlightIndex()).isZero();
+    }
+
+    @Test
+    @SVCs({"atunko:SVC_CORE_0032.1"})
     void leavingTheRunDialogRestoresTheSelectedComposite() {
         TuiController controller = flattening(RECIPES_WITH_COMPOSITE);
         controller.moveDown();

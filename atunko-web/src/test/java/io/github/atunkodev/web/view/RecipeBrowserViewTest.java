@@ -46,12 +46,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -807,7 +809,9 @@ class RecipeBrowserViewTest {
 
         // Now should contain the leaf children
         assertThat(dialog.getOrderedEntries())
-                .containsExactly(new RecipeEntry(CHILD_1.name()), new RecipeEntry(CHILD_2.name()));
+                .containsExactly(
+                        new RecipeEntry(COMPOSITE.name(), null, null, List.of(0)),
+                        new RecipeEntry(COMPOSITE.name(), null, null, List.of(1)));
         assertThat(dialog.isFlattened()).isTrue();
     }
 
@@ -1065,16 +1069,46 @@ class RecipeBrowserViewTest {
         assertThat(dialog.getOrderedEntries()).containsExactly(initial.get(1), initial.get(0));
     }
 
+    @Test
+    @SVCs({"atunko:SVC_WEB_0001.14"})
+    void runOrderDialogFailedFlattenKeepsTheOrder() {
+        RunOrderDialog dialog = new RunOrderDialog(
+                new LinkedHashSet<>(List.of(ALPHA, BETA)),
+                r -> new RecipeEntry(r.name()),
+                _ -> {
+                    throw new IllegalArgumentException("missing required option x");
+                },
+                true,
+                _ -> {},
+                () -> {});
+        @SuppressWarnings("unchecked")
+        Grid<RunOrderDialog.Row> grid = _get(dialog, Grid.class);
+        grid.select(grid.getListDataView().getItem(1));
+        _click(_get(dialog, Button.class, spec -> spec.withIcon(VaadinIcon.ARROW_UP)));
+
+        _setValue(_get(dialog, Checkbox.class), true);
+
+        assertThat(dialog.getOrderedEntries())
+                .containsExactly(new RecipeEntry(BETA.name()), new RecipeEntry(ALPHA.name()));
+        assertThat(_get(dialog, Checkbox.class).getValue()).isFalse();
+    }
+
+    private static RecipeStep step(String composite, int index, RecipeInfo part) {
+        RecipeEntry entry = new RecipeEntry(composite, null, null, List.of(index));
+        return new RecipeStep(part.name(), entry, part.name(), part.displayName(), part.tags());
+    }
+
     /** A dialog whose flattening stands in for the engine: the direct children of the test composites. */
     private static RunOrderDialog runOrderDialog(Set<RecipeInfo> selected, Consumer<List<RecipeEntry>> onConfirm) {
         return new RunOrderDialog(
                 selected,
                 r -> new RecipeEntry(r.name()),
                 entries -> entries.stream()
-                        .flatMap(entry -> selected.stream().filter(r -> r.name().equals(entry.name())))
-                        .flatMap(r -> r.recipeList().stream())
-                        .map(r -> new RecipeStep(
-                                r.name(), new RecipeEntry(r.name()), r.name(), r.displayName(), r.tags()))
+                        .flatMap(entry -> selected.stream()
+                                .filter(r -> r.name().equals(entry.name()))
+                                .flatMap(r -> IntStream.range(0, r.recipeList().size())
+                                        .mapToObj(i -> step(
+                                                entry.name(), i, r.recipeList().get(i)))))
                         .toList(),
                 true,
                 onConfirm,
